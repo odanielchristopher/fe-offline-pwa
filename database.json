@@ -1,0 +1,246 @@
+{
+  "users": [
+    {
+      "id": "1",
+      "name": "Ana Beatriz Lima",
+      "email": "ana.lima@aurora.com.br",
+      "companyId": "1"
+    },
+    {
+      "id": "2",
+      "name": "Bruno Carvalho",
+      "email": "bruno.carvalho@horizonte.com.br",
+      "companyId": "2"
+    },
+    {
+      "id": "3",
+      "name": "Camila Ribeiro",
+      "email": "camila.ribeiro@verdemar.com.br",
+      "companyId": "3"
+    },
+    {
+      "id": "4",
+      "name": "Daniel Martins",
+      "email": "daniel.martins@atlas.com.br",
+      "companyId": "4"
+    },
+    {
+      "id": "5",
+      "name": "Eduarda Souza",
+      "email": "eduarda.souza@lumina.com.br",
+      "companyId": "5"
+    },
+    {
+      "id": "6",
+      "name": "Felipe Nogueira",
+      "email": "felipe.nogueira@pontesul.com.br",
+      "companyId": "6"
+    },
+    {
+      "id": "7",
+      "name": "Gabriela Freitas",
+      "email": "gabriela.freitas@vitalis.com.br",
+      "companyId": "7"
+    },
+    {
+      "id": "8",
+      "name": "Henrique Alves",
+      "email": "henrique.alves@nimbus.com.br",
+      "companyId": "8"
+    },
+    {
+      "id": "9",
+      "name": "Isabela Rocha",
+      "email": "isabela.rocha@aurora.com.br",
+      "companyId": "1"
+    },
+    {
+      "id": "10",
+      "name": "João Pedro Melo",
+      "email": "joao.melo@horizonte.com.br",
+      "companyId": "2"
+    },
+    {
+      "id": "11",
+      "name": "Karen Fernandes",
+      "email": "karen.fernandes@verdemar.com.br",
+      "companyId": "3"
+    },
+    {
+      "id": "12",
+      "name": "Lucas Andrade",
+      "email": "lucas.andrade@atlas.com.br",
+      "companyId": "4"
+    },
+    {
+      "id": "13",
+      "name": "Mariana Costa",
+      "email": "mariana.costa@lumina.com.br",
+      "companyId": "5"
+    },
+    {
+      "id": "14",
+      "name": "Nicolas Teixeira",
+      "email": "nicolas.teixeira@pontesul.com.br",
+      "companyId": "6"
+    },
+    {
+      "id": "15",
+      "name": "Olívia Cardoso",
+      "email": "olivia.cardoso@vitalis.com.br",
+      "companyId": "7"
+    },
+    {
+      "id": "16",
+      "name": "Paulo Henrique",
+      "email": "paulo.henrique@nimbus.com.br",
+      "companyId": "8"
+    },
+    {
+      "id": "17",
+      "name": "Queila Barros",
+      "email": "queila.barros@solaris.com.br",
+      "companyId": "9"
+    },
+    {
+      "id": "18",
+      "name": "Rafael Monteiro",
+      "email": "rafael.monteiro@movva.com.br",
+      "companyId": "10"
+    },
+    {
+      "id": "19",
+      "name": "Sofia Mendes",
+      "email": "sofia.mendes@culturama.com.br",
+      "companyId": "11"
+    },
+    {
+      "id": "20",
+      "name": "Thiago Correia",
+      "email": "thiago.correia@bravus.com.br",
+      "companyId": "12"
+    },
+    {
+      "id": "21",
+      "name": "Úrsula Moreira",
+      "email": "ursula.moreira@sereno.com.br",
+      "companyId": "13"
+    },
+    {
+      "id": "22",
+      "name": "Vinícius Castro",
+      "email": "vinicius.castro@novaterra.com.br",
+      "companyId": "14"
+    },
+    {
+      "id": "23",
+      "name": "Wesley Moraes",
+      "email": "wesley.moraes@estacao.com.br",
+      "companyId": "15"
+    },
+    {
+      "id": "24",
+      "name": "Yasmin Oliveira",
+      "email": "yasmin.oliveira@plenna.com.br",
+      "companyId": "16"
+    }
+  ],
+  "companies": [
+    {
+      "id": "1",
+      "name": "Aurora Tecnologia 2",
+      "address": "Av. Santos Dumont, 2450 — Fortaleza, CE"
+    },
+    {
+      "id": "2",
+      "name": "Horizonte Logística 1",
+      "address": "Rod. BR-116, 5180 — Eusébio, CE"
+    },
+    {
+      "id": "3",
+      "name": "Verde Mar Alimentos",
+      "address": "Rua do Comércio, 312 — Recife, PE"
+    },
+    {
+      "id": "4",
+      "name": "Atlas Engenharia",
+      "address": "Av. Afonso Pena, 1250 — Belo Horizonte, MG"
+    },
+    {
+      "id": "5",
+      "name": "Lumina Educação",
+      "address": "Rua das Acácias, 87 — São Paulo, SP"
+    },
+    {
+      "id": "6",
+      "name": "Ponte Sul Consultoria",
+      "address": "Av. Beira-Mar, 640 — Florianópolis, SC"
+    },
+    {
+      "id": "7",
+      "name": "Vitalis Saúde",
+      "address": "Rua Padre Valdevino, 920 — Fortaleza, CE"
+    },
+    {
+      "id": "8",
+      "name": "Nimbus Cloud",
+      "address": "Av. Brigadeiro Faria Lima, 3400 — São Paulo, SP"
+    },
+    {
+      "id": "9",
+      "name": "Solaris Energia",
+      "address": "Rua da Aurora, 455 — Recife, PE"
+    },
+    {
+      "id": "10",
+      "name": "Movva Mobilidade",
+      "address": "Av. Sete de Setembro, 1800 — Salvador, BA"
+    },
+    {
+      "id": "11",
+      "name": "Culturama Eventos",
+      "address": "Rua das Laranjeiras, 210 — Rio de Janeiro, RJ"
+    },
+    {
+      "id": "12",
+      "name": "Bravus Segurança",
+      "address": "Av. Ipiranga, 760 — Porto Alegre, RS"
+    },
+    {
+      "id": "13",
+      "name": "Sereno Turismo",
+      "address": "Rua Chile, 44 — Natal, RN"
+    },
+    {
+      "id": "14",
+      "name": "Nova Terra Agronegócio",
+      "address": "Av. Goiás, 1520 — Goiânia, GO"
+    },
+    {
+      "id": "15",
+      "name": "Estação Criativa",
+      "address": "Rua Marechal Deodoro, 630 — Curitiba, PR"
+    },
+    {
+      "id": "16",
+      "name": "Plenna Arquitetura",
+      "address": "Av. Dom Luís, 880 — Fortaleza, CE"
+    },
+    {
+      "id": "17",
+      "name": "Orbe Finance",
+      "address": "Setor Bancário Sul, Quadra 2 — Brasília, DF"
+    },
+    {
+      "id": "18",
+      "name": "Rota Digital",
+      "address": "Av. Tancredo Neves, 1480 — Salvador, BA"
+    },
+    {
+      "name": "Calendário 6x1",
+      "address": "Av. Santos Dumont, 2450 — Fortaleza, CE",
+      "id": "jGxttHInNBw"
+    }
+  ],
+  "$schema": "./node_modules/json-server/schema.json"
+}

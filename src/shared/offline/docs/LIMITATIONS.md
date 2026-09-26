@@ -1,0 +1,84 @@
+# Limitações e fronteiras
+
+## Limitações conhecidas
+
+### Snapshot único
+
+Queries e mutations desidratadas são armazenadas em um registro. Uma pequena
+mudança regrava o snapshot completo. O teste de carga demonstra crescimento
+aproximadamente linear; seus números não são limites universais.
+
+### `mutateAsync()` e descarte
+
+Remover uma mutation pausada do `MutationCache` não resolve nem rejeita a
+Promise já retornada por `mutateAsync()`. Operações descartáveis devem preferir
+`mutate()` e observar a fila pelos hooks.
+
+### Online não significa API saudável
+
+Por padrão, conectividade segue `navigator.onLine` e o `onlineManager`.
+Backend indisponível, DNS, timeout ou HTTP 500 não são convertidos
+automaticamente em modo offline. O projeto pode integrar health check ao
+`onlineManager`.
+
+### Ordenação de domínio
+
+O pacote serializa sync e descarte, mas não atribui `scope` às mutations.
+Sequências dependentes, como editar e excluir a mesma entidade, precisam de
+estratégia definida pela feature.
+
+### Multiaba
+
+Não existe coordenação própria entre abas. IndexedDB é compartilhado, mas
+estado em memória, eventos de sync e descarte pertencem a cada `QueryClient`.
+
+### Rollback
+
+O descarte não executa `onError`, `onSettled` ou rollback otimista. Essas
+ações dependem do domínio e continuam sob responsabilidade do consumidor.
+
+## Responsabilidade da interface
+
+O pacote não define:
+
+- linguagem visual;
+- textos e acessibilidade do produto;
+- confirmação antes de enfileirar ou descartar;
+- bloqueio de edição;
+- toasts e banners;
+- resolução de conflitos;
+- visualização de falhas permanentes.
+
+Ele expõe status e operações headless para que a aplicação implemente essas
+decisões.
+
+## Estado atual de empacotamento
+
+O diretório possui fronteira e API de pacote, porém ainda é um source package,
+não um artefato npm independente.
+
+Antes de publicar separadamente, será necessário:
+
+1. criar build ESM e declarações `.d.ts`;
+2. declarar React e TanStack Query como peer dependencies;
+3. remover ou abstrair a dependência de `import.meta.env.DEV`;
+4. decidir como distribuir o module augmentation de `queryMeta` e
+   `mutationMeta`;
+5. remover a tipagem de `Entity` pertencente ao projeto hospedeiro;
+6. definir exports, versionamento semântico, licença e política de suporte;
+7. validar SSR e ambientes sem IndexedDB quando fizerem parte do escopo.
+
+Esses itens são impossibilidades de extração atual, não bugs do MVP utilizado
+dentro deste projeto.
+
+## Quando alterar o pacote
+
+Reabra o contrato somente diante de:
+
+- bug reproduzível;
+- comportamento diferente da documentação;
+- necessidade genérica comprovada em mais de uma feature ou projeto;
+- impossibilidade de implementar um requisito no consumidor;
+- limite de armazenamento ou desempenho demonstrado por medição.
+
+Decisões específicas de uma tela ou domínio não justificam ampliar a API.

@@ -1,0 +1,112 @@
+# Estratégia de testes
+
+## Suíte unitária
+
+Local: `src/shared/offline/tests`.
+
+```text
+tests/
+  adapters/
+  core/
+  react/
+  test-utils.ts
+```
+
+- `adapters`: IndexedDB, throttle, flush, restore e remove;
+- `core`: políticas, boot offline, sync, registry e descarte;
+- `react`: projeção de status e reatividade dos seletores.
+
+Execute:
+
+```bash
+pnpm test
+```
+
+## Teste de navegador
+
+Local: `tests/browser/offline-discard.spec.ts`.
+
+O Playwright inicia API, build e preview. O cenário valida:
+
+1. Service Worker ativo e Cache Storage preenchido;
+2. query persistida;
+3. mutation criada offline;
+4. mutation presente no IndexedDB;
+5. modo manual sem replay implícito;
+6. reload já offline;
+7. restauração da fila;
+8. descarte pela interface;
+9. persistência imediata da remoção;
+10. ausência de request `DELETE` após reconexão.
+
+```bash
+pnpm test:browser
+```
+
+## Teste de carga
+
+Local: `tests/performance/offline-snapshot-load.spec.ts`.
+
+O cenário usa IndexedDB real no Chromium e mede:
+
+- tamanho JSON aproximado do snapshot;
+- primeira gravação;
+- leitura;
+- dez sobrescritas completas;
+- quantidade de registros.
+
+```bash
+pnpm test:load
+```
+
+O teste confirma integridade e registro único, mas não impõe orçamento temporal.
+Compare execuções no mesmo hardware ou ambiente de CI.
+
+Ele mede structured clone e transações do snapshot já construído. Não isola:
+
+- `dehydrate()`;
+- renderização React;
+- requests;
+- execução da mutation;
+- quota real disponível para cada origem/dispositivo.
+
+## Checklist manual
+
+### Offline Boot
+
+- abrir online e carregar dados;
+- confirmar Service Worker controlando a página;
+- ativar Offline no DevTools;
+- recarregar;
+- confirmar App Shell e dados persistidos.
+
+### Offline Read
+
+- visitar queries marcadas com `meta.offline.persist`;
+- conferir `clientState.queries` no registro `offline-cache`;
+- repetir offline.
+
+### Offline Write
+
+- executar mutation habilitada offline;
+- confirmar status pausado na UI;
+- conferir `clientState.mutations`;
+- recarregar offline e confirmar restauração.
+
+### Synchronization
+
+- no modo manual, reconectar e confirmar ausência de replay;
+- acionar `sync()` e confirmar request;
+- no descarte, confirmar remoção antes de reconectar;
+- no modo automático, confirmar replay após reconexão.
+
+## Gate de entrega
+
+```bash
+pnpm exec prettier --check src/shared/offline
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:browser
+pnpm build
+```

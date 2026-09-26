@@ -1,0 +1,43 @@
+/**
+ * Reusable offline infrastructure for React applications using TanStack Query.
+ *
+ * @packageDocumentation
+ *
+ * @remarks
+ * Import consumer-facing APIs only from this entrypoint. Files below
+ * `adapters`, `core`, `ports` and `react` are implementation layout and
+ * are not separate public entrypoints.
+ */
+
+export {
+  IndexedDbPersister,
+  type IndexedDbPersisterOptions,
+} from './adapters/indexed-db-persister';
+export { OfflineMutationRegistry } from './core/offline-mutation-registry';
+export { OfflineQueryClient } from './core/offline-query-client';
+export { OfflinePersister } from './ports/offline-persister';
+export {
+  useOfflineStatus,
+  type OfflineStatus,
+} from './react/use-offline-status';
+export {
+  isQueuedMutation,
+  useIsMutationQueued,
+  useQueuedMutations,
+  type QueuedMutation,
+} from './react/use-queued-mutations';
+export type {
+  DiscardQueuedMutationReason,
+  DiscardQueuedMutationRejection,
+  DiscardQueuedMutationsResult,
+  OfflineConnectivityConfig,
+  MutationOfflineStrategy,
+  OfflineMutationConfig,
+  OfflinePersistenceConfig,
+  OfflinePersistOptions,
+  OfflineQueryClientOptions,
+  OfflineSyncConfig,
+  PersistenceStrategy,
+  QueuedMutationFilters,
+  QueuedMutationReference,
+} from './types';

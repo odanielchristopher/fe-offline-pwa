@@ -1,0 +1,133 @@
+# API pública
+
+O contrato público é definido por `src/shared/offline/index.ts`. Assinaturas
+detalhadas, parâmetros, retornos, exemplos e observações também estão
+disponíveis via IntelliSense nos comentários TSDoc do código.
+
+## Classes
+
+### `OfflineQueryClient`
+
+Coordena o `QueryClient`, políticas, persistência e sincronização.
+
+#### Propriedades
+
+- `queryClient`: instância TanStack configurada pelo pacote.
+- `persistOptions`: configuração que deve ser passada ao
+  `PersistQueryClientProvider`.
+- `syncMode`: modo `automatic` ou `manual`.
+
+#### Métodos
+
+- `onRestoreSuccess(): Promise<void>`: finaliza o boot após hidratação.
+- `sync(): Promise<void>`: retoma mutations pausadas explicitamente.
+- `isMutationOfflineEnabled(mutation): boolean`: calcula a política efetiva.
+- `discardQueuedMutations(filters): Promise<DiscardQueuedMutationsResult>`:
+  descarta mutations seguras e força persistência.
+
+### `OfflineMutationRegistry`
+
+Mantém a relação entre `mutationKey` e `mutationFn`.
+
+- `register(options): this`: registra uma definição canônica.
+- `has(mutationKey): boolean`: verifica se a chave está registrada.
+- `registerDefaults(queryClient): void`: instala as funções no cliente.
+
+Registrar a mesma chave novamente substitui a função anterior.
+
+### `OfflinePersister`
+
+Porta abstrata compatível com o `Persister` do TanStack e acrescida de
+`flush()`.
+
+- `persistClient(client): Promise<void>`;
+- `flush(): Promise<void>`;
+- `restoreClient(): Promise<PersistedClient | undefined>`;
+- `removeClient(): Promise<void>`.
+
+Adapters alternativos precisam respeitar ordem das gravações e semântica de
+durabilidade do `flush()`.
+
+### `IndexedDbPersister`
+
+Adapter padrão que persiste o snapshot completo em um único registro.
+
+```ts
+new IndexedDbPersister({
+  databaseName: 'customer-portal',
+  databaseVersion: 1,
+  storeName: 'tanstack-query',
+  key: 'offline-cache',
+  throttleTime: 1_000,
+});
+```
+
+Gravações dentro da janela de throttle compartilham uma Promise e armazenam
+somente o snapshot mais recente.
+
+## Hooks e seletores
+
+### `useOfflineStatus(offlineQueryClient)`
+
+Retorna:
+
+- `isOnline`;
+- `isRestoring`;
+- `queuedMutationCount`;
+- `inFlightMutationCount`;
+- `failedMutationCount`;
+- `hasPendingMutations`;
+- `syncMode`;
+- `canSync`;
+- `sync()`.
+
+### `useQueuedMutations(offlineQueryClient, filters?)`
+
+Retorna uma lista reativa contendo `mutationKey`, `variables`,
+`submittedAt` e `meta`. Apenas mutations `pending`, pausadas e habilitadas
+pela política offline aparecem.
+
+### `useIsMutationQueued(offlineQueryClient, filters?)`
+
+Versão booleana de `useQueuedMutations()`.
+
+### `isQueuedMutation(offlineQueryClient, mutation)`
+
+Predicado não-React que usa os mesmos critérios da fila.
+
+## Estratégias
+
+### Persistência de queries
+
+- `all`: persiste toda query bem-sucedida, salvo opt-out local;
+- `explicit`: exige `meta.offline.persist: true`;
+- `custom`: executa `shouldPersistQuery(query)`.
+
+Precedência: `meta.offline.persist` → estratégia global.
+
+### Mutations offline
+
+- `all`: habilita toda mutation registrada, salvo opt-out local;
+- `explicit`: exige `meta.offline.enabled: true`;
+- `custom`: executa `shouldEnableMutation(mutation)`.
+
+Precedência: registro obrigatório → `meta.offline.enabled` → estratégia
+global.
+
+## Resultado de descarte
+
+```ts
+type DiscardQueuedMutationsResult<TVariables> = {
+  discarded: QueuedMutationReference<TVariables>[];
+  rejected: Array<{
+    mutation: QueuedMutationReference<TVariables>;
+    reason:
+      | 'already-running'
+      | 'not-discardable'
+      | 'not-offline-enabled'
+      | 'not-paused';
+  }>;
+};
+```
+
+Uma rejeição é uma proteção, não uma falha técnica da Promise.
