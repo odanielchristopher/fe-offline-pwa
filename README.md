@@ -20,6 +20,11 @@ A aplicação estará em `http://localhost:3000` e a API em `http://localhost:30
 - `GET /users?_embed=company&_page=1&_per_page=8`: usuários paginados com suas empresas relacionadas.
 - `GET /companies?_page=1&_per_page=8`: recurso paginado de empresas.
 
+O módulo de usuários também demonstra criação, edição e exclusão offline usando
+somente a API pública v1 do source package. As decisões e limitações específicas
+da feature estão documentadas em
+[`src/modules/Users/OFFLINE.md`](./src/modules/Users/OFFLINE.md).
+
 ## Relacionamentos
 
 Cada usuário armazena apenas `companyId`. O parâmetro `_embed=company` faz o `json-server` incluir os dados atuais da empresa na resposta, evitando informações duplicadas no banco local.

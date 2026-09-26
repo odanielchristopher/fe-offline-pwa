@@ -1,6 +1,9 @@
 import { createCompanyMutationOptions } from '@modules/Companies/hooks/use-create-company';
 import { deleteCompanyMutationOptions } from '@modules/Companies/hooks/use-delete-company';
 import { updateCompanyMutationOptions } from '@modules/Companies/hooks/use-update-company';
+import { createUserMutationOptions } from '@modules/Users/hooks/use-create-user';
+import { deleteUserMutationOptions } from '@modules/Users/hooks/use-delete-user';
+import { updateUserMutationOptions } from '@modules/Users/hooks/use-update-user';
 import {
   IndexedDbPersister,
   OfflineMutationRegistry,
@@ -12,7 +15,10 @@ export const OFFLINE_CACHE_VERSION = '1';
 const mutationRegistry = new OfflineMutationRegistry()
   .register(createCompanyMutationOptions)
   .register(updateCompanyMutationOptions)
-  .register(deleteCompanyMutationOptions);
+  .register(deleteCompanyMutationOptions)
+  .register(createUserMutationOptions)
+  .register(updateUserMutationOptions)
+  .register(deleteUserMutationOptions);
 
 export const offlineQueryClient = new OfflineQueryClient({
   queryClient: {
