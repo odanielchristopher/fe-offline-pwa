@@ -1,4 +1,4 @@
-name: Sistema Fidelização
+name: fe-offline-pwa
 
 on:
   push:
