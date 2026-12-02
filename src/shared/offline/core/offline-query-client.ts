@@ -417,7 +417,10 @@ export class OfflineQueryClient {
       case 'explicit':
         return false;
       case 'custom':
-        return this.persistenceStrategy.shouldPersistQuery(query);
+        return (
+          query.state.status === 'success' &&
+          this.persistenceStrategy.shouldPersistQuery(query)
+        );
     }
   }
 

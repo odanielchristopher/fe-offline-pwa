@@ -101,7 +101,8 @@ Predicado não-React que usa os mesmos critérios da fila.
 
 - `all`: persiste toda query bem-sucedida, salvo opt-out local;
 - `explicit`: exige `meta.offline.persist: true`;
-- `custom`: executa `shouldPersistQuery(query)`.
+- `custom`: executa `shouldPersistQuery(query)`; somente queries em estado
+  `success` são persistidas, em qualquer modo.
 
 Precedência: `meta.offline.persist` → estratégia global.
 

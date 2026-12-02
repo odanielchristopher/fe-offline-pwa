@@ -51,6 +51,40 @@ describe('OfflineQueryClient', () => {
     expect(shouldDehydrateQuery?.(query!)).toBe(false);
   });
 
+  it('persists only successful queries in custom mode', async () => {
+    const offlineClient = new OfflineQueryClient({
+      persister: createPersister(),
+      persistence: {
+        strategy: { mode: 'custom', shouldPersistQuery: () => true },
+      },
+    });
+
+    await offlineClient.queryClient.fetchQuery({
+      queryKey: ['ok'],
+      queryFn: async () => 'data',
+    });
+    await offlineClient.queryClient
+      .fetchQuery({
+        queryKey: ['failed'],
+        queryFn: async () => {
+          throw new Error('boom');
+        },
+        retry: false,
+      })
+      .catch(() => undefined);
+
+    const cache = offlineClient.queryClient.getQueryCache();
+    const shouldDehydrateQuery =
+      offlineClient.persistOptions.dehydrateOptions?.shouldDehydrateQuery;
+
+    expect(shouldDehydrateQuery?.(cache.find({ queryKey: ['ok'] })!)).toBe(
+      true,
+    );
+    expect(shouldDehydrateQuery?.(cache.find({ queryKey: ['failed'] })!)).toBe(
+      false,
+    );
+  });
+
   it('persists only paused, registered mutations enabled by policy', () => {
     const definition = createMutationDefinition();
     const registry = new OfflineMutationRegistry().register(definition);
