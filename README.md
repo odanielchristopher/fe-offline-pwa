@@ -21,10 +21,6 @@ reaproveita o `QueryCache` e o `MutationCache` do próprio TanStack Query. Ela
 adiciona políticas de persistência, um registro de funções restauráveis, um
 adaptador de armazenamento e hooks headless para a interface.
 
-> Projeto desenvolvido para a disciplina QXD0068 – Reuso de Software (UFC
-> Quixadá). A biblioteca ainda é um _source package_: tem entrada pública,
-> testes e documentação próprios, mas é compilada pela aplicação hospedeira.
-
 ## Sumário
 
 - [Como executar](#como-executar)
