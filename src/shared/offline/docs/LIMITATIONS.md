@@ -64,7 +64,7 @@ Antes de publicar separadamente, será necessário:
 3. remover ou abstrair a dependência de `import.meta.env.DEV`;
 4. decidir como distribuir o module augmentation de `queryMeta` e
    `mutationMeta`;
-5. remover a tipagem de `Entity` pertencente ao projeto hospedeiro;
+5. (concluído) a biblioteca não depende mais de `Entity`, `meta.invalidates` nem `meta.entities`; a invalidação é política da aplicação via `mutations.onSuccess`;
 6. definir exports, versionamento semântico, licença e política de suporte;
 7. validar SSR e ambientes sem IndexedDB quando fizerem parte do escopo.
 

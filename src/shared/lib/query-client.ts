@@ -39,6 +39,24 @@ export const offlineQueryClient = new OfflineQueryClient({
   },
   mutations: {
     strategy: { mode: 'explicit' },
+    // Application policy: invalidate queries that declare an entity listed in
+    // the mutation's `meta.invalidates`.
+    onSuccess: async (mutation, client) => {
+      const invalidates = mutation.meta?.invalidates;
+
+      if (!invalidates?.length) {
+        return;
+      }
+
+      await client.invalidateQueries({
+        predicate: (query) =>
+          Boolean(
+            query.meta?.entities?.some((entity) =>
+              invalidates.includes(entity),
+            ),
+          ),
+      });
+    },
   },
   sync: {
     mode: 'manual',

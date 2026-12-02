@@ -85,6 +85,25 @@ describe('OfflineQueryClient', () => {
     );
   });
 
+  it('delegates post-success behavior to the application callback', async () => {
+    const onSuccess = vi.fn();
+    const offlineClient = new OfflineQueryClient({
+      persister: createPersister(),
+      mutations: { onSuccess },
+    });
+
+    await offlineClient.queryClient
+      .getMutationCache()
+      .build(offlineClient.queryClient, {
+        mutationKey: ['any'],
+        mutationFn: async () => 'ok',
+      })
+      .execute(undefined);
+
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(onSuccess.mock.calls[0]?.[1]).toBe(offlineClient.queryClient);
+  });
+
   it('persists only paused, registered mutations enabled by policy', () => {
     const definition = createMutationDefinition();
     const registry = new OfflineMutationRegistry().register(definition);

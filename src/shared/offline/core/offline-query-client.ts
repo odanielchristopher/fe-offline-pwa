@@ -14,6 +14,7 @@ import type {
   DiscardQueuedMutationReason,
   DiscardQueuedMutationsResult,
   MutationOfflineStrategy,
+  OfflineMutationConfig,
   OfflinePersistOptions,
   OfflineQueryClientOptions,
   PersistenceStrategy,
@@ -70,6 +71,7 @@ export class OfflineQueryClient {
   private readonly persister: OfflinePersister;
   private readonly persistenceStrategy: PersistenceStrategy;
   private readonly mutationStrategy: MutationOfflineStrategy;
+  private readonly onMutationSuccess: OfflineMutationConfig['onSuccess'];
 
   /** Configured synchronization mode. Defaults to `automatic`. */
   readonly syncMode: 'automatic' | 'manual';
@@ -99,6 +101,7 @@ export class OfflineQueryClient {
       mode: 'explicit',
     };
     this.syncMode = options.sync?.mode ?? 'automatic';
+    this.onMutationSuccess = options.mutations?.onSuccess;
 
     this.initializeOnlineState(options.connectivity?.getInitialOnlineState);
 
@@ -385,21 +388,7 @@ export class OfflineQueryClient {
         this.validateOfflineMutation(mutation);
       },
       onSuccess: async (_data, _variables, _result, mutation, context) => {
-        const invalidates = mutation.meta?.invalidates;
-
-        if (!invalidates?.length) {
-          return;
-        }
-
-        await context.client.invalidateQueries({
-          predicate: (query) => {
-            const entities = query.meta?.entities;
-
-            return Boolean(
-              entities?.some((entity) => invalidates.includes(entity)),
-            );
-          },
-        });
+        await this.onMutationSuccess?.(mutation, context.client);
       },
     });
   }

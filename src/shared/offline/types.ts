@@ -3,6 +3,7 @@ import type {
   MutationFilters,
   MutationKey,
   Query,
+  QueryClient,
   QueryClientConfig,
 } from '@tanstack/react-query';
 import type { PersistQueryClientProviderProps } from '@tanstack/react-query-persist-client';
@@ -59,6 +60,15 @@ export type OfflinePersistenceConfig = {
 export type OfflineMutationConfig = {
   /** Global mutation policy. Defaults to `explicit`. */
   strategy?: MutationOfflineStrategy;
+  /**
+   * Runs after any mutation succeeds and is awaited before the mutation
+   * settles. Use it for application policies such as query invalidation; the
+   * package attaches no domain meaning to mutation metadata.
+   */
+  onSuccess?: (
+    mutation: Mutation<unknown, unknown, unknown, unknown>,
+    client: QueryClient,
+  ) => unknown;
 };
 
 /** Paused-mutation synchronization configuration. */

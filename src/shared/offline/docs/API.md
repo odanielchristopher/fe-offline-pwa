@@ -115,6 +115,19 @@ Precedência: `meta.offline.persist` → estratégia global.
 Precedência: registro obrigatório → `meta.offline.enabled` → estratégia
 global.
 
+### Política pós-sucesso (`mutations.onSuccess`)
+
+`onSuccess(mutation, queryClient)` roda, e é aguardado, após qualquer mutation
+bem-sucedida. É o ponto de extensão para regras da aplicação, como invalidar
+queries. O pacote não interpreta nenhum `meta` além de `meta.offline`.
+
+```ts
+mutations: {
+  onSuccess: (mutation, client) =>
+    client.invalidateQueries({ queryKey: ['companies'] }),
+}
+```
+
 ## Resultado de descarte
 
 ```ts
