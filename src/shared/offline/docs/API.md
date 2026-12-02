@@ -128,6 +128,16 @@ mutations: {
 }
 ```
 
+## Tipagem de `meta`
+
+O pacote exporta `OfflineQueryMeta` e `OfflineMutationMeta`. A aplicação os
+combina com seus próprios campos no `Register` do TanStack Query:
+
+```ts
+queryMeta: OfflineQueryMeta & { entities?: Entity[] };
+mutationMeta: OfflineMutationMeta & { invalidates?: Entity[] };
+```
+
 ## Resultado de descarte
 
 ```ts

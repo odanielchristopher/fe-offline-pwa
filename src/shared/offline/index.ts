@@ -31,6 +31,8 @@ export type {
   DiscardQueuedMutationRejection,
   DiscardQueuedMutationsResult,
   OfflineConnectivityConfig,
+  OfflineMutationMeta,
+  OfflineQueryMeta,
   MutationOfflineStrategy,
   OfflineMutationConfig,
   OfflinePersistenceConfig,

@@ -145,3 +145,27 @@ export type DiscardQueuedMutationsResult<TVariables = unknown> = {
   /** Matching mutations preserved by package safety rules. */
   rejected: Array<DiscardQueuedMutationRejection<TVariables>>;
 };
+
+/**
+ * `meta` keys read by the package on queries. Merge into the application's
+ * `Register['queryMeta']` so the keys are typed.
+ */
+export type OfflineQueryMeta = {
+  offline?: {
+    /** Overrides the package-wide query persistence strategy. */
+    persist?: boolean;
+  };
+};
+
+/**
+ * `meta` keys read by the package on mutations. Merge into the application's
+ * `Register['mutationMeta']` so the keys are typed.
+ */
+export type OfflineMutationMeta = {
+  offline?: {
+    /** Allows a paused mutation to be removed by explicit user action. */
+    discardable?: boolean;
+    /** Overrides the package-wide offline mutation strategy. */
+    enabled?: boolean;
+  };
+};
