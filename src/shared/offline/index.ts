@@ -10,6 +10,19 @@
  */
 
 export {
+  ConnectivityMonitor,
+  type ConnectivityListener,
+  type ConnectivityStatus,
+} from './connectivity/connectivity-monitor';
+export {
+  HealthCheckConnectivity,
+  type HealthCheckConnectivityOptions,
+} from './connectivity/health-check-connectivity';
+export {
+  NavigatorConnectivity,
+  type NavigatorConnectivityOptions,
+} from './connectivity/navigator-connectivity';
+export {
   IndexedDbPersister,
   type IndexedDbPersisterOptions,
 } from './adapters/indexed-db-persister';
