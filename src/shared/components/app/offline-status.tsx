@@ -1,11 +1,41 @@
+import { useState } from 'react';
+
 import { Badge } from '@shared/components/ui/badge';
 import { Button } from '@shared/components/ui/button';
-import { offlineQueryClient } from '@shared/lib/query-client';
-import { useOfflineStatus } from '@shared/offline';
+import { offlineEngine, offlineQueryClient } from '@shared/lib/query-client';
+import { useCommands, useOfflineStatus } from '@shared/offline';
 import { pluralize } from '@shared/utils/functions/pluralize';
 
 export function OfflineStatus() {
   const status = useOfflineStatus(offlineQueryClient);
+  const { commands, sendingId, waitingForHandler } = useCommands(offlineEngine);
+  const [syncError, setSyncError] = useState(false);
+  const queued =
+    status.queuedMutationCount +
+    commands.filter(
+      ({ id, status }) => status === 'pending' && id !== sendingId,
+    ).length;
+  const inFlight = status.inFlightMutationCount + Number(sendingId !== null);
+  const failed =
+    status.failedMutationCount +
+    commands.filter(({ status }) => status === 'failed').length;
+  const [head] = commands;
+  const canSyncCommands =
+    offlineEngine.syncMode === 'manual' &&
+    status.isOnline &&
+    !status.isRestoring &&
+    sendingId === null &&
+    head?.status === 'pending' &&
+    !waitingForHandler.includes(head);
+
+  async function sync() {
+    setSyncError(false);
+    const outcomes = await Promise.allSettled([
+      status.sync(),
+      offlineEngine.sync(),
+    ]);
+    setSyncError(outcomes.some(({ status }) => status === 'rejected'));
+  }
 
   return (
     <div
@@ -27,31 +57,31 @@ export function OfflineStatus() {
         </Badge>
       )}
 
-      {status.queuedMutationCount > 0 && (
+      {queued > 0 && (
         <span className="hidden sm:inline">
-          {pluralize(status.queuedMutationCount, 'pendente', 'pendentes')}
+          {pluralize(queued, 'pendente', 'pendentes')}
         </span>
       )}
 
-      {status.inFlightMutationCount > 0 && (
+      {inFlight > 0 && (
         <span className="hidden sm:inline">
-          {pluralize(
-            status.inFlightMutationCount,
-            'sincronização',
-            'sincronizações',
-          )}
+          {pluralize(inFlight, 'sincronização', 'sincronizações')}
         </span>
       )}
 
-      {status.failedMutationCount > 0 && (
+      {failed > 0 && (
         <Badge className="border-destructive/20 bg-destructive/10 text-destructive">
-          {pluralize(status.failedMutationCount, 'falha', 'falhas')}
+          {pluralize(failed, 'falha', 'falhas')}
         </Badge>
       )}
 
-      {status.canSync && (
+      {syncError && (
+        <span className="text-destructive">Erro ao sincronizar</span>
+      )}
+
+      {(status.canSync || canSyncCommands) && (
         <Button
-          onClick={() => void status.sync()}
+          onClick={() => void sync()}
           size="xs"
           type="button"
           variant="outline"

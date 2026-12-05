@@ -3,7 +3,7 @@ import {
   UsersThreeIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 
 import { useCompanies } from '@modules/Companies/hooks/use-companies';
 import {
@@ -15,18 +15,24 @@ import { ListPagination } from '@shared/components/app/list-pagination';
 import { Button } from '@shared/components/ui/button';
 import { Card, CardContent, CardHeader } from '@shared/components/ui/card';
 import { usePageParam } from '@shared/hooks/use-page-param';
-import { offlineQueryClient } from '@shared/lib/query-client';
+import { connectivity, offlineEngine } from '@shared/lib/query-client';
 import { cn } from '@shared/lib/utils';
-import { useQueuedMutations } from '@shared/offline';
+import { useCommands } from '@shared/offline';
 
 import { UserFormSheet } from './components/user-form-sheet';
 import { UsersTable } from './components/users-table';
-import { useCreateUser } from './hooks/use-create-user';
+import {
+  createUserMutationOptions,
+  useCreateUser,
+} from './hooks/use-create-user';
 import {
   deleteUserMutationOptions,
   useDeleteUser,
 } from './hooks/use-delete-user';
-import { useUpdateUser } from './hooks/use-update-user';
+import {
+  updateUserMutationOptions,
+  useUpdateUser,
+} from './hooks/use-update-user';
 import { useUsers } from './hooks/use-users';
 import type { IUser, UserPayload } from './types';
 
@@ -35,6 +41,12 @@ const PER_PAGE = 8;
 export function Users() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<IUser>();
+  const [submission, setSubmission] = useState<{
+    afterSequence: number;
+    immediate: boolean;
+  }>();
+  const formSession = useRef(0);
+  const [discardError, setDiscardError] = useState(false);
   const { page, setPage } = usePageParam();
   const { data, isLoading, isError, refetch, isPlaceholderData } = useUsers({
     page,
@@ -44,26 +56,33 @@ export function Users() {
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
   const deleteUser = useDeleteUser();
-  const queuedDeletions = useQueuedMutations<unknown, Error, IUser['id']>(
-    offlineQueryClient,
-    {
-      exact: true,
-      mutationKey: deleteUserMutationOptions.mutationKey,
-    },
+  const { commands, sendingId } = useCommands(offlineEngine);
+  const isOnline = useSyncExternalStore(
+    (onChange) => connectivity.subscribe(onChange),
+    () => connectivity.isOnline(),
+    () => true,
   );
-
+  const deleteType = deleteUserMutationOptions.mutationKey?.join('.');
+  const deletions = commands.filter((command) => command.type === deleteType);
   const queuedDeletionIds = new Set(
-    queuedDeletions.flatMap(({ variables }) =>
-      variables === undefined ? [] : [variables],
-    ),
+    deletions.map((command) => command.payload as IUser['id']),
   );
+  const sendingDeletion = deletions.find((command) => command.id === sendingId);
 
   usePageParam(data?.pages);
+
+  function handleFormOpenChange(open: boolean) {
+    if (!open) {
+      formSession.current += 1;
+    }
+    setIsFormOpen(open);
+  }
 
   function openCreateForm() {
     setSelectedUser(undefined);
     createUser.reset();
     updateUser.reset();
+    setSubmission(undefined);
     setIsFormOpen(true);
   }
 
@@ -71,17 +90,29 @@ export function Users() {
     setSelectedUser(user);
     createUser.reset();
     updateUser.reset();
+    setSubmission(undefined);
     setIsFormOpen(true);
   }
 
   async function handleSave(payload: UserPayload) {
-    if (selectedUser) {
-      await updateUser.mutateAsync({ id: selectedUser.id, ...payload });
-    } else {
-      await createUser.mutateAsync(payload);
+    const session = ++formSession.current;
+    setSubmission({
+      afterSequence: offlineEngine.queue.list().at(-1)?.sequence ?? 0,
+      immediate:
+        connectivity.isOnline() && offlineEngine.queue.list().length === 0,
+    });
+    try {
+      if (selectedUser) {
+        await updateUser.mutateAsync({ id: selectedUser.id, ...payload });
+      } else {
+        await createUser.mutateAsync(payload);
+      }
+      if (formSession.current === session) {
+        handleFormOpenChange(false);
+      }
+    } catch {
+      // The mutation exposes the error to the form.
     }
-
-    setIsFormOpen(false);
   }
 
   function handleDelete(user: IUser) {
@@ -96,22 +127,36 @@ export function Users() {
   }
 
   async function handleDiscardDelete(user: IUser) {
-    const result = await offlineQueryClient.discardQueuedMutations<
-      unknown,
-      Error,
-      IUser['id']
-    >({
-      exact: true,
-      mutationKey: deleteUserMutationOptions.mutationKey,
-      predicate: (mutation) => mutation.state.variables === user.id,
-    });
-
-    if (result.discarded.length > 0) {
+    const command = deletions.find(({ payload }) => payload === user.id);
+    if (!command) {
+      return;
+    }
+    setDiscardError(false);
+    try {
+      await offlineEngine.discard(command.id);
       deleteUser.reset();
+    } catch {
+      setDiscardError(true);
     }
   }
 
   const formMutation = selectedUser ? updateUser : createUser;
+  const formType = (
+    selectedUser ? updateUserMutationOptions : createUserMutationOptions
+  ).mutationKey?.join('.');
+  const formCommand =
+    submission && formMutation.isPending
+      ? commands.find(
+          (command) =>
+            command.type === formType &&
+            command.sequence > submission.afterSequence,
+        )
+      : undefined;
+  const isFormQueued = Boolean(
+    formCommand &&
+    formCommand.id !== sendingId &&
+    (!submission?.immediate || !isOnline || formCommand.attempts > 0),
+  );
 
   return (
     <section className="w-full space-y-6">
@@ -140,10 +185,14 @@ export function Users() {
           <p className="font-semibold">Todos os usuários</p>
         </CardHeader>
         <CardContent className="p-0">
-          {deleteUser.isError && (
+          {(deleteUser.isError || discardError) && (
             <div className="m-4 flex items-start gap-3 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
               <WarningCircleIcon className="mt-0.5 size-5 shrink-0" />
-              <p>Não foi possível excluir o usuário. Tente novamente.</p>
+              <p>
+                {discardError
+                  ? 'Não foi possível cancelar a exclusão. Tente novamente.'
+                  : 'Não foi possível excluir o usuário. Tente novamente.'}
+              </p>
             </div>
           )}
           {isLoading && <ListLoading />}
@@ -157,7 +206,8 @@ export function Users() {
               users={data.data}
               queuedDeletionIds={queuedDeletionIds}
               deletingId={
-                deleteUser.isPending ? deleteUser.variables : undefined
+                (sendingDeletion?.payload as IUser['id'] | undefined) ??
+                (deleteUser.isPending ? deleteUser.variables : undefined)
               }
               onEdit={openEditForm}
               onDelete={handleDelete}
@@ -181,13 +231,13 @@ export function Users() {
         companies={companies.data?.data ?? []}
         isLoadingCompanies={companies.isLoading}
         isSubmitting={formMutation.isPending}
-        isQueued={formMutation.isPaused}
+        isQueued={isFormQueued}
         error={
           formMutation.isError
             ? 'Não foi possível salvar o usuário. Tente novamente.'
             : undefined
         }
-        onOpenChange={setIsFormOpen}
+        onOpenChange={handleFormOpenChange}
         onSubmit={handleSave}
       />
     </section>

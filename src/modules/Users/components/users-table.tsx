@@ -107,6 +107,7 @@ export function UsersTable({
                       size="icon-sm"
                       aria-label={`Cancelar exclusão de ${user.name}`}
                       title="Cancelar exclusão pendente"
+                      disabled={deletingId === user.id}
                       onClick={() => onDiscardDelete(user)}
                     >
                       <XIcon />

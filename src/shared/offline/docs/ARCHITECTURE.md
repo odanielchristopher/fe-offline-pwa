@@ -1,19 +1,41 @@
 # Arquitetura
 
-## Princípio central
+## Escritas por comando na Fase 2
 
-TanStack Query continua sendo a fonte de verdade para cache, mutations,
-tentativas, estados e pausa. O pacote adiciona políticas e integração; ele não
-mantém uma fila paralela nem um banco de domínio local.
+O TanStack Query mantém o cache de leitura da demonstração. Para escritas,
+Usuários usa a fila de comandos e Empresas segue com mutations pausadas no
+snapshot v1. Ambos os fluxos consultam o monitor de conectividade.
 
-> Este documento descreve a v1, que continua em uso. A
-> [ADR-0001](./adr/0001-fila-propria-de-comandos.md) substitui esse princípio
-> por uma fila própria de comandos, e a
-> [ADR-0003](./adr/0003-nucleo-sem-dependencias.md) separa núcleo e
-> adaptadores. As duas valem para o código novo, que é construído aos poucos
-> conforme o [roadmap](./ROADMAP.md); esta seção será atualizada a cada fase.
+```text
+Usuários -> TanStackOfflineAdapter -> OfflineEngine -> CommandQueue
+                                           |              |
+                               ConnectivityMonitor   OfflineStorage
+                                           |              |
+                                  HealthCheckConnectivity  IndexedDbStorage
+```
 
-## Componentes
+`OfflineEngine` também mantém um `CommandRegistry` interno. Declarar a
+mutation registra sua função de execução. `useCommands` observa o snapshot de
+`CommandQueue` e permite que as telas acompanhem comandos pendentes, falhos e
+em envio.
+
+1. A mutation enfileira uma intenção JSON. Em `server`, aguarda a resposta.
+   Em `local`, resolve após a gravação.
+2. O motor consulta o monitor e a cabeça da fila. Se o comando pode ser
+   despachado, relê o registro e executa a função contra a API da aplicação.
+3. Ao confirmar, o motor remove o comando e emite `completed`. A aplicação
+   usa o `onSuccess` da mutation que aguardava ou a política de conclusão em
+   segundo plano para invalidar o cache.
+4. Um erro de rede conserva o comando pendente e interrompe o envio.
+   Consulte os demais caminhos na [máquina de estados](./COMMAND_STATES.md).
+
+A demonstração restaura a fila no boot. O banco `sistema-fidelizacao-commands`
+guarda cada comando em `records` sob a chave composta `[coleção, id]`. O banco
+`sistema-fidelizacao` continua guardando o snapshot de leitura e de Empresas.
+O botão **Sincronizar** aciona os dois fluxos. Dentro da fila de comandos, a
+sequência determina a ordem de envio.
+
+## Componentes da v1
 
 ```text
 Projeto consumidor
@@ -40,7 +62,7 @@ IndexedDbPersister
 O Service Worker não integra este fluxo. Ele mantém apenas o App Shell; dados
 de servidor e mutations pertencem ao TanStack Query e ao persister.
 
-## Offline Boot
+### Offline Boot
 
 1. `OfflineQueryClient` inicializa o `onlineManager`;
 2. o provider solicita o snapshot ao persister;
@@ -51,7 +73,7 @@ de servidor e mutations pertencem ao TanStack Query e ao persister.
 Inicializar conectividade antes do mount impede que uma abertura já offline
 tente executar imediatamente uma mutation restaurada.
 
-## Offline Read
+### Offline Read
 
 1. uma query bem-sucedida passa pela política de persistência;
 2. o provider desidrata o cache;
@@ -61,7 +83,7 @@ tente executar imediatamente uma mutation restaurada.
 
 O pacote não intercepta requests nem guarda respostas de API no Service Worker.
 
-## Offline Write
+### Offline Write
 
 1. a feature executa uma mutation com `networkMode: 'online'`;
 2. TanStack Query a pausa quando considera o cliente offline;
@@ -72,7 +94,7 @@ O pacote não intercepta requests nem guarda respostas de API no Service Worker.
 O registry persiste somente a identidade da função por chave. Variáveis e
 estado são mantidos pelo snapshot TanStack.
 
-## Synchronization
+### Synchronization
 
 No modo automático, restore, reconnect e focus podem retomar a fila. No modo
 manual, os gatilhos implícitos são bloqueados e apenas `sync()` usa a operação
@@ -82,7 +104,7 @@ nativa capturada do TanStack.
 estabelece ordem determinística: a operação iniciada primeiro termina antes da
 seguinte observar o cache.
 
-## Descarte
+### Descarte
 
 Uma mutation só pode ser removida quando:
 
@@ -95,7 +117,7 @@ Uma mutation só pode ser removida quando:
 Após remoção, o pacote salva o cache atual e chama `flush()`. A Promise só
 resolve depois que o snapshot sem a mutation está durável.
 
-## Persistência em snapshot único
+### Persistência em snapshot único
 
 O adapter grava um `PersistedClient` completo em uma chave. O modelo simplifica
 consistência, restauração e descarte, mas gera write amplification proporcional
@@ -132,6 +154,6 @@ NavigatorConnectivity ──► HealthCheckConnectivity ──► TanStackConnec
 Na aplicação de demonstração, a configuração fica em
 `src/shared/lib/query-client.ts`.
 
-A fronteira do núcleo é verificada pelo ESLint: arquivos em `connectivity/` não
+A fronteira do núcleo é verificada pelo ESLint: arquivos em `connectivity/`, `storage/`, `commands/` e `engine/` não
 podem importar TanStack, React, a aplicação hospedeira nem adaptadores de
 integração.

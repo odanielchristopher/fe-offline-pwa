@@ -9,6 +9,14 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Adicionado
 
+- Armazenamento e fila de comandos (Fase 2), com a porta `OfflineStorage`,
+  implementações em memória, Web Storage e IndexedDB, e a `CommandQueue`.
+- `OfflineEngine` com envio FIFO, estratégias de conectividade, descarte
+  que rejeita a promessa do chamador e espera por handlers.
+- Adaptador TanStack com confirmação `server` ou `local` e hook React
+  `useCommands`. A [ADR-0005](./docs/adr/0005-confirmacao-e-fifo.md) registra
+  as decisões de confirmação e ordem.
+
 - Conectividade (Fase 1), primeira parte do núcleo sem dependências: porta
   `ConnectivityMonitor`, adaptadores `NavigatorConnectivity` e
   `HealthCheckConnectivity` e a ponte `TanStackConnectivityBridge`. A API passa
@@ -21,6 +29,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   `Register` do TanStack Query.
 
 ### Alterado
+
+- Criação e edição de Usuários aguardam o servidor pelo motor de comandos.
+  A exclusão confirma a gravação local. Empresas conserva a fila v1.
+- O cabeçalho reúne as contagens e aciona a sincronização dos dois fluxos.
 
 - O pacote não lê mais `meta.invalidates` nem `meta.entities`; a invalidação
   por entidade passou para a aplicação.

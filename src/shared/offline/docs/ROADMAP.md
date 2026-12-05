@@ -55,7 +55,7 @@ Base para que outra pessoa (ou uma IA) consiga continuar o trabalho.
 online, coberto por testes unitários (sem navegador) e por um cenário
 Playwright.
 
-### Fase 2 — Armazenamento e fila de comandos ⏳
+### Fase 2 — Armazenamento e fila de comandos ✅
 
 **Problema:** mutations pausadas não têm ordem, dependências nem gravação por
 item, e a v1 só oferece IndexedDB. Ver
@@ -68,12 +68,14 @@ item, e a v1 só oferece IndexedDB. Ver
   registro por comando;
 - máquina de estados do comando documentada e eventos por transição;
 - declaração única: declarar uma operação offline registra o seu handler;
-- comando sem handler segue a estratégia `missingHandler` (`wait` por padrão ou
-  `strict`), e o registro antecipado é opcional, inclusive por carregador sob
-  demanda (ver [ADR-0004](./adr/0004-comandos-sem-handler.md));
-- API de inspeção da fila e eventos por transição, base da Fase 4;
-- adaptador TanStack Query que gera `mutationOptions` a partir da declaração;
-- convivência com a v1: uma funcionalidade da demonstração migra primeiro.
+- estratégias `missingHandler` (`wait` ou `strict`) e registro antecipado
+  por import, conforme a [ADR-0004](./adr/0004-comandos-sem-handler.md);
+- envio mínimo FIFO, com gatilhos manual e automático e confirmação
+  `server` ou `local`, conforme a [ADR-0005](./adr/0005-confirmacao-e-fifo.md);
+- adaptador TanStack e o hook React `useCommands`;
+- Usuários migrou para a fila de comandos. Empresas segue com a v1;
+- contrato dos três armazenamentos, testes do núcleo e das integrações, e
+  cenário Playwright com gravação offline, reload e envio FIFO.
 
 ### Fase 3 — Motor de sincronização ⏳
 
@@ -157,13 +159,13 @@ Registradas em [PRINCIPLES.md](./PRINCIPLES.md#decisões-de-direção) e nas ADR
 
 ## Perguntas em aberto
 
-Não bloqueiam a Fase 1; precisam de resposta antes da fase indicada.
+Resolva cada pergunta quando o trabalho correspondente exigir uma decisão.
 
 1. **Nome e distribuição (Fase 11):** nome do pacote e se a evolução continua
    neste repositório ou em um monorepo próprio.
-2. **Destino da v1 (Fase 2):** depois da migração da demonstração, a v1 é
-   removida ou vira um adaptador legado?
-3. **Formato do payload e comandos órfãos (Fase 2):** como versionar e migrar
+2. **Destino da v1 (Fase 11):** a API v1 será removida ou distribuída como
+   adaptador legado?
+3. **Formato do payload e comandos órfãos:** como versionar e migrar
    payloads e tipos gravados quando uma operação muda, é renomeada ou removida.
    Ponto de partida na [ADR-0004](./adr/0004-comandos-sem-handler.md): avisos
    em desenvolvimento, idade máxima configurável e migração de tipos.

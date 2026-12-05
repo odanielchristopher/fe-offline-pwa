@@ -4,7 +4,97 @@ O contrato público é definido por `src/shared/offline/index.ts`. Assinaturas
 detalhadas, parâmetros, retornos, exemplos e observações também estão
 disponíveis via IntelliSense nos comentários TSDoc do código.
 
-## Classes
+## Armazenamento e fila de comandos
+
+| API                                  | Responsabilidade                                                                                                                                                                         |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OfflineStorage`                     | Porta assíncrona com `get<T>(collection, key)`, `set(collection, key, value)`, `delete(collection, key)`, `list<T>(collection)` e `durability`. Uma gravação substitui um registro JSON. |
+| `MemoryStorage`                      | Guarda cópias JSON em memória durante a vida da instância. Durabilidade `memory`.                                                                                                        |
+| `WebStorage({ storage, namespace })` | Guarda JSON em `namespace:coleção:chave`. O nome da coleção deve ficar livre de `:`. Usa `session` com `sessionStorage` e `persistent` com `localStorage`.                               |
+| `IndexedDbStorage({ databaseName })` | Guarda JSON em `records` com chaves compostas. Serializa operações e confirma escritas após o commit. Durabilidade `persistent`. Use um banco separado do snapshot da v1.                |
+
+`get()` devolve `undefined` quando o registro não existe. `list()` devolve os
+registros da coleção sem garantir a ordem. O armazenamento devolve cópias
+dos valores e declara a durabilidade para os consumidores.
+
+### `CommandQueue`
+
+Construída com `new CommandQueue(storage, { collection?, generateId })`.
+A coleção padrão é `commands`. Cada comando tem `id`, `type`, `payload`,
+`status`, `attempts`, `createdAt`, `sequence` e `lastError?`.
+
+- `restore()` lê os registros, ordena pela sequência e prepara a próxima.
+- `enqueue(type, payload)` grava e devolve um comando pendente.
+- `list()` e `get(id)` leem a fila em memória. Trate os dados como somente leitura.
+- `update(id, patch)` grava mudanças de `status`, `attempts` ou `lastError`.
+- `remove(id)` apaga um comando depois do commit.
+- `setSending(id | null)` sinaliza o envio em curso em memória.
+- `subscribe(listener)` observa eventos e devolve uma função de cancelamento.
+- `getSnapshot()` devolve `commands`, `sendingId` e `waitingForHandler`.
+  A referência muda quando a fila publica uma alteração.
+
+Consulte a [máquina de estados](./COMMAND_STATES.md) para acompanhar o ciclo
+de vida de um comando.
+
+### `OfflineEngine`
+
+`new OfflineEngine({ storage, connectivity, missingHandler?, sync?, isNetworkError?, generateId? })`.
+
+- `define({ type, execute })` registra uma definição por tipo. Use tipos
+  estáveis e payloads compatíveis com JSON. A primeira definição é mantida.
+- `restore()` carrega os registros no boot. `missingHandler: 'wait'` é o
+  padrão. O modo `'strict'` rejeita a restauração se faltar algum handler.
+- `enqueue(type, payload)` confirma após gravar. `send<R>(type, payload)`
+  também grava primeiro e aguarda o resultado real do servidor.
+- `sync()` envia em FIFO. Chamadas concorrentes compartilham a mesma promessa.
+  O modo `'automatic'` (padrão) tenta enviar ao restaurar online, enfileirar,
+  registrar um handler que faltava e reconectar. O modo `'manual'` também
+  tenta um comando novo que chega online a uma fila vazia. Para enviar o
+  restante, chame `sync()`.
+- `retry(id)` torna pendente um comando com falha e mantém as tentativas.
+  No modo manual, chame `sync()` para enviá-lo.
+- `discard(id)` remove um comando fora de envio. A promessa de `send()`
+  rejeita com `CommandDiscardedError` depois que a exclusão é gravada.
+- `queue` expõe a inspeção. Use o motor para enfileirar, reenviar e descartar
+  quando houver handlers e chamadores em uso.
+- `subscribe(listener)` emite `completed`, `networkError`, `failed`,
+  `discarded`, `waitingForHandler`, `handlerAvailable` e `syncError`.
+  `completed` inclui `result` e `awaited`. `syncError` indica falhas de
+  infraestrutura em sincronizações disparadas pelo motor.
+- `dispose()` libera a assinatura de conectividade.
+
+Se `isNetworkError(error)` retornar verdadeiro ou o monitor estiver offline,
+o motor registra a tentativa e mantém o comando pendente. O padrão usa apenas
+o monitor. O gerador padrão usa `crypto.randomUUID()` onde disponível e um
+identificador por tempo e contador nos demais ambientes.
+
+### `TanStackOfflineAdapter`
+
+`new TanStackOfflineAdapter(engine, { queryClient, confirmation?, onBackgroundSuccess? })`.
+
+Chame `adapter.mutationOptions({ mutationKey, mutationFn, offline?, ...options })`
+uma vez ao declarar a operação e passe o retorno para `useMutation`.
+O tipo do comando usa os segmentos da chave unidos por pontos. Use
+`offline.type` para chaves com objetos, arrays ou colisões de nome. O registro
+usa a função declarada, com o `queryClient`, o `meta` e a chave no contexto.
+
+A opção `offline.confirmation` substitui o padrão da instância. Em `'server'`,
+a mutation aguarda o resultado da API. Em `'local'`, resolve com
+`Command<TVariables>` após a gravação. Em ambos os casos a mutation usa
+`networkMode: 'always'` e `retry: false`, e o adaptador limpa `scope`.
+
+`onBackgroundSuccess(definition, result, queryClient)` recebe a confirmação
+do servidor para escritas locais ou restauradas sem chamador aguardando.
+Para uma escrita com confirmação `'server'` aguardada na sessão atual, use
+o `onSuccess` normal do TanStack. Em `'local'`, esse `onSuccess` recebe o
+comando gravado. Use `dispose()` para soltar a assinatura de conclusões.
+
+### `useCommands(engine, select?)`
+
+Assina o snapshot da fila com `useSyncExternalStore`. Sem seletor, devolve o
+snapshot. Com seletor, devolve o valor calculado a partir dele.
+
+## Classes da v1
 
 ### `OfflineQueryClient`
 

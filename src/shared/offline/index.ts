@@ -1,12 +1,11 @@
 /**
- * Reusable offline infrastructure for React applications using TanStack Query.
+ * Reusable offline command infrastructure with React and TanStack Query integrations.
  *
  * @packageDocumentation
  *
  * @remarks
- * Import consumer-facing APIs only from this entrypoint. Files below
- * `adapters`, `core`, `ports` and `react` are implementation layout and
- * are not separate public entrypoints.
+ * Import consumer-facing APIs only from this entrypoint, including v1 APIs
+ * for applications using snapshot persistence and paused mutations.
  */
 
 export {
@@ -85,3 +84,11 @@ export {
   type OfflineEngineOptions,
 } from './engine/offline-engine';
 export type { CommandDefinition } from './engine/command-registry';
+export {
+  TanStackOfflineAdapter,
+  type OfflineConfirmation,
+  type OfflineMutationOptions,
+  type TanStackCommandDefinition,
+  type TanStackOfflineAdapterOptions,
+} from './integrations/tanstack-query/tanstack-offline-adapter';
+export { useCommands } from './integrations/react/use-commands';

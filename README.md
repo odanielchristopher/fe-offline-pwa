@@ -16,10 +16,9 @@ problemas de aplicações que precisam funcionar sem conexão:
 - **Sincronização:** retomar a fila automaticamente ou sob comando explícito, e
   permitir descartar operações pendentes autorizadas.
 
-Em vez de criar uma segunda fila ou uma base local de entidades, a biblioteca
-reaproveita o `QueryCache` e o `MutationCache` do próprio TanStack Query. Ela
-adiciona políticas de persistência, um registro de funções restauráveis, um
-adaptador de armazenamento e hooks headless para a interface.
+Usuários usa um motor com fila de comandos, armazenamento por item e
+confirmação local ou no servidor. Empresas usa as mutations pausadas da v1.
+O TanStack Query mantém o cache de leitura das duas funcionalidades.
 
 ## Sumário
 
@@ -60,14 +59,17 @@ pnpm build && pnpm preview
 
 ## Arquitetura
 
-| Componente                                                      | Papel                                                                            | Padrão             |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------ |
-| `OfflineQueryClient`                                            | Cria o `QueryClient`, aplica as políticas e coordena sync e descarte             | Facade, composição |
-| `OfflineMutationRegistry`                                       | Liga cada `mutationKey` à sua `mutationFn` antes da restauração                  | Registry           |
-| `OfflinePersister`                                              | Porta de persistência: `persistClient`, `restoreClient`, `removeClient`, `flush` | Port               |
-| `IndexedDbPersister`                                            | Adaptador padrão: snapshot único, gravações agrupadas e serializadas             | Adapter            |
-| Estratégias `all` / `explicit` / `custom`                       | Decidem quais queries e mutations participam do modo offline                     | Strategy           |
-| `useOfflineStatus`, `useQueuedMutations`, `useIsMutationQueued` | Expõem o estado para a interface, sem impor UI                                   | Hooks headless     |
+| Componente                                                      | Papel                                                                            | Padrão              |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------- |
+| `OfflineEngine`, `CommandQueue`                                 | Persistem e enviam comandos em FIFO, com sincronização manual ou automática      | Fachada, observador |
+| `OfflineStorage`                                                | Porta para adaptadores em memória, Web Storage e IndexedDB                       | Porta, adaptador    |
+| `TanStackOfflineAdapter`, `useCommands`                         | Integram declaração de mutations e observação da fila                            | Adaptador, hook     |
+| `OfflineQueryClient`                                            | Cria o `QueryClient`, aplica as políticas e coordena sync e descarte             | Facade, composição  |
+| `OfflineMutationRegistry`                                       | Liga cada `mutationKey` à sua `mutationFn` antes da restauração                  | Registry            |
+| `OfflinePersister`                                              | Porta de persistência: `persistClient`, `restoreClient`, `removeClient`, `flush` | Port                |
+| `IndexedDbPersister`                                            | Adaptador padrão: snapshot único, gravações agrupadas e serializadas             | Adapter             |
+| Estratégias `all` / `explicit` / `custom`                       | Decidem quais queries e mutations participam do modo offline                     | Strategy            |
+| `useOfflineStatus`, `useQueuedMutations`, `useIsMutationQueued` | Expõem o estado para a interface, sem impor UI                                   | Hooks headless      |
 
 A divisão de responsabilidades é intencional:
 
@@ -78,8 +80,14 @@ A divisão de responsabilidades é intencional:
 
 ## Usando o pacote offline
 
-Importe sempre pela entrada pública `@shared/offline`. As pastas `core`,
-`adapters`, `ports` e `react` são detalhes de implementação.
+Importe pela entrada pública `@shared/offline`. Para novas escritas, declare
+as operações no adaptador e restaure a fila no boot. Veja o
+[exemplo do motor](./src/shared/offline/README.md#fila-de-comandos).
+
+### Configuração da v1
+
+As etapas abaixo descrevem o fluxo da v1, usado pelo cache de leitura e pelas
+escritas de Empresas.
 
 ### 1. Declare mutations canônicas
 
@@ -282,12 +290,13 @@ alterar os arquivos internos de `src/shared/offline`:
 - **Empresas** (`/empresas`): listagem persistida; criação, edição e exclusão
   offline; uma exclusão pendente bloqueia a edição e oferece "Cancelar
   exclusão";
-- **Usuários** (`/usuarios`): mesmo fluxo, integrado só pela API pública. As
-  decisões e limitações dessa integração estão em
+- **Usuários** (`/usuarios`): criação e edição aguardam a API. A exclusão
+  confirma a gravação na fila de comandos e pode ser cancelada antes do envio.
+  As decisões da integração estão em
   [`src/modules/Users/OFFLINE.md`](./src/modules/Users/OFFLINE.md).
 
-O cabeçalho mostra a conectividade e o botão "Sincronizar", pois a aplicação usa
-sincronização manual. A configuração concreta fica em
+O cabeçalho reúne as pendências dos dois fluxos e o botão **Sincronizar**
+aciona ambos. A configuração concreta fica em
 [`src/shared/lib/query-client.ts`](./src/shared/lib/query-client.ts), incluindo
 a política de invalidação por entidade (`meta.invalidates` / `meta.entities`),
 que pertence à aplicação e não ao pacote.
@@ -321,7 +330,7 @@ A API simulada usa `json-server` sobre `database.json`. Cada usuário guarda só
 
 Os testes unitários ficam em
 [`src/shared/offline/tests`](./src/shared/offline/tests), divididos em
-`adapters`, `core` e `react`. Os testes de navegador iniciam a API e o preview
+suítes que espelham as pastas do pacote. Os testes de navegador iniciam a API e o preview
 da build sozinhos. Os tempos do teste de carga servem para comparar execuções no
 mesmo ambiente, não como limites universais.
 
@@ -340,7 +349,12 @@ src/
   shared/
     offline/            # biblioteca Offline Query
       index.ts          # entrada pública
-      core/             # OfflineQueryClient, OfflineMutationRegistry
+      connectivity/     # porta e monitores de conectividade
+      storage/          # porta e adaptadores de armazenamento por registro
+      commands/         # fila, eventos e estados do comando
+      engine/           # registro de handlers e envio FIFO
+      integrations/     # integrações React e TanStack
+      core/             # OfflineQueryClient, OfflineMutationRegistry (v1)
       ports/            # OfflinePersister
       adapters/         # IndexedDbPersister
       react/            # hooks headless
@@ -359,9 +373,11 @@ tests/
   inteiro, e o custo cresce com o volume persistido.
 - `navigator.onLine` não prova que a API está saudável; a aplicação pode
   integrar um health check ao `onlineManager` do TanStack.
-- Não há coordenação entre abas, ordenação de operações dependentes nem
-  resolução genérica de conflitos: essas regras são do domínio.
-- O descarte não encerra a Promise de um `mutateAsync()` já retornado.
+- O motor envia em FIFO estrito, com entrega pelo menos uma vez e
+  sincronização em uma aba. Dependências explícitas e resolução de conflitos
+  entram em fases posteriores.
+- O descarte da v1 mantém a Promise de um `mutateAsync()` em aberto.
+  O descarte no motor rejeita a promessa de `send()`.
 - Para virar um pacote npm independente, ainda faltam build própria, peer
   dependencies e a remoção da dependência de `import.meta.env.DEV`.
 
@@ -370,6 +386,7 @@ Detalhes em [`LIMITATIONS.md`](./src/shared/offline/docs/LIMITATIONS.md).
 ## Documentação
 
 - [README do pacote](./src/shared/offline/README.md)
+- [Documentação interativa do Offline Query](./Documenta%C3%A7%C3%A3o%20do%20Offline%20Query.html)
 - [API pública](./src/shared/offline/docs/API.md)
 - [Arquitetura e fluxos](./src/shared/offline/docs/ARCHITECTURE.md)
 - [Limitações e fronteiras](./src/shared/offline/docs/LIMITATIONS.md)

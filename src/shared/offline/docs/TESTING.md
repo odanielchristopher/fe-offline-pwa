@@ -25,6 +25,12 @@ Execute:
 pnpm test
 ```
 
+A Fase 2 acrescenta uma suíte de contrato compartilhada por
+`MemoryStorage`, `WebStorage` e `IndexedDbStorage`, além de testes de
+restauração e snapshots da fila, envio FIFO, confirmação local e no servidor,
+handlers ausentes, falhas e descarte. A integração usa um `QueryClient` real e
+verifica que uma escrita migrada não entra no snapshot da v1.
+
 ## Teste de navegador
 
 Local: `tests/browser/offline-discard.spec.ts`.
@@ -55,6 +61,15 @@ ativa e a API inacessível,
 
 ```bash
 pnpm test:browser
+```
+
+O cenário `offline-users.spec.ts` verifica os comandos no banco novo, descarte
+durável de exclusão, restauração, envio na ordem POST, PATCH e DELETE e
+ausência das mutations de Usuários no snapshot legado. Para verificar
+estabilidade, rode o cenário três vezes:
+
+```bash
+pnpm exec playwright test tests/browser/offline-users.spec.ts --repeat-each=3
 ```
 
 ## Teste de carga

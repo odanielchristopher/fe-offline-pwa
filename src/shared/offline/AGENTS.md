@@ -6,12 +6,9 @@ agente de IA. Leia antes de mudar qualquer arquivo deste diretório.
 ## O que é
 
 Infraestrutura reutilizável para aplicações React com TanStack Query v5
-funcionarem sem conexão. Hoje (v1) é uma camada de políticas sobre o próprio
-TanStack: persiste queries, mantém mutations pausadas após o reload e sincroniza
-de forma automática ou manual.
-
-O pacote está evoluindo para um motor offline genérico, sem dependências de
-terceiros no núcleo. Antes de propor algo novo, leia:
+funcionarem sem conexão. A v1 persiste queries e mutations pausadas. A Fase 2
+entrega o motor sem dependências, com armazenamento trocável e fila de comandos.
+Usuários usa o motor. Empresas segue na v1. Antes de propor algo novo, leia:
 
 1. [`docs/PRINCIPLES.md`](./docs/PRINCIPLES.md): o que o pacote quer ser e como
    julgar uma decisão;
@@ -19,7 +16,6 @@ terceiros no núcleo. Antes de propor algo novo, leia:
 3. [`docs/adr/`](./docs/adr/README.md): decisões tomadas;
 4. [`docs/GLOSSARY.md`](./docs/GLOSSARY.md): o vocabulário usado.
 
-O que está descrito abaixo como mapa e invariantes é a **v1**, ainda em uso.
 Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 [ADR-0003](./docs/adr/0003-nucleo-sem-dependencias.md).
 
@@ -43,19 +39,23 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 
 ## Mapa do código
 
-| Arquivo                             | Responsabilidade                                                     |
-| ----------------------------------- | -------------------------------------------------------------------- |
-| `index.ts`                          | Única entrada pública; tudo que o consumidor usa sai daqui           |
-| `connectivity/`                     | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma        |
-| `integrations/tanstack-query/`      | **Adaptador de integração:** ponte com o `onlineManager`             |
-| `core/offline-query-client.ts`      | Fachada: `QueryClient`, políticas, sync, descarte e `onSuccess`      |
-| `core/offline-mutation-registry.ts` | Liga `mutationKey` à `mutationFn` antes da restauração               |
-| `ports/offline-persister.ts`        | Porta de persistência (estende o `Persister` do TanStack + `flush`)  |
-| `adapters/indexed-db-persister.ts`  | Adaptador IndexedDB: snapshot único, throttle, fila de transações    |
-| `react/use-offline-status.ts`       | Hook headless de conectividade, restauração e contagem da fila       |
-| `react/use-queued-mutations.ts`     | Seletores reativos de mutations na fila                              |
-| `types.ts`                          | Tipos públicos, incluindo `OfflineQueryMeta` e `OfflineMutationMeta` |
-| `tests/`                            | Testes unitários, espelhando `adapters`, `core` e `react`            |
+| Arquivo                             | Responsabilidade                                                      |
+| ----------------------------------- | --------------------------------------------------------------------- |
+| `index.ts`                          | Única entrada pública; tudo que o consumidor usa sai daqui            |
+| `connectivity/`                     | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma         |
+| `storage/`                          | Porta de registros JSON e adaptadores Memory, Web Storage e IndexedDB |
+| `commands/`                         | Fila FIFO, estados e snapshots de comandos                            |
+| `engine/`                           | Fachada `OfflineEngine`, registro interno e envio mínimo              |
+| `integrations/tanstack-query/`      | Ponte com o `onlineManager` e adaptador de mutations por comando      |
+| `integrations/react/`               | Hook `useCommands`                                                    |
+| `core/offline-query-client.ts`      | Fachada: `QueryClient`, políticas, sync, descarte e `onSuccess`       |
+| `core/offline-mutation-registry.ts` | Liga `mutationKey` à `mutationFn` antes da restauração                |
+| `ports/offline-persister.ts`        | Porta de persistência (estende o `Persister` do TanStack + `flush`)   |
+| `adapters/indexed-db-persister.ts`  | Adaptador IndexedDB: snapshot único, throttle, fila de transações     |
+| `react/use-offline-status.ts`       | Hook headless de conectividade, restauração e contagem da fila        |
+| `react/use-queued-mutations.ts`     | Seletores reativos de mutations na fila                               |
+| `types.ts`                          | Tipos públicos, incluindo `OfflineQueryMeta` e `OfflineMutationMeta`  |
+| `tests/`                            | Testes unitários, espelhando `adapters`, `core` e `react`             |
 
 ## Invariantes
 
@@ -65,16 +65,19 @@ ADR:
 - **Sem dependência do host.** Nada aqui importa de `@modules/*` nem de outro
   `@shared/*`. O pacote só conhece `react`, `@tanstack/*` e as APIs do
   navegador.
-- **Só `meta.offline`.** O pacote lê apenas `meta.offline` de queries e
+- **Só `meta.offline` na política v1.** O pacote lê apenas `meta.offline` de queries e
   mutations. Qualquer outro campo de `meta` é da aplicação.
 - **Somente `success` é persistido.** Nenhuma estratégia persiste query em outro
   estado.
 - **Registro antes da restauração.** Mutations offline só retomam após o reload
   se a função estiver no registry quando o cache for hidratado.
-- **Descarte durável.** `discardQueuedMutations()` só resolve depois que o
+- **Descarte durável na v1.** `discardQueuedMutations()` só resolve depois que o
   snapshot sem a mutation foi gravado (`flush`).
-- **Sync e descarte serializados.** Os dois passam pela mesma fila interna e
+- **Sync e descarte na v1.** Os dois passam pela mesma fila interna e
   nunca disputam a mesma mutation.
+- **Fila de comandos.** Grava antes de confirmar, relê antes de enviar e
+  respeita a ordem FIFO. Envio em curso e espera por handler são estados
+  derivados, observáveis por snapshot ou eventos.
 - **Headless.** O pacote não decide textos, estilos, confirmações nem rollback.
 
 ## Convenções
@@ -121,5 +124,6 @@ navegador com `pnpm exec playwright install chromium`.
 - [README do pacote](./README.md): uso e configuração mínima;
 - [API pública](./docs/API.md);
 - [Arquitetura e fluxos](./docs/ARCHITECTURE.md);
+- [Estados do comando](./docs/COMMAND_STATES.md);
 - [Limitações](./docs/LIMITATIONS.md);
 - [Estratégia de testes](./docs/TESTING.md).

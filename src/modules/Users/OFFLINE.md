@@ -1,68 +1,32 @@
-# Integração offline de usuários
+# Integração offline de Usuários
 
-Este módulo consome a API pública da infraestrutura offline v1 sem alterar
-`src/shared/offline`.
+A listagem de usuários e as opções de empresa usam queries persistidas no
+snapshot do TanStack. As três escritas passam pela fila do `OfflineEngine`
+via `TanStackOfflineAdapter`. Cada comando fica num registro do banco
+`sistema-fidelizacao-commands`.
 
-## Cobertura
+- **Criar e editar** aguardam o servidor. O formulário exibe a pendência
+  depois da gravação local e pode ser fechado enquanto ela aguarda envio.
+- **Excluir** confirma a gravação no dispositivo. A lista mostra
+  **Exclusão pendente**, bloqueia a edição do usuário e permite cancelar pelo
+  ID do comando. Durante o envio, a exclusão está em andamento.
+- **Sincronizar** envia manualmente a fila e as mutations de Empresas. Uma
+  escrita online que chega a uma fila vazia pode ser enviada imediatamente.
+- O resultado do servidor invalida queries pela entidade `USER`. Se a
+  mutation ainda aguarda a resposta, a invalidação parte do seu `onSuccess`.
+  Para exclusões e comandos restaurados, parte da conclusão em segundo plano.
 
-- a listagem e as opções de empresa usam queries persistidas;
-- criação, edição e exclusão usam mutations registradas e habilitadas para
-  execução offline;
-- a exclusão pendente bloqueia a edição do registro e pode ser descartada;
-- criação e edição mostram o estado pausado no formulário;
-- no modo manual, o botão global `Sincronizar` inicia a retomada das operações.
+## Limites da demonstração
 
-## Decisões do módulo
-
-Apenas a exclusão é descartável. Descartar criação ou edição exigiria decidir
-como desfazer projeções otimistas e outras consequências de domínio.
-
-O seletor de empresa carrega até 100 empresas usando a query paginada já
-existente. Esse valor é suficiente para o protótipo, mas não é uma solução de
-busca para cadastros grandes.
-
-## Limitações observadas
-
-### Sem projeção otimista na lista
-
-Criações e edições offline ficam visíveis como pendências no status global e no
-formulário, mas a lista preserva o último resultado confirmado pelo servidor.
-O registro novo ou alterado aparece depois da sincronização e da invalidação da
-query. Resolver isso pertence à feature ou a uma futura camada opcional de
-entidades; não exige mudança corretiva no pacote v1.
-
-### Dados necessários antes de ficar offline
-
-Uma abertura totalmente offline só consegue listar usuários e empresas que já
-tenham sido carregados e persistidos neste dispositivo. Sem empresas em cache,
-o formulário não permite salvar porque não pode validar a referência
-`companyId`.
-
-### Ordenação entre operações dependentes
-
-O pacote não define ordem de domínio para sequências como editar e depois
-excluir o mesmo usuário. A interface bloqueia novas edições depois de uma
-exclusão enfileirada, mas não impede que uma edição já pendente seja seguida por
-uma exclusão. Uma política genérica para dependências ou compactação de comandos
-deve ser discutida em uma versão futura.
-
-### Validação definitiva pertence à API
-
-O formulário valida formato e campos obrigatórios. Unicidade de e-mail,
-autorização, existência da empresa e demais regras continuam sendo decisões da
-API. Uma rejeição ocorrida durante a sincronização aparece como falha global;
-tratamento e correção detalhados ainda não existem nesta tela.
-
-### Paginação após sincronização
-
-Uma criação pode aparecer em outra página conforme a ordenação do backend. A
-invalidação atualiza as páginas observadas, mas não força o novo registro a
-aparecer na página que estava aberta durante a criação.
-
-## Observação de build fora do pacote
-
-A build de produção continua emitindo o aviso de que o chunk principal supera
-500 kB após minificação. Isso não impede o funcionamento offline e não foi
-causado por uma mudança no pacote v1, mas aumenta o custo do primeiro download
-do App Shell. Code splitting por rota é uma melhoria da aplicação hospedeira e
-deve ser avaliado separadamente.
+- Criações e edições aparecem na lista após a confirmação da API e a
+  invalidação da query. A lista preserva a página selecionada.
+- O seletor de empresas carrega até 100 registros com a query paginada
+  existente. O usuário precisa carregar esses dados antes de usar o
+  formulário offline.
+- A fila envia na ordem de criação. Uma falha definitiva que permanece na
+  cabeça bloqueia comandos posteriores. A interface exibe o total de falhas
+  e oferece descarte para exclusões. Correção de falhas de criação e edição
+  pela interface fica para fases posteriores.
+- Unicidade de e-mail, autorização e existência da empresa são verificadas
+  pela API. A falha definitiva da primeira tentativa de um formulário que
+  ainda aguarda o servidor volta para o próprio formulário.

@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-async function readPersistedMutationCount(
+async function readLegacySnapshot(
   page: import('@playwright/test').Page,
-): Promise<number> {
+): Promise<{ mutations: unknown[]; queryRoots: unknown[] }> {
   return page.evaluate(
     () =>
-      new Promise<number>((resolve, reject) => {
+      new Promise((resolve, reject) => {
         const openRequest = indexedDB.open('sistema-fidelizacao');
 
         openRequest.onerror = () => reject(openRequest.error);
@@ -22,14 +22,57 @@ async function readPersistedMutationCount(
           getRequest.onerror = () => reject(getRequest.error);
           getRequest.onsuccess = () => {
             const persistedClient = getRequest.result as
-              { clientState?: { mutations?: unknown[] } } | undefined;
+              | {
+                  clientState?: {
+                    mutations?: unknown[];
+                    queries?: Array<{ queryKey: unknown[] }>;
+                  };
+                }
+              | undefined;
 
-            resolve(persistedClient?.clientState?.mutations?.length ?? 0);
+            resolve({
+              mutations: persistedClient?.clientState?.mutations ?? [],
+              queryRoots: (persistedClient?.clientState?.queries ?? []).map(
+                ({ queryKey }) => queryKey[0],
+              ),
+            });
             database.close();
           };
         };
       }),
   );
+}
+
+async function readPersistedCommandTypes(
+  page: import('@playwright/test').Page,
+): Promise<string[]> {
+  return page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('sistema-fidelizacao-commands');
+
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    try {
+      const records = await new Promise<string[]>((resolve, reject) => {
+        const request = database
+          .transaction('records')
+          .objectStore('records')
+          .getAll(IDBKeyRange.bound(['commands'], ['commands', []]));
+
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => resolve(request.result);
+      });
+      return records
+        .map(
+          (record) => JSON.parse(record) as { type: string; sequence: number },
+        )
+        .sort((left, right) => left.sequence - right.sequence)
+        .map(({ type }) => type);
+    } finally {
+      database.close();
+    }
+  });
 }
 
 test('creates, updates, restores and deletes users through the manual offline queue', async ({
@@ -82,7 +125,11 @@ test('creates, updates, restores and deletes users through the manual offline qu
     page.getByRole('button', { name: 'Novo usuário' }),
   ).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect
+    .poll(async () => (await readLegacySnapshot(page)).queryRoots)
+    .toEqual(expect.arrayContaining(['users', 'companies']));
   await page.reload();
+  await expect(page.getByRole('status')).toContainText('Online');
 
   const firstEditButton = page
     .getByRole('button', { name: /^Editar / })
@@ -127,7 +174,21 @@ test('creates, updates, restores and deletes users through the manual offline qu
   await secondDeleteButton.click();
   await expect(page.getByText('Exclusão pendente')).toBeVisible();
   await expect(page.getByRole('status')).toContainText('3 pendentes');
-  await expect.poll(() => readPersistedMutationCount(page)).toBe(3);
+  await page
+    .getByRole('button', { name: `Cancelar exclusão de ${deletedUserName}` })
+    .click();
+  await expect(page.getByText('Exclusão pendente')).toHaveCount(0);
+  await expect
+    .poll(() => readPersistedCommandTypes(page))
+    .toEqual(['users.create', 'users.update']);
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await secondDeleteButton.click();
+  await expect(page.getByRole('status')).toContainText('3 pendentes');
+  await expect
+    .poll(() => readPersistedCommandTypes(page))
+    .toEqual(['users.create', 'users.update', 'users.delete']);
+  expect((await readLegacySnapshot(page)).mutations).toEqual([]);
   expect(writes).toEqual([]);
 
   await page.reload();
@@ -140,14 +201,15 @@ test('creates, updates, restores and deletes users through the manual offline qu
 
   await context.setOffline(false);
   await expect(page.getByRole('button', { name: 'Sincronizar' })).toBeVisible();
+  expect(writes).toEqual([]);
   await page.getByRole('button', { name: 'Sincronizar' }).click();
 
   await expect(page.getByRole('status')).not.toContainText('pendente');
   await expect.poll(() => writes.length).toBe(3);
-  expect(writes.map(({ method }) => method).sort()).toEqual([
-    'DELETE',
-    'PATCH',
+  expect(writes.map(({ method }) => method)).toEqual([
     'POST',
+    'PATCH',
+    'DELETE',
   ]);
   expect(writes.find(({ method }) => method === 'POST')?.body).toMatchObject({
     name: 'Usuário Offline',
@@ -159,5 +221,6 @@ test('creates, updates, restores and deletes users through the manual offline qu
   expect(writes.find(({ method }) => method === 'DELETE')?.url).toContain(
     '/users/',
   );
-  await expect.poll(() => readPersistedMutationCount(page)).toBe(0);
+  await expect.poll(() => readPersistedCommandTypes(page)).toEqual([]);
+  expect((await readLegacySnapshot(page)).mutations).toEqual([]);
 });

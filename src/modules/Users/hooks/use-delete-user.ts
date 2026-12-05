@@ -1,24 +1,26 @@
-import { mutationOptions, useMutation } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 
 import { Entity } from '@shared/config/entity';
 import { QueryKeys } from '@shared/config/query-keys';
 import { httpClient } from '@shared/lib/http-client';
+import { tanStackOfflineAdapter } from '@shared/lib/query-client';
 
 import type { IUser } from '../types';
 
-export const deleteUserMutationOptions = mutationOptions({
-  mutationKey: QueryKeys.USERS('delete'),
-  mutationFn: async (id: IUser['id']) => {
-    await httpClient.delete(`/users/${id}`);
+export const deleteUserMutationOptions = tanStackOfflineAdapter.mutationOptions(
+  {
+    mutationKey: QueryKeys.USERS('delete'),
+    mutationFn: async (id: IUser['id']) => {
+      await httpClient.delete(`/users/${id}`);
 
-    return id;
+      return id;
+    },
+    offline: { confirmation: 'local' },
+    meta: {
+      invalidates: [Entity.USER],
+    },
   },
-  networkMode: 'online',
-  meta: {
-    invalidates: [Entity.USER],
-    offline: { discardable: true, enabled: true },
-  },
-});
+);
 
 export function useDeleteUser() {
   return useMutation(deleteUserMutationOptions);

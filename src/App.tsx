@@ -4,7 +4,10 @@ import { BrowserRouter } from 'react-router';
 
 import { Router } from '@shared/config/Routes';
 import { ThemeProvider } from '@shared/contexts/theme-provider';
-import { offlineQueryClient } from '@shared/lib/query-client';
+import {
+  offlineQueryClient,
+  restoreOfflineState,
+} from '@shared/lib/query-client';
 import { PwaUpdatePrompt } from '@shared/pwa/pwa-update-prompt';
 import './index.css';
 
@@ -13,7 +16,7 @@ export function App() {
     <PersistQueryClientProvider
       client={offlineQueryClient.queryClient}
       persistOptions={offlineQueryClient.persistOptions}
-      onSuccess={() => offlineQueryClient.onRestoreSuccess()}
+      onSuccess={restoreOfflineState}
     >
       <BrowserRouter>
         <ThemeProvider>

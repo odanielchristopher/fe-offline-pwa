@@ -1,6 +1,31 @@
 # Limitações e fronteiras
 
-## Limitações conhecidas
+## Motor de comandos
+
+### Entrega pelo menos uma vez
+
+O motor conserva um comando até receber a confirmação e remover o registro.
+Se a API aplicar a escrita e a sessão terminar antes da remoção, ou a resposta
+se perder, um novo envio pode repetir o efeito. As chaves de idempotência
+ficam para a Fase 3. Em memória, os comandos duram apenas enquanto a instância
+existe. Em `sessionStorage`, sobrevivem ao reload da sessão. IndexedDB e
+`localStorage` persistem além da sessão, sujeitos às políticas do navegador.
+
+### Uma aba sincronizando
+
+Use uma única aba para sincronizar. O motor relê cada comando antes de enviar
+para diminuir a janela de duplicação. Duas abas ainda podem ler o mesmo
+registro e enviá-lo simultaneamente. A coordenação fica para a Fase 10.
+
+### FIFO estrito
+
+Um comando sem handler ou com falha definitiva bloqueia todos os seguintes.
+A Fase 3 prevê faixas, retry, backoff e classificação mais detalhada. O
+descarte encerra um `send()` pendente e só é possível antes de iniciar o envio.
+A confirmação local devolve o comando e exige uma projeção separada caso a
+aplicação queira mostrar seus efeitos na leitura. A Fase 6 trata projeções.
+
+## V1 e conectividade compartilhada
 
 ### Snapshot único
 

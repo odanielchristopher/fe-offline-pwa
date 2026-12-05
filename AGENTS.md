@@ -4,6 +4,9 @@ Repositório com a biblioteca **Offline Query** (`src/shared/offline`) e uma PWA
 de demonstração (cadastro de empresas e usuários) que a consome. Visão geral e
 exemplos de uso no [README](./README.md).
 
+Usuários usa o motor de comandos. Empresas continua com a fila v1, e o
+TanStack mantém o cache de leitura das duas funcionalidades.
+
 Ao trabalhar dentro de `src/shared/offline`, leia também o guia do pacote:
 [`src/shared/offline/AGENTS.md`](./src/shared/offline/AGENTS.md).
 
