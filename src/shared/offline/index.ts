@@ -67,3 +67,14 @@ export {
   IndexedDbStorage,
   type IndexedDbStorageOptions,
 } from './storage/indexed-db-storage';
+export {
+  CommandQueue,
+  type CommandQueueOptions,
+} from './commands/command-queue';
+export type {
+  Command,
+  CommandError,
+  CommandEvent,
+  CommandPatch,
+  QueueSnapshot,
+} from './commands/command';
