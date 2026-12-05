@@ -78,3 +78,10 @@ export type {
   CommandPatch,
   QueueSnapshot,
 } from './commands/command';
+export {
+  CommandDiscardedError,
+  OfflineEngine,
+  type EngineEvent,
+  type OfflineEngineOptions,
+} from './engine/offline-engine';
+export type { CommandDefinition } from './engine/command-registry';

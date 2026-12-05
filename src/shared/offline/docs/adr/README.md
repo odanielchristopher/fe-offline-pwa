@@ -12,6 +12,7 @@ explica **por que** o código é como é, o que o código sozinho não conta.
 | [0002](./0002-componentes-em-classes.md)   | Componentes em classes com responsabilidade única                | Aceita |
 | [0003](./0003-nucleo-sem-dependencias.md)  | Núcleo sem dependências; integrações como adaptadores            | Aceita |
 | [0004](./0004-comandos-sem-handler.md)     | Comandos sem handler: espera, modo estrito e registro antecipado | Aceita |
+| [0005](./0005-confirmacao-e-fifo.md)       | Confirmação da escrita e ordem de envio na Fase 2                | Aceita |
 
 ## Quando escrever uma ADR
 
