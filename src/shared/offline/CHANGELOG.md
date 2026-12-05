@@ -9,6 +9,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Adicionado
 
+- Conectividade (Fase 1), primeira parte do núcleo sem dependências: porta
+  `ConnectivityMonitor`, adaptadores `NavigatorConnectivity` e
+  `HealthCheckConnectivity` e a ponte `TanStackConnectivityBridge`. A API passa
+  a contar como online só quando responde.
 - Princípios, roadmap, glossário, registro de decisões (ADRs 0001 a 0004) e
   `AGENTS.md` para quem continuar o desenvolvimento (Fase 0).
 - Opção `mutations.onSuccess(mutation, client)` em `OfflineQueryClient`, para a
@@ -23,6 +27,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Corrigido
 
+- Um ouvinte de conectividade que lançava erro interrompia os demais e, no
+  `HealthCheckConnectivity`, parava o ciclo de verificações. O erro agora é
+  isolado e relançado de forma assíncrona (`reportListenerError`).
 - A estratégia `custom` persistia queries que não estavam em `success`.
 
 ## [1.0.0] — v1 do source package

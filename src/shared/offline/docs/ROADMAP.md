@@ -41,7 +41,7 @@ Base para que outra pessoa (ou uma IA) consiga continuar o trabalho.
 - contexto para agentes em [`AGENTS.md`](../AGENTS.md);
 - [registro de mudanças](../CHANGELOG.md).
 
-### Fase 1 — Monitor de conectividade ⏳
+### Fase 1 — Monitor de conectividade ✅
 
 **Problema:** `navigator.onLine` não prova que a API está acessível.
 

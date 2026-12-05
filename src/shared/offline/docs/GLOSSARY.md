@@ -6,15 +6,16 @@ coluna **Onde** indica se o conceito já existe (v1) ou está planejado (fase do
 
 ## Conceitos de offline
 
-| Termo                     | Definição                                                                                                              | Onde   |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------ |
-| **App Shell**             | Arquivos estáticos necessários para abrir a interface (HTML, JS, CSS). Guardados pelo Service Worker, não pelo pacote. | v1     |
-| **Estado de servidor**    | Dados que pertencem à API e são apenas copiados para o cliente. Gerenciado pelo TanStack Query.                        | v1     |
-| **Conectividade**         | Se o dispositivo tem rede. `navigator.onLine` indica apenas isso.                                                      | v1     |
-| **Saúde da API**          | Se a API responde de fato. Um dispositivo online pode ter a API inacessível.                                           | Fase 1 |
-| **Snapshot**              | Cópia desidratada do cache do TanStack Query, gravada inteira em um registro do IndexedDB.                             | v1     |
-| **Desidratar / hidratar** | Converter o cache em dados serializáveis para gravar / reconstruir o cache a partir deles.                             | v1     |
-| **Pré-carga**             | Baixar com antecedência os dados que o usuário vai precisar offline.                                                   | Fase 7 |
+| Termo                        | Definição                                                                                                                                     | Onde   |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| **App Shell**                | Arquivos estáticos necessários para abrir a interface (HTML, JS, CSS). Guardados pelo Service Worker, não pelo pacote.                        | v1     |
+| **Estado de servidor**       | Dados que pertencem à API e são apenas copiados para o cliente. Gerenciado pelo TanStack Query.                                               | v1     |
+| **Conectividade**            | Se o dispositivo tem rede. `navigator.onLine` indica apenas isso.                                                                             | v1     |
+| **Saúde da API**             | Se a API responde de fato. Um dispositivo online pode ter a API inacessível.                                                                  | Fase 1 |
+| **Monitor de conectividade** | Classe que observa e informa se um alvo está `online` ou `offline` (`ConnectivityMonitor` e adaptadores). Ativo apenas enquanto há inscritos. | Fase 1 |
+| **Snapshot**                 | Cópia desidratada do cache do TanStack Query, gravada inteira em um registro do IndexedDB.                                                    | v1     |
+| **Desidratar / hidratar**    | Converter o cache em dados serializáveis para gravar / reconstruir o cache a partir deles.                                                    | v1     |
+| **Pré-carga**                | Baixar com antecedência os dados que o usuário vai precisar offline.                                                                          | Fase 7 |
 
 ## Escrita e sincronização
 
