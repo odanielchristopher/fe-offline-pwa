@@ -4,10 +4,13 @@ import { updateCompanyMutationOptions } from '@modules/Companies/hooks/use-updat
 import { createUserMutationOptions } from '@modules/Users/hooks/use-create-user';
 import { deleteUserMutationOptions } from '@modules/Users/hooks/use-delete-user';
 import { updateUserMutationOptions } from '@modules/Users/hooks/use-update-user';
+import { env } from '@shared/config/env';
 import {
+  HealthCheckConnectivity,
   IndexedDbPersister,
   OfflineMutationRegistry,
   OfflineQueryClient,
+  TanStackConnectivityBridge,
 } from '@shared/offline';
 
 export const OFFLINE_CACHE_VERSION = '1';
@@ -64,3 +67,11 @@ export const offlineQueryClient = new OfflineQueryClient({
 });
 
 export const queryClient = offlineQueryClient.queryClient;
+
+// The API counts as online only when it answers, not just when the browser has
+// a network. json-server has no health endpoint, so a one-item page is used.
+export const connectivity = new HealthCheckConnectivity({
+  url: new URL('/companies?_page=1&_per_page=1', env.VITE_API_URL),
+});
+
+new TanStackConnectivityBridge(connectivity).connect();
