@@ -1,0 +1,64 @@
+# Glossário
+
+Vocabulário usado no código, na documentação e nas discussões do pacote. A
+coluna **Onde** indica se o conceito já existe (v1) ou está planejado (fase do
+[roadmap](./ROADMAP.md)).
+
+## Conceitos de offline
+
+| Termo                     | Definição                                                                                                              | Onde   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------ |
+| **App Shell**             | Arquivos estáticos necessários para abrir a interface (HTML, JS, CSS). Guardados pelo Service Worker, não pelo pacote. | v1     |
+| **Estado de servidor**    | Dados que pertencem à API e são apenas copiados para o cliente. Gerenciado pelo TanStack Query.                        | v1     |
+| **Conectividade**         | Se o dispositivo tem rede. `navigator.onLine` indica apenas isso.                                                      | v1     |
+| **Saúde da API**          | Se a API responde de fato. Um dispositivo online pode ter a API inacessível.                                           | Fase 1 |
+| **Snapshot**              | Cópia desidratada do cache do TanStack Query, gravada inteira em um registro do IndexedDB.                             | v1     |
+| **Desidratar / hidratar** | Converter o cache em dados serializáveis para gravar / reconstruir o cache a partir deles.                             | v1     |
+| **Pré-carga**             | Baixar com antecedência os dados que o usuário vai precisar offline.                                                   | Fase 7 |
+
+## Escrita e sincronização
+
+| Termo                         | Definição                                                                                                                                                                                             | Onde        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| **Mutation pausada**          | Mutation do TanStack que não executou por falta de conexão e aguarda a retomada.                                                                                                                      | v1          |
+| **Comando**                   | Intenção de escrita serializável: tipo estável, payload (os dados da operação, como as variáveis de uma mutation) e metadados. Não carrega função nem requisição HTTP, e sobrevive ao reload sozinho. | Fase 2      |
+| **Tipo de comando**           | Nome estável que identifica uma operação offline (ex.: `companies.delete`). Gravado no armazenamento, por isso não pode mudar entre versões sem migração.                                             | Fase 2      |
+| **Declaração**                | Ato de definir uma operação offline pela instância do motor ou de um adaptador. Declarar já registra o handler.                                                                                       | Fase 2      |
+| **Estratégia de envio**       | Como a fila chega ao servidor: um comando por chamada à API da aplicação (padrão) ou em lote.                                                                                                         | Fase 3      |
+| **Gatilho de sincronização**  | Quando a fila é enviada: reconexão, intervalo ou comando manual. Escolhido na configuração.                                                                                                           | Fase 3      |
+| **Faixa**                     | Grupo de comandos que precisam ser enviados na ordem de criação; por padrão, os que alteram o mesmo registro. Um comando parado bloqueia só a sua faixa.                                              | Fase 3      |
+| **Aguardando handler**        | Estado de um comando restaurado cujo tipo ainda não foi declarado nesta sessão (estratégia `missingHandler: 'wait'`).                                                                                 | Fase 2      |
+| **Registro antecipado**       | Registrar um tipo de comando fora do seu módulo (no boot ou por carregador sob demanda), para enviá-lo sem abrir a tela correspondente.                                                               | Fase 2      |
+| **Comando órfão**             | Comando de um tipo que não existe mais na versão atual da aplicação; nunca terá handler.                                                                                                              | Fase 2      |
+| **Fila de comandos (outbox)** | Lista durável de comandos ainda não confirmados pelo servidor, gravada um registro por comando.                                                                                                       | Fase 2      |
+| **Handler**                   | Classe que sabe executar um tipo de comando contra a API (e, depois, projetá-lo e resolver conflitos).                                                                                                | Fase 2      |
+| **Sincronização**             | Enviar a fila ao servidor (push) e, quando houver, trazer as mudanças do servidor (pull).                                                                                                             | v1 / Fase 3 |
+| **Retomada**                  | Reexecução de mutations pausadas, automática ou por `sync()`.                                                                                                                                         | v1          |
+| **Descarte**                  | Remoção explícita de uma operação pendente autorizada, gravada antes de a operação retornar.                                                                                                          | v1          |
+| **Falha permanente**          | Erro que não se resolve tentando de novo (validação, permissão). Precisa de decisão da interface.                                                                                                     | Fase 3      |
+| **Idempotência**              | Garantia de que reenviar o mesmo comando não duplica o efeito no servidor; normalmente por uma chave enviada junto.                                                                                   | Fase 3      |
+| **ID temporário**             | Identificador criado no cliente para um item ainda não salvo no servidor.                                                                                                                             | Fase 5      |
+| **Dependência**               | Relação em que um comando só pode ser enviado depois de outro (ex.: anexar um arquivo a um registro criado offline).                                                                                  | Fase 5      |
+| **Projeção otimista**         | Aplicar o efeito de um comando pendente sobre o cache de leitura, para a interface mostrá-lo antes do envio.                                                                                          | Fase 6      |
+| **Conflito**                  | Quando o dado no servidor mudou desde que o comando foi criado e os dois não podem ser combinados automaticamente.                                                                                    | Fase 8      |
+
+## Organização do pacote
+
+| Termo                          | Definição                                                                                                    | Onde      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------- |
+| **Núcleo**                     | Parte do pacote sem dependências de terceiros: fila, sincronização, estratégias, eventos e portas.           | Fase 1    |
+| **Adaptador de plataforma**    | Implementação de uma porta com APIs nativas (IndexedDB, Web Storage, `navigator`). Pode acompanhar o núcleo. | Fase 1    |
+| **Adaptador de integração**    | Ponte entre o núcleo e uma biblioteca, como TanStack Query ou React, que entra como _peer dependency_.       | Fase 1    |
+| **Garantias do armazenamento** | O que um adaptador de armazenamento oferece (durabilidade, transações); o núcleo consulta em vez de supor.   | Fase 2    |
+| **Removibilidade**             | Capacidade de retirar o pacote de uma aplicação com trabalho delimitado, sem reescrever o código de negócio. | Princípio |
+
+## Padrões de projeto
+
+| Termo                     | Definição no pacote                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------ |
+| **Fachada (Facade)**      | Classe que monta e expõe o conjunto: hoje `OfflineQueryClient`, no futuro `OfflineEngine`. |
+| **Porta (Port)**          | Classe abstrata que define um contrato de infraestrutura, como `OfflinePersister`.         |
+| **Adaptador (Adapter)**   | Implementação concreta de uma porta, como `IndexedDbPersister`.                            |
+| **Estratégia (Strategy)** | Política trocável por configuração, como os modos `all`, `explicit` e `custom`.            |
+| **Registro (Registry)**   | Mapa de chave para comportamento, como `OfflineMutationRegistry` (chave → `mutationFn`).   |
+| **Hook headless**         | Hook React que expõe estado e ações sem impor componente, texto ou estilo.                 |

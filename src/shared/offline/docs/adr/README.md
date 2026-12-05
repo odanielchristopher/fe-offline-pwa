@@ -1,0 +1,60 @@
+# Registro de decisões (ADRs)
+
+Uma ADR (_Architecture Decision Record_) registra uma decisão de arquitetura:
+o contexto, a escolha, as alternativas descartadas e as consequências. Ela
+explica **por que** o código é como é, o que o código sozinho não conta.
+
+## Índice
+
+| Nº                                         | Título                                                           | Status |
+| ------------------------------------------ | ---------------------------------------------------------------- | ------ |
+| [0001](./0001-fila-propria-de-comandos.md) | Fila própria de comandos serializáveis                           | Aceita |
+| [0002](./0002-componentes-em-classes.md)   | Componentes em classes com responsabilidade única                | Aceita |
+| [0003](./0003-nucleo-sem-dependencias.md)  | Núcleo sem dependências; integrações como adaptadores            | Aceita |
+| [0004](./0004-comandos-sem-handler.md)     | Comandos sem handler: espera, modo estrito e registro antecipado | Aceita |
+
+## Quando escrever uma ADR
+
+- Ao escolher entre alternativas com custos diferentes;
+- ao mudar um princípio de [PRINCIPLES.md](../PRINCIPLES.md) ou de
+  [ARCHITECTURE.md](../ARCHITECTURE.md);
+- ao adicionar uma dependência externa ou um novo contrato público.
+
+Correções e detalhes de implementação não precisam de ADR.
+
+## Status
+
+- **Proposta:** em discussão; o código ainda não segue a decisão;
+- **Aceita:** vale para o código novo;
+- **Substituída:** trocada por outra ADR, indicada no topo;
+- **Descartada:** avaliada e recusada, mantida para histórico.
+
+Uma ADR aceita não é editada para mudar a decisão: escreva uma nova que a
+substitua.
+
+## Modelo
+
+Copie para `NNNN-titulo-curto.md`, com o próximo número livre:
+
+```markdown
+# NNNN — Título
+
+- **Status:** Proposta
+- **Data:** AAAA-MM-DD
+
+## Contexto
+
+Qual problema existe e quais forças estão em jogo.
+
+## Decisão
+
+O que foi decidido, de forma direta.
+
+## Alternativas consideradas
+
+Cada alternativa, com o motivo de não ter sido escolhida.
+
+## Consequências
+
+O que fica melhor, o que fica pior e o que passa a ser obrigatório.
+```
