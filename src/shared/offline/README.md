@@ -187,6 +187,12 @@ Ele não executa callbacks, rollback nem resolve a Promise de um
 - [Arquitetura e fluxos](./docs/ARCHITECTURE.md)
 - [Limitações e fronteiras](./docs/LIMITATIONS.md)
 - [Estratégia de testes](./docs/TESTING.md)
+- [Princípios](./docs/PRINCIPLES.md)
+- [Roadmap de evolução](./docs/ROADMAP.md)
+- [Registro de decisões (ADRs)](./docs/adr/README.md)
+- [Glossário](./docs/GLOSSARY.md)
+- [Changelog](./CHANGELOG.md)
+- [Guia para agentes e desenvolvedores](./AGENTS.md)
 
 ## Validação
 

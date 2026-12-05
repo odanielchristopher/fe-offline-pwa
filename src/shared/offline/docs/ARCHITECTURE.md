@@ -6,6 +6,13 @@ TanStack Query continua sendo a fonte de verdade para cache, mutations,
 tentativas, estados e pausa. O pacote adiciona políticas e integração; ele não
 mantém uma fila paralela nem um banco de domínio local.
 
+> Este documento descreve a v1, que continua em uso. A
+> [ADR-0001](./adr/0001-fila-propria-de-comandos.md) substitui esse princípio
+> por uma fila própria de comandos, e a
+> [ADR-0003](./adr/0003-nucleo-sem-dependencias.md) separa núcleo e
+> adaptadores. As duas valem para o código novo, que é construído aos poucos
+> conforme o [roadmap](./ROADMAP.md); esta seção será atualizada a cada fase.
+
 ## Componentes
 
 ```text
