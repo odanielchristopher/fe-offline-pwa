@@ -22,6 +22,7 @@ export {
   NavigatorConnectivity,
   type NavigatorConnectivityOptions,
 } from './connectivity/navigator-connectivity';
+export { TanStackConnectivityBridge } from './integrations/tanstack-query/tanstack-connectivity-bridge';
 export {
   IndexedDbPersister,
   type IndexedDbPersisterOptions,
