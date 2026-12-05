@@ -1,0 +1,49 @@
+# fe-offline-pwa — guia para agentes e desenvolvedores
+
+Repositório com a biblioteca **Offline Query** (`src/shared/offline`) e uma PWA
+de demonstração (cadastro de empresas e usuários) que a consome. Visão geral e
+exemplos de uso no [README](./README.md).
+
+Ao trabalhar dentro de `src/shared/offline`, leia também o guia do pacote:
+[`src/shared/offline/AGENTS.md`](./src/shared/offline/AGENTS.md).
+
+## Estrutura
+
+| Caminho                                        | Conteúdo                                                            |
+| ---------------------------------------------- | ------------------------------------------------------------------- |
+| `src/shared/offline/`                          | A biblioteca, com testes e documentação próprios                    |
+| `src/shared/lib/query-client.ts`               | Configuração da biblioteca nesta aplicação                          |
+| `src/modules/Companies/`, `src/modules/Users/` | Funcionalidades que consomem a biblioteca                           |
+| `src/shared/types/tanstack-query.ts`           | `Register` do TanStack: `meta` da biblioteca + campos da aplicação  |
+| `tests/browser/`                               | Cenários Playwright de comportamento offline real                   |
+| `tests/performance/`                           | Teste de carga do snapshot no IndexedDB                             |
+| `database.json`                                | Dados do `json-server`; alterado pelo uso local, não commitar à toa |
+
+## Comandos
+
+```bash
+pnpm install
+pnpm start:api      # json-server na porta 3001
+pnpm start:dev      # Vite na porta 3000
+pnpm build && pnpm preview   # necessário para testar Service Worker e boot offline
+pnpm test           # unitários
+pnpm test:browser   # Playwright (Chromium)
+pnpm test:load      # teste de carga
+pnpm lint
+pnpm typecheck
+pnpm format:check
+```
+
+## Convenções
+
+- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/),
+  validados por commitlint. Linhas do corpo com no máximo 100 caracteres.
+  Commits atômicos, sem linha de coautoria de IA.
+- **Formatação:** Prettier roda no pre-commit (lint-staged) sobre `.ts`/`.tsx`.
+- **TypeScript:** `erasableSyntaxOnly` e `verbatimModuleSyntax` estão ligados.
+- **Idioma:** código e TSDoc em inglês; documentação e textos da interface em
+  português.
+- **Fronteira:** a biblioteca nunca importa da aplicação. Regras de domínio
+  (invalidação por entidade, textos, bloqueios) ficam em `src/modules` ou em
+  `src/shared/lib`.
+- **Branch principal:** `main`. A CI roda lint, typecheck e testes unitários.
