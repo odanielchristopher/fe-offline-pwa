@@ -91,19 +91,21 @@ export default defineConfig([
   },
   {
     // Offline engine core: no third-party or host dependencies (ADR-0003).
-    files: ['src/shared/offline/connectivity/**/*.ts'],
+    files: [
+      'src/shared/offline/{connectivity,storage,commands,engine}/**/*.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
             {
-              group: ['@tanstack/*', 'react', 'react-dom', 'react/*'],
+              regex: '^(?!\\.)',
               message:
                 'The offline core must not depend on libraries; use an adapter in src/shared/offline/integrations.',
             },
             {
-              group: ['@modules/*', '@shared/*', '**/integrations/**'],
+              group: ['**/integrations/**'],
               message:
                 'The offline core must not import the host application or integration adapters.',
             },

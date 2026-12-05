@@ -57,3 +57,13 @@ export type {
   QueuedMutationFilters,
   QueuedMutationReference,
 } from './types';
+export {
+  OfflineStorage,
+  type StorageDurability,
+} from './storage/offline-storage';
+export { MemoryStorage } from './storage/memory-storage';
+export { WebStorage, type WebStorageOptions } from './storage/web-storage';
+export {
+  IndexedDbStorage,
+  type IndexedDbStorageOptions,
+} from './storage/indexed-db-storage';
