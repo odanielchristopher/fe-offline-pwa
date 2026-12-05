@@ -35,6 +35,9 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
   observável.
 - **Comandos semânticos:** a fila guarda tipo estável + payload, nunca
   requisições HTTP.
+- **Fronteira verificada:** o ESLint (`eslint.config.js`) proíbe imports de
+  bibliotecas, da aplicação e de `integrations/` nas pastas do núcleo. Ao criar
+  uma pasta de núcleo nova, inclua-a na lista `files` dessa regra.
 - **Sem regras de domínio:** casos especiais de uma aplicação entram como
   estratégia ou handler da aplicação, não no mecanismo genérico.
 
@@ -43,6 +46,8 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | Arquivo                             | Responsabilidade                                                     |
 | ----------------------------------- | -------------------------------------------------------------------- |
 | `index.ts`                          | Única entrada pública; tudo que o consumidor usa sai daqui           |
+| `connectivity/`                     | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma        |
+| `integrations/tanstack-query/`      | **Adaptador de integração:** ponte com o `onlineManager`             |
 | `core/offline-query-client.ts`      | Fachada: `QueryClient`, políticas, sync, descarte e `onSuccess`      |
 | `core/offline-mutation-registry.ts` | Liga `mutationKey` à `mutationFn` antes da restauração               |
 | `ports/offline-persister.ts`        | Porta de persistência (estende o `Persister` do TanStack + `flush`)  |

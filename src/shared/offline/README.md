@@ -143,6 +143,29 @@ useQuery({
 
 Somente queries em estado `success` são persistidas.
 
+### 6. Detecte a API fora do ar (opcional)
+
+Por padrão, "online" significa apenas que o navegador tem rede. Para que a API
+só conte como online quando responde, use um monitor de conectividade e ligue-o
+ao TanStack Query:
+
+```ts
+import {
+  HealthCheckConnectivity,
+  TanStackConnectivityBridge,
+} from '@shared/offline';
+
+const connectivity = new HealthCheckConnectivity({
+  url: 'https://api.example.com/health',
+});
+
+new TanStackConnectivityBridge(connectivity).connect();
+```
+
+Com a API fora do ar e o navegador online, queries e mutations pausam como se
+estivessem offline, e as escritas vão para a fila em vez de falhar. Detalhes em
+[API pública](./docs/API.md#conectividade).
+
 ## Integração com a interface
 
 ```tsx

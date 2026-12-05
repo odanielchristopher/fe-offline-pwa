@@ -212,6 +212,29 @@ A remoção é gravada no IndexedDB antes de a Promise resolver, então a opera�
 não reaparece após recarregar. O descarte não executa rollback nem callbacks;
 para operações descartáveis, prefira `mutate()` a `mutateAsync()`.
 
+### Detecte a API fora do ar
+
+Por padrão, "online" significa apenas que o navegador tem rede. Para que a API
+só conte como online quando responde, use um monitor de conectividade e ligue-o
+ao TanStack Query:
+
+```ts
+import {
+  HealthCheckConnectivity,
+  TanStackConnectivityBridge,
+} from '@shared/offline';
+
+const connectivity = new HealthCheckConnectivity({
+  url: 'https://api.example.com/health',
+});
+
+new TanStackConnectivityBridge(connectivity).connect();
+```
+
+Com a API fora do ar e o navegador online, queries e mutations pausam como se
+estivessem offline, e as escritas vão para a fila em vez de falhar. Detalhes em
+[API pública](./src/shared/offline/docs/API.md#conectividade).
+
 ### Tipando o `meta`
 
 O pacote exporta os formatos de `meta` que ele lê. A aplicação os combina com

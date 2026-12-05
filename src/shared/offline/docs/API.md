@@ -65,6 +65,74 @@ new IndexedDbPersister({
 Gravações dentro da janela de throttle compartilham uma Promise e armazenam
 somente o snapshot mais recente.
 
+## Conectividade
+
+Primeira parte do núcleo sem dependências ([ADR-0003](./adr/0003-nucleo-sem-dependencias.md)).
+Os monitores são independentes do TanStack Query e de React.
+
+### `ConnectivityMonitor`
+
+Porta (classe abstrata) com o estado `'online' | 'offline'`.
+
+- `getStatus()` e `isOnline()`: último estado observado;
+- `subscribe(listener)`: recebe cada mudança e devolve a função de cancelamento;
+  um ouvinte que lançar erro não interrompe os demais nem quem mudou o estado
+  (o erro é relançado de forma assíncrona, nunca engolido);
+- `isActive()`: se há inscritos.
+
+O ciclo de vida é o mesmo para todo monitor: o primeiro inscrito ativa a
+observação (eventos, consultas periódicas) e o último cancelamento a encerra.
+Sem inscritos, nenhum trabalho roda em segundo plano. Um adaptador novo estende a
+classe e implementa `activate()` e `deactivate()`, chamando `setStatus()`.
+Para registrar os erros de ouvintes em outro lugar, sobrescreva
+`reportListenerError(error)`.
+
+### `NavigatorConnectivity`
+
+Adaptador de plataforma que segue `navigator.onLine` e os eventos `online` e
+`offline`. Indica apenas se o dispositivo tem rede.
+
+```ts
+new NavigatorConnectivity(); // opções navigator e eventTarget servem a testes
+```
+
+### `HealthCheckConnectivity`
+
+Adaptador de plataforma que considera a API `online` somente quando um endpoint
+responde.
+
+```ts
+const connectivity = new HealthCheckConnectivity({
+  url: 'https://api.example.com/health',
+  interval: 30_000, // padrão
+  timeout: 5_000, // padrão
+  isHealthy: (response) => response.ok, // padrão
+});
+```
+
+- Com a rede do dispositivo offline (monitor `network`, padrão
+  `NavigatorConnectivity`), fica `offline` na hora, sem requisição;
+- verifica ao ser ativado, quando a rede volta e a cada `interval`;
+- `check()` verifica imediatamente; chamadas simultâneas compartilham a mesma
+  requisição;
+- falha de rede, timeout ou exceção em `isHealthy` contam como `offline`;
+- até a primeira verificação terminar, o estado segue a rede.
+
+### `TanStackConnectivityBridge`
+
+Adaptador de integração que faz o TanStack Query seguir um monitor, por meio do
+`onlineManager.setEventListener` (ponto de extensão público do TanStack).
+
+```ts
+new TanStackConnectivityBridge(connectivity).connect();
+```
+
+O monitor é ativado já em `connect()`, porque o TanStack executa a preparação
+na hora. Depois disso, o TanStack continua dono do próprio ciclo de vida: ele
+libera o monitor quando nada mais escuta o `onlineManager` e o ativa de novo
+quando algo volta a escutar. Queries e mutations com `networkMode: 'online'` pausam sempre que o monitor indicar
+`offline`, inclusive com a rede ativa e a API inacessível.
+
 ## Hooks e seletores
 
 ### `useOfflineStatus(offlineQueryClient)`

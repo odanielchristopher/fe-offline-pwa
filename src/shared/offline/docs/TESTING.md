@@ -14,7 +14,10 @@ tests/
 
 - `adapters`: IndexedDB, throttle, flush, restore e remove;
 - `core`: políticas, boot offline, sync, registry e descarte;
-- `react`: projeção de status e reatividade dos seletores.
+- `react`: projeção de status e reatividade dos seletores;
+- `connectivity`: monitores de conectividade, sem navegador (rede falsa e
+  timers falsos);
+- `integrations`: adaptadores de integração, como a ponte com o TanStack.
 
 Execute:
 
@@ -38,6 +41,17 @@ O Playwright inicia API, build e preview. O cenário valida:
 8. descarte pela interface;
 9. persistência imediata da remoção;
 10. ausência de request `DELETE` após reconexão.
+
+Local: `tests/browser/offline-users.spec.ts`: criação, edição, restauração e
+exclusão de usuários pela fila manual.
+
+Local: `tests/browser/offline-api-unreachable.spec.ts`: com a rede do navegador
+ativa e a API inacessível,
+
+1. a interface mostra `Offline` com `navigator.onLine === true`;
+2. uma escrita é enfileirada em vez de falhar;
+3. quando a API volta, a verificação de saúde marca `Online`;
+4. a sincronização manual envia a escrita.
 
 ```bash
 pnpm test:browser

@@ -16,10 +16,14 @@ Promise já retornada por `mutateAsync()`. Operações descartáveis devem prefe
 
 ### Online não significa API saudável
 
-Por padrão, conectividade segue `navigator.onLine` e o `onlineManager`.
-Backend indisponível, DNS, timeout ou HTTP 500 não são convertidos
-automaticamente em modo offline. O projeto pode integrar health check ao
-`onlineManager`.
+Sem configuração, a conectividade segue `navigator.onLine` e o `onlineManager`,
+e uma API fora do ar não vira modo offline. Com `HealthCheckConnectivity` e
+`TanStackConnectivityBridge`, a API só conta como online quando responde.
+
+A detecção continua por amostragem: uma queda entre duas verificações só é
+percebida na próxima (padrão de 30 s), na volta da rede ou em uma chamada a
+`check()`. Falhas das próprias requisições da aplicação ainda não alimentam o
+monitor.
 
 ### Ordenação de domínio
 

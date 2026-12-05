@@ -110,3 +110,28 @@ Mitigações atuais:
 - adapter substituível.
 
 A persistência incremental só deve ser adotada após medição com dados reais.
+
+## Conectividade
+
+Primeira peça do núcleo da [ADR-0003](./adr/0003-nucleo-sem-dependencias.md),
+em `connectivity/`, e primeiro adaptador de integração, em
+`integrations/tanstack-query/`.
+
+```text
+NavigatorConnectivity ──► HealthCheckConnectivity ──► TanStackConnectivityBridge ──► onlineManager
+ (rede do dispositivo)      (resposta da API)          (setEventListener)             (TanStack Query)
+```
+
+1. `NavigatorConnectivity` informa se o dispositivo tem rede;
+2. `HealthCheckConnectivity` usa essa informação e, com rede, consulta um
+   endpoint da API;
+3. a ponte entrega o resultado ao `onlineManager`;
+4. a v1 (`OfflineQueryClient`, hooks) continua lendo o `onlineManager`, sem
+   alteração.
+
+Na aplicação de demonstração, a configuração fica em
+`src/shared/lib/query-client.ts`.
+
+A fronteira do núcleo é verificada pelo ESLint: arquivos em `connectivity/` não
+podem importar TanStack, React, a aplicação hospedeira nem adaptadores de
+integração.
