@@ -1,4 +1,5 @@
 import {
+  MutationCache,
   onlineManager,
   QueryClient,
   type MutationFunctionContext,
@@ -59,6 +60,46 @@ function setup(queryClient = new QueryClient(), storage = new MemoryStorage()) {
 }
 
 describe('TanStackOfflineAdapter', () => {
+  it('routes awaited writes to the global success callback and local writes to background success', async () => {
+    const invalidate = vi.fn();
+    const queryClient = new QueryClient({
+      mutationCache: new MutationCache({
+        onSuccess: (_data, _variables, _context, mutation) => {
+          if (!adapter.isLocalConfirmation(mutation.options.mutationFn)) {
+            invalidate(mutation.meta);
+          }
+        },
+      }),
+    });
+    const { adapter, connectivity, engine, onBackgroundSuccess } =
+      setup(queryClient);
+    onBackgroundSuccess.mockImplementation((definition) =>
+      invalidate(definition.meta),
+    );
+    const declaration = {
+      mutationKey: ['users', 'write'],
+      mutationFn: async (id: string) => id,
+      meta: { offline: { enabled: false } },
+    };
+    const local = adapter.mutationOptions({
+      ...declaration,
+      offline: { confirmation: 'local' },
+    });
+    const server = adapter.mutationOptions(declaration);
+    const cache = queryClient.getMutationCache();
+
+    await cache.build(queryClient, local).execute('local');
+    expect(invalidate).not.toHaveBeenCalled();
+    connectivity.set('online');
+    await engine.sync();
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith(declaration.meta);
+
+    invalidate.mockClear();
+    await cache.build(queryClient, server).execute('server');
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith(declaration.meta);
+    expect(onBackgroundSuccess).toHaveBeenCalledTimes(1);
+  });
+
   it('returns the server result online and does not repeat the success callback', async () => {
     const { adapter, connectivity, onBackgroundSuccess, queryClient } = setup();
     connectivity.set('online');

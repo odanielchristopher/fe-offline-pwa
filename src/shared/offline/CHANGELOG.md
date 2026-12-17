@@ -39,6 +39,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Corrigido
 
+- A invalidação de Usuários volta a exigir apenas `meta.invalidates` na
+  mutation. O callback global trata a confirmação no servidor e o adaptador
+  trata as conclusões em segundo plano.
+
 - Um ouvinte de conectividade que lançava erro interrompia os demais e, no
   `HealthCheckConnectivity`, parava o ciclo de verificações. O erro agora é
   isolado e relançado de forma assíncrona (`reportListenerError`).

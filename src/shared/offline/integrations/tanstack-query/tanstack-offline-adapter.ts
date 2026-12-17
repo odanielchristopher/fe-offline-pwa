@@ -89,6 +89,7 @@ export class TanStackOfflineAdapter<C extends OfflineConfirmation = 'server'> {
   private readonly engine: OfflineEngine;
   private readonly queryClient: QueryClient;
   private readonly confirmation: OfflineConfirmation;
+  private readonly localConfirmations = new WeakSet<object>();
   private readonly definitions = new Map<
     string,
     {
@@ -188,18 +189,38 @@ export class TanStackOfflineAdapter<C extends OfflineConfirmation = 'server'> {
       );
     }
     const confirmation = offline?.confirmation ?? this.confirmation;
+    const execute: MutationFunction<
+      ConfirmedData<TData, TVariables, Confirmation>,
+      TVariables
+    > = (payload) =>
+      (confirmation === 'local'
+        ? this.engine.enqueue(type, payload)
+        : this.engine.send<TData>(type, payload)) as Promise<
+        ConfirmedData<TData, TVariables, Confirmation>
+      >;
+    if (confirmation === 'local') {
+      this.localConfirmations.add(execute);
+    }
     return {
       ...native,
       networkMode: 'always',
       retry: false,
       scope: undefined,
-      mutationFn: (payload) =>
-        (confirmation === 'local'
-          ? this.engine.enqueue(type, payload)
-          : this.engine.send<TData>(type, payload)) as Promise<
-          ConfirmedData<TData, TVariables, Confirmation>
-        >,
+      mutationFn: execute,
     };
+  }
+
+  /**
+   * Identifies mutation functions that this adapter wraps for local confirmation.
+   *
+   * @remarks
+   * Pass `mutation.options.mutationFn` from a MutationCache callback to defer
+   * server-side success effects until `onBackgroundSuccess`.
+   */
+  isLocalConfirmation<TVariables>(
+    mutationFn: MutationFunction<unknown, TVariables> | undefined,
+  ): boolean {
+    return mutationFn !== undefined && this.localConfirmations.has(mutationFn);
   }
 
   /** Releases the adapter's subscription to background completions. */

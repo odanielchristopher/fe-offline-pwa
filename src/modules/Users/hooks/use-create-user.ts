@@ -3,10 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Entity } from '@shared/config/entity';
 import { QueryKeys } from '@shared/config/query-keys';
 import { httpClient } from '@shared/lib/http-client';
-import {
-  onServerMutationSuccess,
-  tanStackOfflineAdapter,
-} from '@shared/lib/query-client';
+import { tanStackOfflineAdapter } from '@shared/lib/query-client';
 
 import type { IUser, UserPayload } from '../types';
 
@@ -18,7 +15,6 @@ export const createUserMutationOptions = tanStackOfflineAdapter.mutationOptions(
 
       return response.data;
     },
-    onSuccess: onServerMutationSuccess,
     meta: {
       invalidates: [Entity.USER],
     },

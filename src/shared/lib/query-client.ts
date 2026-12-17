@@ -1,8 +1,4 @@
-import type {
-  MutationFunctionContext,
-  MutationMeta,
-  QueryClient,
-} from '@tanstack/react-query';
+import type { MutationMeta, QueryClient } from '@tanstack/react-query';
 import { AxiosError, isAxiosError } from 'axios';
 
 import { createCompanyMutationOptions } from '@modules/Companies/hooks/use-create-company';
@@ -41,15 +37,6 @@ async function invalidateEntities(
   }
 }
 
-export function onServerMutationSuccess(
-  _data: unknown,
-  _variables: unknown,
-  _onMutateResult: unknown,
-  { meta, client }: MutationFunctionContext,
-) {
-  return invalidateEntities(meta, client);
-}
-
 export const offlineQueryClient = new OfflineQueryClient({
   queryClient: {
     defaultOptions: {
@@ -70,7 +57,9 @@ export const offlineQueryClient = new OfflineQueryClient({
   mutations: {
     strategy: { mode: 'explicit' },
     onSuccess: (mutation, client) => {
-      if (mutation.meta?.offline?.enabled) {
+      if (
+        !tanStackOfflineAdapter.isLocalConfirmation(mutation.options.mutationFn)
+      ) {
         return invalidateEntities(mutation.meta, client);
       }
     },

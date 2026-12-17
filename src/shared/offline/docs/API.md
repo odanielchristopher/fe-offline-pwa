@@ -89,6 +89,12 @@ Para uma escrita com confirmação `'server'` aguardada na sessão atual, use
 o `onSuccess` normal do TanStack. Em `'local'`, esse `onSuccess` recebe o
 comando gravado. Use `dispose()` para soltar a assinatura de conclusões.
 
+Se usar o `onSuccess` global do `MutationCache` para invalidar queries,
+`adapter.isLocalConfirmation(mutation.options.mutationFn)` identifica o
+sucesso local. Nesse caso, a invalidação aguarda `onBackgroundSuccess`.
+A demonstração declara só `meta.invalidates` nas mutations e usa a mesma
+política de invalidação nos dois callbacks globais.
+
 ### `useCommands(engine, select?)`
 
 Assina o snapshot da fila com `useSyncExternalStore`. Sem seletor, devolve o

@@ -13,8 +13,9 @@ via `TanStackOfflineAdapter`. Cada comando fica num registro do banco
 - **Sincronizar** envia manualmente a fila e as mutations de Empresas. Uma
   escrita online que chega a uma fila vazia pode ser enviada imediatamente.
 - O resultado do servidor invalida queries pela entidade `USER`. Se a
-  mutation ainda aguarda a resposta, a invalidação parte do seu `onSuccess`.
-  Para exclusões e comandos restaurados, parte da conclusão em segundo plano.
+  mutation aguarda a resposta, o `onSuccess` global do `MutationCache` aplica
+  `meta.invalidates`. Para exclusões e comandos restaurados, o adaptador
+  chama a mesma política pela conclusão em segundo plano.
 
 ## Limites da demonstração
 

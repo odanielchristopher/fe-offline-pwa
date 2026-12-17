@@ -24,8 +24,9 @@ em envio.
 2. O motor consulta o monitor e a cabeça da fila. Se o comando pode ser
    despachado, relê o registro e executa a função contra a API da aplicação.
 3. Ao confirmar, o motor remove o comando e emite `completed`. A aplicação
-   usa o `onSuccess` da mutation que aguardava ou a política de conclusão em
-   segundo plano para invalidar o cache.
+   usa o `onSuccess` global do `MutationCache` quando alguém aguardava a API
+   e `onBackgroundSuccess` quando a confirmação chega em segundo plano. A
+   mesma política lê `meta.invalidates` nos dois caminhos.
 4. Um erro de rede conserva o comando pendente e interrompe o envio.
    Consulte os demais caminhos na [máquina de estados](./COMMAND_STATES.md).
 
