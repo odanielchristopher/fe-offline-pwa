@@ -21,16 +21,17 @@ dos valores e declara a durabilidade para os consumidores.
 
 Construída com `new CommandQueue(storage, { collection?, generateId })`.
 A coleção padrão é `commands`. Cada comando tem `id`, `type`, `payload`,
-`status`, `attempts`, `createdAt`, `sequence` e `lastError?`.
+`status`, `attempts`, `createdAt`, `sequence` e os campos opcionais
+`lane`, `lastError`, `retryAttempts` e `nextAttemptAt`.
 
 - `restore()` lê os registros, ordena pela sequência e prepara a próxima.
 - `enqueue(type, payload)` grava e devolve um comando pendente.
 - `list()` e `get(id)` leem a fila em memória. Trate os dados como somente leitura.
-- `update(id, patch)` grava mudanças de `status`, `attempts` ou `lastError`.
+- `update(id, patch)` grava status, detalhes da falha e prazo de reenvio.
 - `remove(id)` apaga um comando depois do commit.
 - `setSending(id | null)` sinaliza o envio em curso em memória.
 - `subscribe(listener)` observa eventos e devolve uma função de cancelamento.
-- `getSnapshot()` devolve `commands`, `sendingId` e `waitingForHandler`.
+- `getSnapshot()` devolve `commands`, `sendingIds`, o primeiro `sendingId` e `waitingForHandler`.
   A referência muda quando a fila publica uma alteração.
 
 Consulte a [máquina de estados](./COMMAND_STATES.md) para acompanhar o ciclo
@@ -38,35 +39,60 @@ de vida de um comando.
 
 ### `OfflineEngine`
 
-`new OfflineEngine({ storage, connectivity, missingHandler?, sync?, isNetworkError?, generateId? })`.
+Configure armazenamento e monitor de conectividade no construtor. O gerador
+de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
 
-- `define({ type, execute })` registra uma definição por tipo. Use tipos
-  estáveis e payloads compatíveis com JSON. A primeira definição é mantida.
-- `restore()` carrega os registros no boot. `missingHandler: 'wait'` é o
-  padrão. O modo `'strict'` rejeita a restauração se faltar algum handler.
-- `enqueue(type, payload)` confirma após gravar. `send<R>(type, payload)`
-  também grava primeiro e aguarda o resultado real do servidor.
-- `sync()` envia em FIFO. Chamadas concorrentes compartilham a mesma promessa.
-  O modo `'automatic'` (padrão) tenta enviar ao restaurar online, enfileirar,
-  registrar um handler que faltava e reconectar. O modo `'manual'` também
-  tenta um comando novo que chega online a uma fila vazia. Para enviar o
-  restante, chame `sync()`.
-- `retry(id)` torna pendente um comando com falha e mantém as tentativas.
-  No modo manual, chame `sync()` para enviá-lo.
-- `discard(id)` remove um comando fora de envio. A promessa de `send()`
-  rejeita com `CommandDiscardedError` depois que a exclusão é gravada.
-- `queue` expõe a inspeção. Use o motor para enfileirar, reenviar e descartar
-  quando houver handlers e chamadores em uso.
-- `subscribe(listener)` emite `completed`, `networkError`, `failed`,
-  `discarded`, `waitingForHandler`, `handlerAvailable` e `syncError`.
-  `completed` inclui `result` e `awaited`. `syncError` indica falhas de
-  infraestrutura em sincronizações disparadas pelo motor.
-- `dispose()` libera a assinatura de conectividade.
+- `define({ type, execute, lane? })` registra uma definição por tipo.
+  `execute(payload, { commandId })` recebe a identidade persistida.
+  `lane(payload, { commandId })` seleciona a faixa como texto.
+- `restore()` restaura o armazenamento. O padrão `missingHandler: 'wait'`
+  aguarda definições futuras. Em `strict`, a restauração rejeita se faltar
+  um handler. Uma definição tardia pode preencher a faixa de um registro
+  antigo ou criado antes de esse handler ser conhecido.
+- `enqueue(type, payload)` confirma ao gravar. `send<R>(type, payload)`
+  grava primeiro e aguarda o resultado remoto.
+- `sync()` envia comandos elegíveis e compartilha a Promise entre chamadas
+  simultâneas. A passagem termina quando não houver trabalho pronto.
+- `retry(id)` reabre um comando com falha e reinicia o orçamento de retry.
+  Conserva o ID e o contador total de tentativas. Em modo manual, chame
+  `sync()` para enviar.
+- `discard(id)` remove um comando fora de envio e, após o commit, rejeita
+  quem aguarda com `CommandDiscardedError`.
+- `getSyncSnapshot()` expõe `isSyncing`, `readyCount` e `nextAttemptAt`.
+  `subscribeSync(listener)` avisa sobre mudanças desse snapshot.
+- `subscribe(listener)` observa `completed`, `networkError`,
+  `retryScheduled`, `failed`, `discarded`, `waitingForHandler`,
+  `handlerAvailable` e `syncError`. Em `completed`, `awaited` informa
+  se alguém aguardava a resposta nessa sessão.
+- `dispose()` cancela os timers e inscrições. Um envio que já iniciou ainda
+  pode registrar seu resultado.
 
-Se `isNetworkError(error)` retornar verdadeiro ou o monitor estiver offline,
-o motor registra a tentativa e mantém o comando pendente. O padrão usa apenas
-o monitor. O gerador padrão usa `crypto.randomUUID()` onde disponível e um
-identificador por tempo e contador nos demais ambientes.
+#### Seleção, falhas e transporte
+
+- `sync.order` aceita `fifo` (padrão) e `lanes`. Em `lanes`, o motor
+  considera a cabeça de cada faixa em ordem de criação. A faixa padrão
+  agrupa registros sem seletor ou que aguardam uma definição.
+- `sync.mode` aceita `automatic` (padrão) e `manual`. O automático reage
+  ao boot, enfileiramento, reconexão, registro de handler e vencimento de
+  prazos. `sync.reconnect: false` desativa o gatilho de reconexão e
+  `sync.intervalMs` acrescenta um gatilho periódico no automático.
+  No manual, um comando online recém-adicionado a uma fila vazia pode
+  iniciar imediatamente. As demais passagens partem de `sync()`.
+- `classifyError(error, command)` devolve `network`, `transient`,
+  `validation`, `conflict` ou `permanent`. Na ausência de uma política,
+  o monitor e `isNetworkError(error)` identificam falhas de rede.
+  `onTerminalFailure({ command, error, kind, awaited })` devolve `retain`
+  (padrão) ou `remove`. Nas duas opções o chamador recebe o erro.
+- `sync.retry` aceita `maxAttempts` (5), `initialDelayMs` (1.000) e
+  `maxDelayMs` (30.000). O backoff exponencial e seu contador sobrevivem
+  ao reload. O modo manual também respeita o prazo.
+- `sync.transport` usa `SingleCommandTransport` por padrão.
+  `new BatchSyncTransport(submit, limit = 10)` entrega ao consumidor
+  até uma cabeça por faixa. `submit(commands)` devolve um resultado por ID
+  com `status: 'success', result` ou `status: 'error', error`. Resultados
+  ausentes, repetidos ou inesperados fazem o lote entrar em backoff.
+  O consumidor pode enviar `command.id` como chave de idempotência quando
+  a API a aceitar.
 
 ### `TanStackOfflineAdapter`
 
@@ -76,7 +102,8 @@ Chame `adapter.mutationOptions({ mutationKey, mutationFn, offline?, ...options }
 uma vez ao declarar a operação e passe o retorno para `useMutation`.
 O tipo do comando usa os segmentos da chave unidos por pontos. Use
 `offline.type` para chaves com objetos, arrays ou colisões de nome. O registro
-usa a função declarada, com o `queryClient`, o `meta` e a chave no contexto.
+usa a função declarada, com o `queryClient`, o `meta`, a chave e
+`commandId` no contexto. `offline.lane` registra o seletor de faixa.
 
 A opção `offline.confirmation` substitui o padrão da instância. Em `'server'`,
 a mutation aguarda o resultado da API. Em `'local'`, resolve com

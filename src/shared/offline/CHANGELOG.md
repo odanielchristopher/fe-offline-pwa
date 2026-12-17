@@ -9,6 +9,12 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Adicionado
 
+- Fase 3 com FIFO global por padrão, faixas opcionais, backoff persistido,
+  transportes unitário e em lote e classificação configurável de falhas.
+- Na demo, Usuários ativa faixas por registro e exibe ações nas falhas
+  persistidas. A [ADR-0006](./docs/adr/0006-sincronizacao-por-faixas.md)
+  registra as decisões.
+
 - Armazenamento e fila de comandos (Fase 2), com a porta `OfflineStorage`,
   implementações em memória, Web Storage e IndexedDB, e a `CommandQueue`.
 - `OfflineEngine` com envio FIFO, estratégias de conectividade, descarte

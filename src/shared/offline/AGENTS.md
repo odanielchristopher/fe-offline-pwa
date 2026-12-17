@@ -45,7 +45,7 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `connectivity/`                     | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma         |
 | `storage/`                          | Porta de registros JSON e adaptadores Memory, Web Storage e IndexedDB |
 | `commands/`                         | Fila FIFO, estados e snapshots de comandos                            |
-| `engine/`                           | Fachada `OfflineEngine`, registro interno e envio mínimo              |
+| `engine/`                           | Fachada `OfflineEngine`, registro, agendamento e transportes          |
 | `integrations/tanstack-query/`      | Ponte com o `onlineManager` e adaptador de mutations por comando      |
 | `integrations/react/`               | Hook `useCommands`                                                    |
 | `core/offline-query-client.ts`      | Fachada: `QueryClient`, políticas, sync, descarte e `onSuccess`       |

@@ -6,8 +6,8 @@
 
 O motor conserva um comando até receber a confirmação e remover o registro.
 Se a API aplicar a escrita e a sessão terminar antes da remoção, ou a resposta
-se perder, um novo envio pode repetir o efeito. As chaves de idempotência
-ficam para a Fase 3. Em memória, os comandos duram apenas enquanto a instância
+se perder, um novo envio pode repetir o efeito. O consumidor pode enviar o ID persistido do comando como chave de
+idempotência em servidores que ofereçam deduplicação. Em memória, os comandos duram apenas enquanto a instância
 existe. Em `sessionStorage`, sobrevivem ao reload da sessão. IndexedDB e
 `localStorage` persistem além da sessão, sujeitos às políticas do navegador.
 
@@ -17,10 +17,11 @@ Use uma única aba para sincronizar. O motor relê cada comando antes de enviar
 para diminuir a janela de duplicação. Duas abas ainda podem ler o mesmo
 registro e enviá-lo simultaneamente. A coordenação fica para a Fase 10.
 
-### FIFO estrito
+### Ordem de envio
 
-Um comando sem handler ou com falha definitiva bloqueia todos os seguintes.
-A Fase 3 prevê faixas, retry, backoff e classificação mais detalhada. O
+No FIFO padrão, uma cabeça parada bloqueia a fila. Em modo por faixas,
+cada cabeça bloqueia apenas sua faixa. O motor mantém uma única solicitação
+de transporte em curso por instância. O
 descarte encerra um `send()` pendente e só é possível antes de iniciar o envio.
 A confirmação local devolve o comando e exige uma projeção separada caso a
 aplicação queira mostrar seus efeitos na leitura. A Fase 6 trata projeções.

@@ -1344,10 +1344,10 @@
             <div class="step">
               <b>Enviar em FIFO</b>
               <p>
-                O motor relê a cabeça da fila e executa sua função. Ao
-                confirmar, remove o comando. Uma falha de rede deixa o item
-                pendente. Um item com falha definitiva ou sem handler bloqueia
-                os seguintes.
+                O motor relê as cabeças elegíveis. A biblioteca começa com uma
+                fila única. Na demo de Usuários, uma falha bloqueia apenas a
+                faixa daquele registro. Uma falha transitória deixa o comando
+                pendente com um prazo de reenvio.
               </p>
             </div>
           </div>
@@ -1365,8 +1365,8 @@
               <b>Entrega pelo menos uma vez</b>
               <p>
                 Se o servidor aplicar a escrita e a confirmação se perder, o
-                mesmo comando pode ser reenviado. Chaves de idempotência entram
-                em uma fase posterior.
+                mesmo comando pode ser reenviado. O consumidor pode passar o ID
+                persistido a uma API que aceite idempotência.
               </p>
             </div>
             <div class="step">
@@ -1522,7 +1522,8 @@ const adapter = new TanStackOfflineAdapter(engine, {
               <select id="flow-outcome">
                 <option value="success">API confirma</option>
                 <option value="network">Falha de rede</option>
-                <option value="rejected">API rejeita</option>
+                <option value="rejected">API retorna conflito</option>
+                <option value="validation">API recusa dados</option>
               </select>
             </label>
           </div>
@@ -1586,6 +1587,28 @@ const adapter = new TanStackOfflineAdapter(engine, {
               ></pre>
             </div>
           </div>
+        </div>
+
+        <div class="sec">
+          <h3>Compare a fila única com o envio por faixa</h3>
+          <p>
+            A primeira escrita do usuário A falhou. Selecione a ordem para ver o
+            que o motor pode enviar.
+          </p>
+          <label class="toggle"
+            >Ordem
+            <select id="lane-preview">
+              <option value="fifo">FIFO global</option>
+              <option value="lanes">FIFO por faixa</option>
+            </select>
+          </label>
+          <ul id="lane-preview-result" aria-live="polite">
+            <li>Usuário A · edição com falha</li>
+            <li>Usuário A · exclusão aguardando a edição</li>
+            <li id="lane-preview-b">
+              Usuário B · edição aguardando a cabeça da fila
+            </li>
+          </ul>
         </div>
 
         <div class="sec cols2">
@@ -1686,8 +1709,9 @@ const visibleUsers = serverUsers.map((user) => ({
             confirmação <code>local</code> ou restauração. O exemplo deixa de
             projetar uma edição ao descartar, concluir ou passar para
             <code>failed</code>. O tratamento de conflitos fica na aplicação.
-            Uma falha retida na cabeça bloqueia o FIFO até ser reaberta com
-            <code>retry(id)</code> ou removida com <code>discard(id)</code>.
+            Uma falha retida bloqueia o FIFO global ou a sua faixa até ser
+            reaberta com <code>retry(id)</code> ou removida com
+            <code>discard(id)</code>.
           </p>
         </div>
       </section>
@@ -1759,9 +1783,7 @@ const visibleUsers = serverUsers.map((user) => ({
       </section>
 
       <section class="view wrap" id="v-roadmap" aria-labelledby="t-road">
-        <h2 id="t-road">
-          Armazenamento e fila de comandos entregues na Fase 2
-        </h2>
+        <h2 id="t-road">Motor de sincronização entregue na Fase 3</h2>
         <p class="lead">
           Cada fase é pequena, deixa o sistema funcionando e só termina com
           testes e documentação. A v1 continua em uso enquanto as partes novas
@@ -2108,8 +2130,14 @@ const visibleUsers = serverUsers.map((user) => ({
             n: 'SyncEngine',
             l: 'core',
             row: 3,
-            plan: 3,
-            r: 'Evolução do envio com faixas, retry, backoff e classificação mais detalhada.',
+            internal: true,
+            f: 'src/shared/offline/engine/sync-engine.ts',
+            sig: 'SyncEngine (uso interno via OfflineEngine)',
+            r: 'Seleciona cabeças elegíveis, agenda tentativas e registra os resultados de um transporte por vez.',
+            m: [
+              'start(), requestSync(), dispose()',
+              'selectReadyHeads(), dispatch(), settle()',
+            ],
           },
           {
             id: 'engine',
@@ -2117,12 +2145,12 @@ const visibleUsers = serverUsers.map((user) => ({
             l: 'core',
             row: 3,
             f: 'src/shared/offline/engine/offline-engine.ts',
-            r: 'Compõe fila, registro e conectividade para enfileirar e enviar um comando por vez em FIFO.',
+            r: 'Compõe fila, registro e sincronização. O consumidor escolhe FIFO global ou por faixa.',
             m: [
               'define(), restore(), enqueue(), send()',
               'sync(), retry(), discard(), subscribe()',
             ],
-            sig: 'new OfflineEngine({ storage, connectivity, missingHandler?, sync?, isNetworkError?, generateId? })',
+            sig: 'new OfflineEngine({ storage, connectivity, missingHandler?, sync?, classifyError?, onTerminalFailure?, isNetworkError?, generateId? })',
             props: [
               [
                 'queue',
@@ -2153,6 +2181,24 @@ const visibleUsers = serverUsers.map((user) => ({
                 'Espera por handler ou rejeita a restauração em modo estrito.',
               ],
               [
+                'sync.order',
+                "'fifo' | 'lanes'",
+                "'fifo'",
+                'Escolhe FIFO global ou FIFO por faixa.',
+              ],
+              [
+                'sync.transport',
+                'SyncTransport',
+                'SingleCommandTransport',
+                'Executa um comando ou envia um lote de cabeças elegíveis.',
+              ],
+              [
+                'sync.retry',
+                'Retry options',
+                '5 tentativas, 1 s inicial, 30 s de teto',
+                'Controla o backoff persistido.',
+              ],
+              [
                 'sync.mode',
                 "'automatic' | 'manual'",
                 "'automatic'",
@@ -2172,10 +2218,10 @@ const visibleUsers = serverUsers.map((user) => ({
               ],
             ],
             notes: [
-              'Um comando sem handler ou com falha bloqueia a fila.',
-              'Erro de rede soma uma tentativa e para o envio com o comando pendente.',
-              'Erro definitivo da primeira tentativa remove o comando se alguém estiver aguardando. Nos demais casos grava failed.',
-              'Em modo automático, também tenta enviar ao enfileirar, reconectar ou obter um handler que faltava.',
+              'FIFO global é o padrão. sync.order: lanes mantém FIFO por faixa.',
+              'Rede e falhas transitórias entram em backoff persistido. O modo manual respeita o prazo.',
+              'Falhas terminais permanecem na fila por padrão. A aplicação configura a classificação, a política de remoção e as ações da interface.',
+              'O modo automático pode retomar no boot, na reconexão, por intervalo, ao obter um handler ou ao vencer o prazo.',
             ],
             ex: "const engine = new OfflineEngine({\n  storage: new IndexedDbStorage({ databaseName: 'commands' }),\n  connectivity: new NavigatorConnectivity(),\n  sync: { mode: 'manual' },\n});\n\nengine.define({\n  type: 'users.delete',\n  execute: (id: string) => api.deleteUser(id),\n});\nawait engine.restore();\nconst command = await engine.enqueue('users.delete', 'user-1');\n// Ao clicar em Sincronizar, chame await engine.sync().",
           },
@@ -2221,7 +2267,7 @@ const visibleUsers = serverUsers.map((user) => ({
               ],
             ],
             notes: [
-              'O snapshot contém commands, sendingId e waitingForHandler.',
+              'O snapshot contém commands, sendingIds, sendingId e waitingForHandler.',
               'Um erro em um ouvinte é relançado de forma assíncrona sem interromper os outros.',
             ],
           },
@@ -2334,8 +2380,8 @@ const visibleUsers = serverUsers.map((user) => ({
           ['commandsHook', 'queue', 'lê snapshot'],
           ['devtools', 'engine', 'inspeciona'],
           ['engine', 'queue', 'usa'],
+          ['engine', 'sync', 'delega'],
           ['engine', 'registry', 'consulta'],
-          ['engine', 'monitor', 'usa'],
           ['sync', 'queue', 'lê e atualiza'],
           ['sync', 'monitor', 'assina'],
           ['queue', 'storage', 'grava'],
@@ -2523,7 +2569,7 @@ const visibleUsers = serverUsers.map((user) => ({
             [
               'getSnapshot(): QueueSnapshot',
               'público',
-              'Devolve commands, sendingId e waitingForHandler. Mantém a mesma referência entre publicações para que o React detecte mudanças corretamente.',
+              'Devolve commands, sendingIds, sendingId e waitingForHandler. Mantém a mesma referência entre publicações para que o React detecte mudanças corretamente.',
             ],
             [
               'refresh(id)',
@@ -2593,6 +2639,44 @@ const visibleUsers = serverUsers.map((user) => ({
               'Utilitário compartilhado com o adaptador TanStack. Emite o aviso quando NODE_ENV é development.',
             ],
           ],
+          sync: [
+            [
+              'start()',
+              'interno',
+              'Assina a fila e a conectividade e habilita os gatilhos após restaurar.',
+            ],
+            [
+              'requestSync(target?)',
+              'interno',
+              'Compartilha uma passagem de sincronização. O envio manual imediato pode ter um alvo único.',
+            ],
+            [
+              'selectReadyHeads()',
+              'interno',
+              'Seleciona as cabeças por sequência e calcula o próximo prazo.',
+            ],
+            [
+              'prepareDispatch()',
+              'interno',
+              'Relê os comandos selecionados e marca todos os IDs em envio.',
+            ],
+            [
+              'dispatch(items)',
+              'interno',
+              'Envia um lote ou comando unitário e valida os resultados por ID.',
+            ],
+            [
+              'settle(command, outcome)',
+              'interno',
+              'Persiste a confirmação, a falha terminal ou o próximo prazo de retry.',
+            ],
+            [
+              'scheduleWakeup(next)',
+              'interno',
+              'Atualiza a prontidão ao vencer o prazo. No automático, pode iniciar uma nova passagem.',
+            ],
+            ['dispose()', 'interno', 'Libera timers e assinaturas.'],
+          ],
           engine: [
             [
               'new OfflineEngine(options)',
@@ -2622,12 +2706,17 @@ const visibleUsers = serverUsers.map((user) => ({
             [
               'sync(): Promise<void>',
               'público',
-              'Percorre a fila em ordem FIFO. Se havia um envio imediato de um único comando, libera a sincronização da fila inteira. Chamadas simultâneas compartilham a Promise. A passagem pode terminar com itens ainda na fila quando falta conexão, ocorre erro de rede ou o primeiro comando está bloqueado.',
+              'Envia as cabeças elegíveis em FIFO global ou por faixa. Chamadas simultâneas compartilham a Promise. Uma passagem termina quando o trabalho pronto acaba.',
+            ],
+            [
+              'getSyncSnapshot() / subscribeSync(listener)',
+              'público',
+              'Expõem atividade do transporte, quantidade de cabeças elegíveis e próximo prazo de retry. A interface usa a mesma regra de seleção do motor.',
             ],
             [
               'retry(id): Promise<void>',
               'público',
-              'Reabre um comando failed como pending, limpa lastError e conserva attempts. No automático, solicita envio. No manual, o consumidor chama sync().',
+              'Reabre um comando failed como pending, zera o orçamento do ciclo e conserva o ID e o total de tentativas. No automático, solicita envio. No manual, o consumidor chama sync().',
             ],
             [
               'discard(id): Promise<void>',
@@ -2642,12 +2731,7 @@ const visibleUsers = serverUsers.map((user) => ({
             [
               'dispose(): void',
               'público',
-              'Libera a inscrição da instância no monitor de conectividade. Chamadas explícitas a sync() continuam disponíveis.',
-            ],
-            [
-              'startSync()',
-              'privado',
-              'Coordena uma passagem de envio por vez. Reaproveita a Promise em curso e limpa a execução e o alvo ao terminar.',
+              'Libera timers e inscrições. Um envio em curso pode persistir seu resultado.',
             ],
             [
               'enqueueCommand(type, payload, onPersisted?)',
@@ -2658,26 +2742,6 @@ const visibleUsers = serverUsers.map((user) => ({
               'onRegistered(type)',
               'privado',
               'Atualiza a visão de espera por handler, publica handlerAvailable para comandos desbloqueados e solicita envio automático quando aplicável.',
-            ],
-            [
-              'requestSync(target?)',
-              'privado',
-              'Inicia o envio implícito com rede online e fila não vazia. O alvo limita o disparo imediato do modo manual a um comando. Se já houver envio, registra a solicitação para a execução atual.',
-            ],
-            [
-              'drain()',
-              'privado',
-              'Executa um handler por vez. Em sucesso, remove o registro, resolve quem aguarda e publica completed. Limpa a marcação de envio ao fim da tentativa.',
-            ],
-            [
-              'prepareAttempt()',
-              'privado',
-              'Relê o primeiro item disponível no armazenamento e verifica a conexão, o estado e a existência do handler. Se puder enviar, marca o ID como em curso. Pula somente registros que já sumiram do armazenamento.',
-            ],
-            [
-              'recordFailure(command, error)',
-              'privado',
-              'Incrementa attempts e registra os detalhes em lastError. Considera falha de rede quando o monitor está offline ou isNetworkError retorna verdadeiro. Nesse caso, conserva pending e interrompe o envio. Na primeira falha definitiva com chamador aguardando, remove o item e rejeita a Promise. Nas demais falhas definitivas, grava failed e bloqueia a fila.',
             ],
             [
               'takeWaiter(id)',
@@ -2698,11 +2762,6 @@ const visibleUsers = serverUsers.map((user) => ({
               'generateId()',
               'função interna',
               'Usa crypto.randomUUID() quando disponível. Se o método não estiver disponível, combina o tempo atual com um contador.',
-            ],
-            [
-              'errorDetails(error)',
-              'função interna',
-              'Converte o erro para os campos JSON name e message. Para valores que não são instâncias de Error, usa o nome Error e a representação em texto.',
             ],
           ],
           adapter: [
@@ -2741,7 +2800,7 @@ const visibleUsers = serverUsers.map((user) => ({
             [
               'useCommands(engine): QueueSnapshot',
               'público',
-              'Usa useSyncExternalStore para assinar a CommandQueue e ler commands, sendingId e waitingForHandler em React.',
+              'Usa useSyncExternalStore para assinar a CommandQueue e ler commands, sendingIds, sendingId e waitingForHandler em React.',
             ],
             [
               'useCommands(engine, select): T',
@@ -3016,8 +3075,8 @@ const visibleUsers = serverUsers.map((user) => ({
             'adaptadores de plataforma',
           ],
           [done.filter((c) => c.l === 'int').length, 'integrações'],
-          ['72 + 3', 'testes unitários + cenários de navegador'],
-          ['3 de 12', 'fases concluídas'],
+          ['81 + 4', 'testes unitários + cenários de navegador'],
+          ['4 de 12', 'fases concluídas'],
         ]
           .map(
             ([v, l]) =>
@@ -3357,6 +3416,12 @@ const visibleUsers = serverUsers.map((user) => ({
         });
 
         /* fluxo de um comando */
+        $('#lane-preview').addEventListener('change', (event) => {
+          $('#lane-preview-b').textContent =
+            event.target.value === 'lanes'
+              ? 'Usuário B · edição pronta para enviar'
+              : 'Usuário B · edição aguardando a cabeça da fila';
+        });
         const flowStages = [
           ['Registrar', 'mutationOptions()'],
           ['Gravar', 'OfflineStorage'],
@@ -3409,6 +3474,7 @@ const visibleUsers = serverUsers.map((user) => ({
           const pending = {
             id: commandId,
             type: operation.type,
+            lane: 'user:user-42',
             payload: operation.payload,
             status: 'pending',
             attempts: 0,
@@ -3487,41 +3553,50 @@ const visibleUsers = serverUsers.map((user) => ({
               ...active,
               title: 'Voltar à espera após falha de rede',
               description:
-                'O motor encerra a passagem de envio, registra a tentativa e mantém o comando pendente. Uma nova sincronização pode reenviá-lo. O descarte só impede novas tentativas desse registro.',
+                'O motor registra a tentativa, mantém o comando pendente e aguarda o prazo. No modo manual, Sincronizar pode reenviar depois do prazo. Outras faixas podem avançar na mesma passagem.',
               code: "engine.subscribe((event) => {\n  if (event.type === 'networkError') {\n    console.log(event.command.lastError);\n  }\n});",
               event: 'networkError',
               record: {
                 ...pending,
                 attempts: 1,
-                lastError: { name: 'Error', message: 'Conexão interrompida' },
+                retryAttempts: 1,
+                nextAttemptAt: pending.createdAt + 1_000,
+                lastError: {
+                  kind: 'network',
+                  name: 'Error',
+                  message: 'Conexão interrompida',
+                },
               },
             };
           }
 
-          if (outcome === 'rejected') {
+          if (outcome === 'rejected' || outcome === 'validation') {
+            const returnsToForm = !local && outcome === 'validation';
             return {
               ...active,
               title: 'Receber uma rejeição da API',
-              description: local
-                ? 'A confirmação local continua entregue. O motor marca failed, preserva o erro e bloqueia o restante da fila até retry() ou descarte.'
-                : 'A API rejeita a primeira tentativa e há uma mutation aguardando. O motor remove o registro, publica failed e devolve o erro à mutation. Uma falha definitiva em tentativa posterior permanece na fila.',
-              code: local
-                ? `await engine.retry('${commandId}');\nawait engine.sync(); // Modo manual.`
-                : 'mutation.mutate(payload, {\n  onError: (error) => showError(error),\n});',
+              description: returnsToForm
+                ? 'A validação na primeira tentativa aguardada volta ao formulário. A demo remove o comando e libera a faixa para a correção.'
+                : 'O motor guarda a falha terminal e bloqueia a faixa. A aplicação pode oferecer retry ou descarte.',
+              code: returnsToForm
+                ? 'mutation.mutate(payload, {\n  onError: (error) => showError(error),\n});'
+                : `await engine.retry('${commandId}');\nawait engine.sync(); // Modo manual.`,
               mutation: local ? 'Sucesso local já entregue' : 'Erro da API',
-              queue: local ? 'Falhou' : 'Removido',
+              queue: returnsToForm ? 'Removido' : 'Falhou',
               event: 'failed',
-              record: local
-                ? {
+              record: returnsToForm
+                ? null
+                : {
                     ...pending,
                     status: 'failed',
                     attempts: 1,
                     lastError: {
+                      kind:
+                        outcome === 'validation' ? 'validation' : 'conflict',
                       name: 'Error',
                       message: 'Operação rejeitada pela API',
                     },
-                  }
-                : null,
+                  },
             };
           }
 
@@ -3575,6 +3650,7 @@ const visibleUsers = serverUsers.map((user) => ({
             {
               commands: display.record ? [display.record] : [],
               sendingId: display.sendingId,
+              sendingIds: display.sendingId ? [display.sendingId] : [],
               waitingForHandler: [],
             },
             null,
@@ -3683,7 +3759,7 @@ const visibleUsers = serverUsers.map((user) => ({
               ],
               [
                 'QueueSnapshot',
-                'Agrupa commands, sendingId e waitingForHandler. Estes dois últimos campos são calculados em memória.',
+                'Agrupa commands, sendingIds, sendingId e waitingForHandler. Estes dois últimos campos são calculados em memória.',
               ],
               [
                 'CommandEvent',
@@ -3904,7 +3980,7 @@ const visibleUsers = serverUsers.map((user) => ({
           ],
           [
             'Envio ao servidor',
-            'Fila FIFO, com uma chamada à API por comando. Lote e faixas ficam para uma fase posterior.',
+            'FIFO global por padrão, com faixas e envio em lote opcionais.',
           ],
           [
             'Confirmação',
@@ -3941,6 +4017,7 @@ const visibleUsers = serverUsers.map((user) => ({
             'Confirmação da escrita e ordem de envio na Fase 2',
             'Aceita',
           ],
+          ['0006', 'Sincronização com FIFO global ou por faixa', 'Aceita'],
         ];
         $('#adrs').innerHTML = A.map(
           (a) =>
@@ -3970,13 +4047,14 @@ const visibleUsers = serverUsers.map((user) => ({
           [
             3,
             'Motor de sincronização',
-            'Envio por faixas, retry, backoff e classificação de falhas.',
-            'next',
+            'FIFO global por padrão, faixas opcionais, backoff persistido e transportes unitário e em lote.',
+            'done',
           ],
           [
             4,
             'Ferramentas de desenvolvimento',
             'Avisos e um painel de inspeção da fila, como o DevTools do TanStack.',
+            'next',
           ],
           [
             5,

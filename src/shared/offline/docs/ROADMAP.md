@@ -77,20 +77,17 @@ item, e a v1 só oferece IndexedDB. Ver
 - contrato dos três armazenamentos, testes do núcleo e das integrações, e
   cenário Playwright com gravação offline, reload e envio FIFO.
 
-### Fase 3 — Motor de sincronização ⏳
+### Fase 3 — Motor de sincronização ✅
 
-- `SyncEngine`: envia a fila na ordem, com retry e backoff;
-- estratégia de envio: um comando por chamada à API (padrão); lote como
-  alternativa;
-- gatilhos de sincronização como estratégia (reconexão, intervalo, manual),
-  sem alterar o ciclo de vida da biblioteca integrada;
-- classificação de falhas: rede, validação, conflito e erro permanente;
-- identificador por operação para idempotência, quando a API aceitar;
-- comando com falha permanente fica visível para a interface resolver;
-- **ordem por faixa:** cada comando pertence a uma faixa (por padrão, o registro
-  que ele altera). Dentro de uma faixa a ordem de criação é obrigatória; um
-  comando parado (aguardando handler, falha ou dependência) bloqueia só a sua
-  faixa, nunca a fila inteira.
+- `SyncEngine` com FIFO único por padrão e FIFO por faixa opcional;
+- envio unitário padrão e transporte em lote para APIs que o aceitam;
+- retry com backoff persistido, gatilhos manual, reconexão e intervalo,
+  classificação configurável e ações para falhas terminais;
+- ID da operação disponível para deduplicação quando a API aceitar;
+- Usuários demonstra isolamento de falhas por registro e classificação
+  da API. Lote e idempotência são verificados com um transporte de teste.
+- Garantias e divisão de responsabilidades na
+  [ADR-0006](./adr/0006-sincronizacao-por-faixas.md).
 
 ### Fase 4 — Ferramentas de desenvolvimento ⏳
 

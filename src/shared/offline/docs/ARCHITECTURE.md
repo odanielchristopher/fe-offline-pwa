@@ -1,17 +1,17 @@
 # Arquitetura
 
-## Escritas por comando na Fase 2
+## Escritas por comando
 
 O TanStack Query mantém o cache de leitura da demonstração. Para escritas,
 Usuários usa a fila de comandos e Empresas segue com mutations pausadas no
 snapshot v1. Ambos os fluxos consultam o monitor de conectividade.
 
 ```text
-Usuários -> TanStackOfflineAdapter -> OfflineEngine -> CommandQueue
-                                           |              |
-                               ConnectivityMonitor   OfflineStorage
-                                           |              |
-                                  HealthCheckConnectivity  IndexedDbStorage
+Usuários -> TanStackOfflineAdapter -> OfflineEngine
+                                         |
+                              SyncEngine -> SyncTransport -> API
+                                  |
+                   ConnectivityMonitor + CommandQueue -> OfflineStorage
 ```
 
 `OfflineEngine` também mantém um `CommandRegistry` interno. Declarar a
@@ -21,20 +21,25 @@ em envio.
 
 1. A mutation enfileira uma intenção JSON. Em `server`, aguarda a resposta.
    Em `local`, resolve após a gravação.
-2. O motor consulta o monitor e a cabeça da fila. Se o comando pode ser
-   despachado, relê o registro e executa a função contra a API da aplicação.
+2. O motor consulta o monitor e seleciona cabeças elegíveis por sequência.
+   A configuração usa uma fila única ou uma cabeça por faixa. O motor relê
+   os registros e abre um envio pelo transporte unitário ou em lote.
 3. Ao confirmar, o motor remove o comando e emite `completed`. A aplicação
    usa o `onSuccess` global do `MutationCache` quando alguém aguardava a API
    e `onBackgroundSuccess` quando a confirmação chega em segundo plano. A
    mesma política lê `meta.invalidates` nos dois caminhos.
-4. Um erro de rede conserva o comando pendente e interrompe o envio.
-   Consulte os demais caminhos na [máquina de estados](./COMMAND_STATES.md).
+4. Uma falha transitória registra o prazo de reenvio no comando. Falhas
+   terminais ficam visíveis por padrão. A aplicação configura a classificação,
+   a remoção em casos específicos e as ações da interface. Consulte a
+   [máquina de estados](./COMMAND_STATES.md).
 
 A demonstração restaura a fila no boot. O banco `sistema-fidelizacao-commands`
 guarda cada comando em `records` sob a chave composta `[coleção, id]`. O banco
 `sistema-fidelizacao` continua guardando o snapshot de leitura e de Empresas.
 O botão **Sincronizar** aciona os dois fluxos. Dentro da fila de comandos, a
-sequência determina a ordem de envio.
+sequência determina a ordem dentro de cada faixa. A demonstração ativa
+faixas por usuário, usa os endpoints unitários existentes e oferece ações
+para os comandos com falha.
 
 ## Componentes da v1
 
