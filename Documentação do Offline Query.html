@@ -199,10 +199,28 @@
 
       .map {
         display: grid;
-        grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 2.35fr) minmax(0, 1fr);
         gap: 20px;
         margin-top: 20px;
         align-items: start;
+      }
+      .map.is-expanded {
+        grid-template-columns: minmax(0, 1fr);
+        width: min(1560px, calc(100vw - 32px));
+        margin-inline: calc((100% - min(1560px, calc(100vw - 32px))) / 2);
+      }
+      .map.is-expanded .detail {
+        position: static;
+      }
+      .map-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 16px;
+      }
+      .mapbox:focus-visible {
+        outline: 2px solid var(--green-ink);
+        outline-offset: -2px;
       }
       .panel {
         border: 1px solid var(--line);
@@ -634,24 +652,66 @@
       }
       .apis {
         display: grid;
-        gap: 16px;
+        gap: 8px;
       }
       .api {
         border: 1px solid var(--line);
         border-radius: 12px;
         background: var(--card);
-        padding: 18px 18px 16px;
       }
-      .api .h {
+      .api > summary {
         display: flex;
-        flex-wrap: wrap;
-        gap: 8px 12px;
-        align-items: baseline;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 56px;
+        padding: 12px 16px;
+        border-radius: 11px;
+        cursor: pointer;
+        list-style: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .api > summary::-webkit-details-marker {
+        display: none;
+      }
+      .api > summary:hover,
+      .api > summary:active,
+      .api[open] > summary {
+        background: var(--soft);
+      }
+      .api > summary:focus-visible,
+      .api-implementation > summary:focus-visible {
+        outline: 2px solid var(--green-ink);
+        outline-offset: -2px;
+      }
+      .api-summary-end {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 14px;
+      }
+      .api-summary-end::after {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border: solid var(--green-ink);
+        border-width: 0 2px 2px 0;
+        transform: translateY(-2px) rotate(45deg);
+      }
+      .api[open] > summary .api-summary-end::after {
+        transform: translateY(2px) rotate(225deg);
+      }
+      .api[open] > summary {
+        border-radius: 11px 11px 0 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .api-body {
+        padding: 14px 16px 18px;
       }
       .api h3 {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         letter-spacing: 0;
-        font-size: 19px;
+        font-size: clamp(14px, 2.5vw, 18px);
         overflow-wrap: anywhere;
       }
       .api .file {
@@ -660,8 +720,8 @@
         margin-top: 2px;
         overflow-wrap: anywhere;
       }
-      .api > p {
-        margin: 10px 0 0;
+      .api-body > p {
+        margin: 8px 0 0;
         max-width: 820px;
       }
       .api h4 {
@@ -678,6 +738,196 @@
       .api ul.notes li {
         margin: 3px 0;
       }
+      .api-table {
+        margin-top: 4px;
+      }
+      .flow-lab {
+        margin-top: 20px;
+        padding: clamp(14px, 3vw, 24px);
+      }
+      .flow-options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 20px;
+      }
+      .flow-options label {
+        display: grid;
+        gap: 4px;
+        color: var(--mute);
+        font-size: 14px;
+      }
+      .flow-options select {
+        min-height: 44px;
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--ink);
+        font: inherit;
+      }
+      .flow-options select:focus-visible,
+      .flow-step:focus-visible {
+        outline: 2px solid var(--green-ink);
+        outline-offset: 2px;
+      }
+      .flow-steps {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 18px;
+        list-style: none;
+        padding: 0;
+        margin: 22px 0 16px;
+      }
+      .flow-steps li {
+        position: relative;
+      }
+      .flow-steps li:not(:last-child)::after {
+        content: '';
+        position: absolute;
+        top: calc(50% - 3px);
+        right: -12px;
+        width: 6px;
+        height: 6px;
+        border: solid var(--green-ink);
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(-45deg);
+      }
+      .flow-step {
+        width: 100%;
+        height: 100%;
+        min-height: 70px;
+        padding: 10px 12px;
+        text-align: left;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--card);
+        color: var(--ink);
+        font:
+          600 14px Inter,
+          sans-serif;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .flow-projection {
+        margin: 12px 0;
+        padding: 10px 12px;
+        border-inline-start: 3px solid var(--green-ink);
+        background: var(--soft);
+        font-size: 14px;
+      }
+      #v-uso .code pre {
+        padding-top: 42px;
+      }
+      .flow-step code {
+        display: block;
+        margin-top: 5px;
+        font-size: 12px;
+        color: var(--mute);
+        overflow-wrap: anywhere;
+      }
+      .flow-step:hover {
+        border-color: var(--green-ink);
+      }
+      .flow-step[aria-current='step'] {
+        background: var(--green);
+        color: var(--on-green);
+        border-color: var(--green);
+      }
+      .flow-step[aria-current='step'] code {
+        color: inherit;
+        opacity: 0.85;
+      }
+      .flow-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .flow-actions button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      .flow-discard {
+        margin-inline-start: auto;
+        color: var(--coral-ink);
+        border-color: var(--coral-ink);
+      }
+      .flow-result {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        gap: 18px;
+        margin-top: 20px;
+      }
+      .flow-result > div {
+        padding: 16px;
+      }
+      .flow-result p {
+        margin: 7px 0 0;
+      }
+      .flow-status {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: 5px 12px;
+        margin: 12px 0;
+        font-size: 14px;
+      }
+      .flow-status dt {
+        color: var(--mute);
+      }
+      .flow-status dd {
+        margin: 0;
+        font-weight: 600;
+      }
+      .flow-snapshot {
+        margin: 10px 0 0;
+        padding: 12px;
+        background: var(--soft);
+        border-radius: 8px;
+        overflow: auto;
+        font-size: 13px;
+      }
+      @media (max-width: 760px) {
+        .flow-steps,
+        .flow-result {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .flow-steps {
+          gap: 11px;
+        }
+        .flow-steps li:not(:last-child)::after {
+          top: auto;
+          bottom: -7px;
+          right: auto;
+          left: 23px;
+          transform: rotate(45deg);
+        }
+        .flow-step {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
+          min-height: 48px;
+        }
+        .flow-step code {
+          margin-top: 0;
+          text-align: right;
+        }
+      }
+      .api-implementation {
+        margin-top: 16px;
+        border-top: 1px solid var(--line);
+      }
+      .api-implementation > summary {
+        padding: 10px 0;
+        color: var(--green-ink);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      @media (max-width: 440px) {
+        .api > summary .tag {
+          display: none;
+        }
+      }
       .sig {
         background: var(--soft);
         border-radius: 8px;
@@ -685,7 +935,8 @@
         font-size: 14px;
         margin-top: 10px;
         overflow-x: auto;
-        white-space: pre;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
       }
       .code {
         position: relative;
@@ -977,6 +1228,19 @@
           color: var(--mute);
           font-size: 12.5px;
         }
+        .stack td[data-l] {
+          display: grid;
+          grid-template-columns: 5.25rem minmax(0, 1fr);
+          gap: 8px;
+          padding: 3px 12px;
+          border: 0;
+          overflow-wrap: anywhere;
+        }
+        .stack td[data-l]::before {
+          float: none;
+          width: auto;
+          margin: 0;
+        }
       }
     </style>
   </head>
@@ -995,7 +1259,7 @@
 
     <nav class="tabs" aria-label="Seções">
       <div class="wrap">
-        <a href="#arquitetura">Arquitetura</a
+        <a href="#arquitetura">Arquitetura</a><a href="#uso">Uso e fluxo</a
         ><a href="#api">Referência da API</a
         ><a href="#principios">Princípios e decisões</a
         ><a href="#roadmap">Roadmap</a>
@@ -1006,23 +1270,41 @@
       <section class="view wrap" id="v-arquitetura" aria-labelledby="t-arq">
         <h2 id="t-arq">A fila de comandos recebe as escritas de Usuários</h2>
         <p class="lead">
-          As setas mostram as dependências entre as camadas. Selecione um
-          componente para ver suas responsabilidades e acessar a referência da
-          API.
+          Selecione um componente para destacar suas conexões e consultar suas
+          responsabilidades. Expanda o mapa para ter mais espaço para explorar
+          as camadas.
         </p>
-        <div class="map">
+        <div class="map" id="map-layout">
           <div class="panel">
             <header>
               <p>Mapa de componentes</p>
-              <label class="toggle"
-                ><input type="checkbox" id="showPlanned" /> Mostrar componentes
-                planejados</label
-              >
+              <div class="map-controls">
+                <label class="toggle"
+                  ><input type="checkbox" id="showAllEdges" /> Todas as
+                  conexões</label
+                >
+                <label class="toggle"
+                  ><input type="checkbox" id="showPlanned" /> Mostrar
+                  componentes planejados</label
+                >
+                <button
+                  class="btn"
+                  id="map-expand"
+                  type="button"
+                  aria-controls="map-layout"
+                >
+                  Expandir mapa
+                </button>
+              </div>
             </header>
-            <div class="scroll mapbox">
+            <div
+              class="scroll mapbox"
+              tabindex="0"
+              aria-label="Área do mapa com rolagem horizontal"
+            >
               <svg
                 id="mapsvg"
-                role="img"
+                role="group"
                 aria-label="Mapa de componentes do Offline Query: aplicação, bibliotecas e v1, integrações, núcleo, adaptadores de plataforma e plataforma, com as dependências entre eles"
               ></svg>
             </div>
@@ -1185,11 +1467,237 @@
         </div>
       </section>
 
+      <section class="view wrap" id="v-uso" aria-labelledby="t-uso">
+        <h2 id="t-uso">Uso e fluxo de um comando</h2>
+        <p class="lead">
+          Percorra a simulação de uma escrita feita offline. Compare a exclusão
+          com confirmação local e a edição com confirmação no servidor.
+        </p>
+        <details class="api-implementation">
+          <summary>Configurar o motor e restaurar a fila</summary>
+          <p class="lead">
+            Use o mesmo <code>QueryClient</code> no adaptador e no
+            <code>QueryClientProvider</code>. Registre os handlers disponíveis,
+            como no primeiro passo da simulação, e chame
+            <code>await engine.restore()</code> no boot.
+          </p>
+          <div class="code">
+            <pre id="flow-setup-example">
+import { QueryClient } from '@tanstack/react-query';
+import {
+  IndexedDbStorage,
+  NavigatorConnectivity,
+  OfflineEngine,
+  TanStackOfflineAdapter,
+} from '@shared/offline';
+
+const queryClient = new QueryClient();
+const engine = new OfflineEngine({
+  storage: new IndexedDbStorage({ databaseName: 'app-commands' }),
+  connectivity: new NavigatorConnectivity(),
+  sync: { mode: 'manual' },
+});
+
+const adapter = new TanStackOfflineAdapter(engine, {
+  queryClient,
+  onBackgroundSuccess: (_definition, _result, client) =>
+    client.invalidateQueries({ queryKey: ['users'] }),
+});</pre>
+            <button type="button" class="btn" data-copy="flow-setup-example">
+              Copiar
+            </button>
+          </div>
+        </details>
+        <div class="panel flow-lab">
+          <div class="flow-options">
+            <label for="flow-confirmation">
+              Qual operação?
+              <select id="flow-confirmation">
+                <option value="local">Excluir usuário · local</option>
+                <option value="server">Editar usuário · server</option>
+              </select>
+            </label>
+            <label for="flow-outcome">
+              Resultado do envio
+              <select id="flow-outcome">
+                <option value="success">API confirma</option>
+                <option value="network">Falha de rede</option>
+                <option value="rejected">API rejeita</option>
+              </select>
+            </label>
+          </div>
+          <ol
+            class="flow-steps"
+            id="flow-steps"
+            aria-label="Etapas do comando"
+          ></ol>
+          <div class="flow-actions">
+            <button type="button" class="btn" id="flow-prev">
+              Etapa anterior
+            </button>
+            <button type="button" class="btn" id="flow-next">
+              Próxima etapa
+            </button>
+            <button type="button" class="btn flow-discard" id="flow-discard">
+              Descartar comando
+            </button>
+          </div>
+          <div class="flow-result">
+            <div class="panel">
+              <h3 id="flow-title"></h3>
+              <p id="flow-description"></p>
+              <div class="code">
+                <pre
+                  id="flow-example"
+                  tabindex="0"
+                  aria-label="Código da etapa"
+                ></pre>
+                <button type="button" class="btn" data-copy="flow-example">
+                  Copiar
+                </button>
+              </div>
+            </div>
+            <div class="panel" aria-labelledby="flow-state-title">
+              <h3 id="flow-state-title">Estado observado</h3>
+              <dl class="flow-status" aria-live="polite">
+                <dt>Mutation</dt>
+                <dd id="flow-mutation"></dd>
+                <dt>Fila</dt>
+                <dd id="flow-queue-state"></dd>
+                <dt>Evento</dt>
+                <dd id="flow-event"></dd>
+              </dl>
+              <div
+                class="flow-projection"
+                id="flow-projection"
+                aria-live="polite"
+                hidden
+              >
+                Com projeção otimista, a lista mostra
+                <strong id="flow-visible-name"></strong>
+                <span id="flow-visible-source"></span>
+              </div>
+              <p>Snapshot de <code>useCommands(engine)</code></p>
+              <pre
+                class="flow-snapshot"
+                id="flow-snapshot"
+                tabindex="0"
+                aria-label="Snapshot da fila"
+              ></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec cols2">
+          <div>
+            <h3>Quais comandos posso descartar?</h3>
+            <p>
+              <code>engine.discard(id)</code> aceita qualquer tipo de comando
+              que ainda esteja na fila e fora de envio, inclusive se ele estiver
+              com falha ou aguardando handler. A demonstração oferece o botão de
+              cancelamento nas exclusões. Fechar um formulário com uma criação
+              ou edição pendente conserva o comando.
+            </p>
+            <p>
+              Use <code>sendingId</code> para desabilitar o botão durante o
+              envio e trate uma eventual rejeição de <code>discard()</code>,
+              pois o envio pode começar entre a leitura do snapshot e o clique.
+              Se alguém estiver aguardando <code>send()</code>, a promessa
+              rejeita com <code>CommandDiscardedError</code>. Depois de sucesso,
+              o comando já saiu da fila. Se uma tentativa anterior perdeu a
+              resposta, descartar evita novos envios desse registro. Qualquer
+              efeito já aplicado pela API exige outra operação.
+            </p>
+          </div>
+          <div>
+            <h3>Como ler o payload e o estado?</h3>
+            <p>
+              <code>useCommands(engine)</code> expõe <code>commands</code>,
+              <code>sendingId</code> e <code>waitingForHandler</code>. Cada
+              comando inclui <code>id</code>, <code>type</code>,
+              <code>payload</code>, <code>status</code>, <code>attempts</code> e
+              <code>lastError</code> quando houver. O estado persistido é
+              <code>pending</code> ou <code>failed</code>. Compare o ID com
+              <code>sendingId</code>
+              para saber se o comando está em envio.
+            </p>
+            <div class="code">
+              <pre id="flow-select-example">
+const state = useCommands(engine, (queue) => {
+  const command = queue.commands.find(({ id }) => id === commandId);
+  return command &amp;&amp; {
+    ...command,
+    isSending: queue.sendingId === command.id,
+    isWaitingForHandler: queue.waitingForHandler.some(
+      ({ id }) => id === command.id,
+    ),
+  };
+});</pre>
+              <button type="button" class="btn" data-copy="flow-select-example">
+                Copiar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h3>Projetar uma edição otimista sobre a lista</h3>
+          <p class="lead">
+            Use a resposta em cache como base. Sobreponha o último nome pendente
+            de cada usuário, validando o formato do payload antes de ler seus
+            campos. Como a projeção deriva da fila, ela pode ser reconstruída
+            depois de recarregar a aplicação.
+          </p>
+          <div class="code">
+            <pre id="flow-optimistic-example">
+const namesById = useCommands(engine, ({ commands }) => {
+  const names = new Map&lt;string, string&gt;();
+
+  for (const { type, status, payload } of commands) {
+    if (
+      type === 'users.update' &amp;&amp; status === 'pending' &amp;&amp;
+      typeof payload === 'object' &amp;&amp; payload !== null &amp;&amp;
+      'id' in payload &amp;&amp; typeof payload.id === 'string' &amp;&amp;
+      'name' in payload &amp;&amp; typeof payload.name === 'string'
+    ) {
+      names.set(payload.id, payload.name);
+    }
+  }
+
+  return names;
+});
+
+const visibleUsers = serverUsers.map((user) => ({
+  ...user,
+  name: namesById.get(user.id) ?? user.name,
+}));</pre>
+            <button
+              type="button"
+              class="btn"
+              data-copy="flow-optimistic-example"
+            >
+              Copiar
+            </button>
+          </div>
+          <p class="lead">
+            Após a confirmação remota, reconcilie a lista com a resposta da API.
+            A demonstração usa o <code>onSuccess</code> global em
+            <code>server</code> e <code>onBackgroundSuccess</code> após
+            confirmação <code>local</code> ou restauração. O exemplo deixa de
+            projetar uma edição ao descartar, concluir ou passar para
+            <code>failed</code>. O tratamento de conflitos fica na aplicação.
+            Uma falha retida na cabeça bloqueia o FIFO até ser reaberta com
+            <code>retry(id)</code> ou removida com <code>discard(id)</code>.
+          </p>
+        </div>
+      </section>
+
       <section class="view wrap" id="v-api" aria-labelledby="t-api">
         <h2 id="t-api">Referência da API</h2>
         <p class="lead">
-          Tudo é importado de uma única entrada, <code>@shared/offline</code>.
-          Os caminhos internos são detalhe de implementação.
+          Importe a API pública de <code>@shared/offline</code>. Abra um
+          componente para consultar seus métodos. Os detalhes internos ficam no
+          fim de cada seção.
         </p>
         <div class="filters">
           <input
@@ -1204,6 +1712,9 @@
           ></div>
         </div>
         <div class="apis" id="apis"></div>
+        <p class="empty" id="api-empty" role="status" hidden>
+          Nenhum componente encontrado com esses filtros.
+        </p>
       </section>
 
       <section class="view wrap" id="v-principios" aria-labelledby="t-pri">
@@ -1566,16 +2077,6 @@
                 'Recebe a conclusão de comandos restaurados ou confirmados localmente.',
               ],
             ],
-            methods: [
-              [
-                'mutationOptions(options)',
-                'Aceita mutationFn, opções do TanStack e offline.confirmation ou offline.type. Registra o handler.',
-              ],
-              [
-                'dispose(): void',
-                'Remove a assinatura de conclusões em segundo plano.',
-              ],
-            ],
             notes: [
               'Deriva o tipo da mutationKey unindo as partes com pontos. Uma chave com objeto ou array exige offline.type.',
               'Usa networkMode: always, força retry: false e limpa scope.',
@@ -1592,16 +2093,6 @@
             r: 'Assina a fila em React e devolve o snapshot ou um valor selecionado.',
             m: ['useCommands(engine, select?)'],
             sig: 'useCommands(engine, select?)',
-            methods: [
-              [
-                'useCommands(engine)',
-                'Devolve commands, sendingId e waitingForHandler.',
-              ],
-              [
-                'useCommands(engine, select)',
-                'Aplica o seletor ao snapshot atualizado.',
-              ],
-            ],
             ex: "const pending = useCommands(engine, ({ commands }) =>\n  commands.filter(({ status }) => status === 'pending'),\n);",
           },
           {
@@ -1632,6 +2123,16 @@
               'sync(), retry(), discard(), subscribe()',
             ],
             sig: 'new OfflineEngine({ storage, connectivity, missingHandler?, sync?, isNetworkError?, generateId? })',
+            props: [
+              [
+                'queue',
+                'Expõe a CommandQueue para ler registros, acompanhar snapshots e assinar alterações. Use os métodos do motor para alterar a fila durante a sincronização.',
+              ],
+              [
+                'syncMode',
+                'Modo escolhido na construção, automatic ou manual.',
+              ],
+            ],
             opts: [
               [
                 'storage',
@@ -1670,41 +2171,13 @@
                 'Gera o ID do comando.',
               ],
             ],
-            methods: [
-              [
-                'define({ type, execute })',
-                'Registra a primeira definição para o tipo.',
-              ],
-              [
-                'restore()',
-                'Lê a fila persistida. Em modo automático e online, dispara o envio.',
-              ],
-              ['enqueue(type, payload)', 'Resolve com o comando gravado.'],
-              [
-                'send<R>(type, payload)',
-                'Resolve com o resultado da API ou rejeita com o erro da escrita.',
-              ],
-              [
-                'sync()',
-                'Envia em ordem. Chamadas concorrentes compartilham uma Promise.',
-              ],
-              ['retry(id)', 'Torna pendente um comando com falha.'],
-              [
-                'discard(id)',
-                'Remove um comando fora de envio e rejeita quem o aguarda com CommandDiscardedError.',
-              ],
-              [
-                'subscribe(listener)',
-                'Observa conclusões, erros, descartes e disponibilidade de handlers.',
-              ],
-              ['dispose()', 'Remove a assinatura de conectividade.'],
-            ],
             notes: [
               'Um comando sem handler ou com falha bloqueia a fila.',
               'Erro de rede soma uma tentativa e para o envio com o comando pendente.',
               'Erro definitivo da primeira tentativa remove o comando se alguém estiver aguardando. Nos demais casos grava failed.',
               'Em modo automático, também tenta enviar ao enfileirar, reconectar ou obter um handler que faltava.',
             ],
+            ex: "const engine = new OfflineEngine({\n  storage: new IndexedDbStorage({ databaseName: 'commands' }),\n  connectivity: new NavigatorConnectivity(),\n  sync: { mode: 'manual' },\n});\n\nengine.define({\n  type: 'users.delete',\n  execute: (id: string) => api.deleteUser(id),\n});\nawait engine.restore();\nconst command = await engine.enqueue('users.delete', 'user-1');\n// Ao clicar em Sincronizar, chame await engine.sync().",
           },
           {
             id: 'registry',
@@ -1714,6 +2187,11 @@
             f: 'src/shared/offline/engine/command-registry.ts',
             r: 'Registro interno de definições por tipo. A primeira função registrada é usada nas próximas execuções.',
             m: ['define({ type, execute })', 'get(type)'],
+            sig: 'new CommandRegistry(onRegistered)',
+            internal: true,
+            notes: [
+              'Implementação interna. Registre handlers por OfflineEngine.define() ou TanStackOfflineAdapter.mutationOptions().',
+            ],
           },
           {
             id: 'queue',
@@ -1728,27 +2206,18 @@
               'subscribe(), getSnapshot()',
             ],
             sig: 'new CommandQueue(storage, { collection?, generateId })',
-            methods: [
+            opts: [
               [
-                'restore()',
-                'Lê e ordena os comandos por sequence e calcula a próxima sequência.',
+                'collection',
+                'string',
+                "'commands'",
+                'Coleção dedicada aos comandos no armazenamento.',
               ],
               [
-                'enqueue(type, payload)',
-                'Grava um novo comando pending antes de publicar a mudança.',
-              ],
-              ['list() / get(id)', 'Leem o estado em memória.'],
-              [
-                'update(id, patch) / remove(id)',
-                'Confirmam a mudança depois de gravar.',
-              ],
-              [
-                'setSending(id | null)',
-                'Marca o envio corrente somente em memória.',
-              ],
-              [
-                'subscribe(listener) / getSnapshot()',
-                'Observação reativa com referência de snapshot estável entre mudanças.',
+                'generateId',
+                '() => string',
+                'obrigatório',
+                'Gera um identificador único por comando.',
               ],
             ],
             notes: [
@@ -1764,20 +2233,11 @@
             f: 'src/shared/offline/storage/offline-storage.ts',
             r: 'Porta assíncrona de armazenamento de registros JSON, por coleção e chave.',
             m: ['durability', 'get(), set(), delete(), list()'],
-            sig: "abstract class OfflineStorage\ndurability: 'memory' | 'session' | 'persistent'",
-            methods: [
+            sig: 'abstract class OfflineStorage',
+            props: [
               [
-                'get<T>(collection, key)',
-                'Lê uma cópia do registro ou devolve undefined.',
-              ],
-              [
-                'set(collection, key, value)',
-                'Grava ou substitui um registro JSON.',
-              ],
-              ['delete(collection, key)', 'Remove o registro indicado.'],
-              [
-                'list<T>(collection)',
-                'Lista cópias dos registros da coleção sem garantia de ordem.',
+                'durability',
+                'Declara a durabilidade. memory dura enquanto a instância existe, session acompanha a sessão do navegador e persistent pode sobreviver ao encerramento da sessão.',
               ],
             ],
           },
@@ -1793,6 +2253,12 @@
               'records com chave [coleção, chave]',
             ],
             sig: 'new IndexedDbStorage({ databaseName })',
+            props: [
+              [
+                'durability',
+                'persistent. Os registros sobrevivem ao fechamento da aba, sujeitos às políticas de armazenamento do navegador.',
+              ],
+            ],
             notes: [
               'Use um banco separado do snapshot da v1.',
               'As escritas resolvem depois do commit. A conexão fecha ao fim de cada operação ou em versionchange.',
@@ -1810,6 +2276,12 @@
               'namespace:coleção:chave',
             ],
             sig: 'new WebStorage({ storage, namespace })',
+            props: [
+              [
+                'durability',
+                'session ao receber o sessionStorage global. Os demais objetos de Storage injetados são classificados como persistent.',
+              ],
+            ],
             notes: [
               'A listagem varre as chaves com o prefixo da coleção. Use nomes de coleção livres de dois-pontos.',
             ],
@@ -1823,6 +2295,12 @@
             r: 'Mantém cópias dos registros JSON em memória durante a vida da instância.',
             m: ["durability: 'memory'"],
             sig: 'new MemoryStorage()',
+            props: [
+              [
+                'durability',
+                'memory. Os dados ficam na instância e somem ao recriá-la.',
+              ],
+            ],
           },
           {
             id: 'stores',
@@ -1868,6 +2346,417 @@
           ['web', 'stores', 'usa'],
         ];
         const FNS = {
+          storage: [
+            [
+              'get<T>(collection, key): Promise<T | undefined>',
+              'abstrato',
+              'Lê um registro pela coleção e pela chave. Devolve uma cópia do valor JSON ou undefined quando a chave está ausente.',
+            ],
+            [
+              'set(collection, key, value): Promise<void>',
+              'abstrato',
+              'Grava o valor JSON sob a chave indicada. Se ela existir, substitui o registro inteiro.',
+            ],
+            [
+              'delete(collection, key): Promise<void>',
+              'abstrato',
+              'Remove o registro pela chave. Devolve sucesso também quando a chave já está ausente.',
+            ],
+            [
+              'list<T>(collection): Promise<T[]>',
+              'abstrato',
+              'Devolve cópias dos registros da coleção, sem garantir ordem. A CommandQueue ordena pela sequência depois da leitura.',
+            ],
+            [
+              'serializeRecord(value): string',
+              'função interna',
+              'Aplica JSON.stringify com a mesma regra para todos os adaptadores. Rejeita funções e símbolos mesmo quando aparecem dentro do registro. Valores circulares e BigInt são rejeitados por JSON.stringify.',
+            ],
+          ],
+          mem: [
+            [
+              'new MemoryStorage()',
+              'público',
+              'Cria uma instância independente, com um mapa em memória para cada coleção usada.',
+            ],
+            [
+              'get<T>(collection, key)',
+              'público',
+              'Busca o texto JSON no mapa e o decodifica. Devolve undefined para uma chave ausente.',
+            ],
+            [
+              'set(collection, key, value)',
+              'público',
+              'Serializa o valor, cria o mapa da coleção se necessário e grava o texto sob a chave.',
+            ],
+            [
+              'delete(collection, key)',
+              'público',
+              'Apaga a chave do mapa da coleção, quando ela existe.',
+            ],
+            [
+              'list<T>(collection)',
+              'público',
+              'Decodifica os registros da coleção. Devolve um array vazio quando ainda não há dados nela.',
+            ],
+          ],
+          web: [
+            [
+              'new WebStorage({ storage, namespace })',
+              'público',
+              'Recebe o objeto Storage e o prefixo da aplicação. Identifica a durabilidade a partir do objeto recebido.',
+            ],
+            [
+              'get<T>(collection, key)',
+              'público',
+              'Lê a chave completa com getItem e decodifica o JSON. Ausência de chave vira undefined.',
+            ],
+            [
+              'set(collection, key, value)',
+              'público',
+              'Serializa o valor e grava o texto com setItem. A Promise rejeita se a serialização ou a gravação falhar.',
+            ],
+            [
+              'delete(collection, key)',
+              'público',
+              'Remove a entrada com removeItem usando a chave completa.',
+            ],
+            [
+              'list<T>(collection)',
+              'público',
+              'Percorre as chaves do Storage, seleciona as que começam com o prefixo da coleção e decodifica os valores encontrados.',
+            ],
+            [
+              'prefix(collection)',
+              'privado',
+              'Monta o prefixo namespace:coleção: e rejeita nomes de coleção com dois-pontos.',
+            ],
+            [
+              'isSessionStorage(storage)',
+              'privado',
+              'Compara a instância recebida com globalThis.sessionStorage. Se acessar o objeto global falhar, classifica o Storage recebido como persistent.',
+            ],
+          ],
+          idb: [
+            [
+              'new IndexedDbStorage({ databaseName })',
+              'público',
+              'Guarda o nome do banco. A conexão é aberta na primeira operação de leitura ou escrita.',
+            ],
+            [
+              'get<T>(collection, key)',
+              'público',
+              'Lê [collection, key] em uma transação somente leitura. Decodifica o valor ou devolve undefined quando a chave está ausente.',
+            ],
+            [
+              'set(collection, key, value)',
+              'público',
+              'Serializa o valor e grava com put em uma transação de leitura e escrita. Resolve após o commit.',
+            ],
+            [
+              'delete(collection, key)',
+              'público',
+              'Remove a chave composta em uma transação de leitura e escrita. Resolve após o commit.',
+            ],
+            [
+              'list<T>(collection)',
+              'público',
+              'Lê o intervalo de chaves que começa com a coleção e decodifica os registros. A consulta usa a própria chave composta.',
+            ],
+            [
+              'openDatabase()',
+              'privado',
+              'Abre a versão 1 e cria a object store records quando o banco é inicializado. Rejeita falhas de abertura e upgrades bloqueados. A conexão fecha se a versão do banco mudar.',
+            ],
+            [
+              'runTransaction(mode, operation)',
+              'privado',
+              'Serializa as operações da instância. Abre o banco, executa a solicitação e espera o fim da transação. Fecha a conexão mesmo se a operação falhar e mantém as operações seguintes aptas a rodar.',
+            ],
+          ],
+          queue: [
+            [
+              'new CommandQueue(storage, options)',
+              'público',
+              'Configura o armazenamento, a coleção e o gerador de IDs. A fila fica vazia até restaurar ou enfileirar comandos.',
+            ],
+            [
+              'restore(): Promise<void>',
+              'público',
+              'Carrega a coleção, ordena pela sequence e define a próxima sequência como a maior encontrada mais um. Começa em 1 se estiver vazia, limpa o envio em memória e publica restored.',
+            ],
+            [
+              'enqueue(type, payload): Promise<Command>',
+              'público',
+              'Copia o payload com semântica JSON, verifica se o ID gerado já existe e grava um comando pending com zero tentativas. Só depois publica enqueued e devolve o registro.',
+            ],
+            [
+              'list(): readonly Command[]',
+              'público',
+              'Devolve a lista em memória em ordem de sequência. Trate o array e seus registros como somente leitura.',
+            ],
+            [
+              'get(id): Command | undefined',
+              'público',
+              'Procura o comando pelo ID no snapshot atual. Devolve undefined se ele estiver ausente.',
+            ],
+            [
+              'update(id, patch): Promise<void>',
+              'público',
+              'Altera status, attempts ou lastError de um comando existente. Grava antes de publicar updated. Um lastError explicitamente definido como undefined é removido do registro.',
+            ],
+            [
+              'remove(id): Promise<void>',
+              'público',
+              'Apaga o comando existente do armazenamento, ajusta a lista em memória e publica removed. Um ID ausente não altera a fila.',
+            ],
+            [
+              'setSending(id | null): void',
+              'público',
+              'Marca ou limpa o ID em envio no snapshot. Publica sending se o valor mudar. O marcador dura apenas na sessão em memória.',
+            ],
+            [
+              'subscribe(listener): () => void',
+              'público',
+              'Inscreve um ouvinte para eventos após a publicação do snapshot e devolve a função de cancelamento.',
+            ],
+            [
+              'getSnapshot(): QueueSnapshot',
+              'público',
+              'Devolve commands, sendingId e waitingForHandler. Mantém a mesma referência entre publicações para que o React detecte mudanças corretamente.',
+            ],
+            [
+              'refresh(id)',
+              'interno',
+              'Relê um registro antes do envio. Se outra operação o alterou ou removeu no armazenamento, atualiza o snapshot desta instância.',
+            ],
+            [
+              'refreshHandlers(hasHandler)',
+              'interno',
+              'Troca a consulta de disponibilidade do handler. Se a quantidade de comandos aguardando mudar, publica handlersChanged.',
+            ],
+            [
+              'reportListenerError(error)',
+              'protegido',
+              'Relança a falha do ouvinte em uma microtarefa para que os demais ouvintes e a operação da fila possam terminar.',
+            ],
+            [
+              'run(operation)',
+              'privado',
+              'Serializa as operações da fila. Se uma falhar, devolve a rejeição ao chamador e permite que a próxima execute.',
+            ],
+            [
+              'replace(command)',
+              'privado',
+              'Troca os dados do registro na sua posição atual e publica updated. A gravação já foi feita pelo chamador, quando necessária.',
+            ],
+            [
+              'removeFromSnapshot(command)',
+              'privado',
+              'Retira o item da lista em memória. Limpa o envio se o ID removido estava marcado e publica removed.',
+            ],
+            [
+              'getWaiting(commands)',
+              'privado',
+              'Seleciona comandos pending cujo tipo ainda não tem handler.',
+            ],
+            [
+              'publish(commands, sendingId, event)',
+              'privado',
+              'Monta o novo snapshot, recalcula waitingForHandler e avisa os ouvintes. Isola o erro de cada ouvinte.',
+            ],
+            [
+              'bySequence(left, right)',
+              'função interna',
+              'Compara a sequence persistida de dois comandos para reconstituir a ordem no boot.',
+            ],
+          ],
+          registry: [
+            [
+              'new CommandRegistry(onRegistered)',
+              'interno',
+              'Cria o mapa de handlers com uma função que avisa o motor quando um novo tipo fica disponível.',
+            ],
+            [
+              'define({ type, execute }): void',
+              'interno',
+              'Registra a primeira definição do tipo e chama onRegistered. Registros repetidos mantêm a primeira função. Em desenvolvimento, uma segunda função para o mesmo tipo gera aviso.',
+            ],
+            [
+              'get(type): CommandDefinition | undefined',
+              'interno',
+              'Consulta o mapa pelo tipo estável e devolve a definição ou undefined.',
+            ],
+            [
+              'warnInDevelopment(message)',
+              'função interna',
+              'Utilitário compartilhado com o adaptador TanStack. Emite o aviso quando NODE_ENV é development.',
+            ],
+          ],
+          engine: [
+            [
+              'new OfflineEngine(options)',
+              'público',
+              'Cria a fila e o registro, configura as políticas e assina o monitor. No modo automático, uma transição para online solicita o envio dos comandos que estiverem na fila.',
+            ],
+            [
+              'define({ type, execute }): void',
+              'público',
+              'Registra o handler do tipo. O motor atualiza os comandos que o aguardavam e pode iniciar a sincronização automática.',
+            ],
+            [
+              'restore(): Promise<void>',
+              'público',
+              'Carrega a fila uma vez por instância e compartilha a Promise entre chamadas. O modo strict rejeita se faltar um handler. Depois de registrá-lo, é possível tentar restaurar novamente. No modo automático, pode iniciar o envio em segundo plano.',
+            ],
+            [
+              'enqueue<P>(type, payload): Promise<Command<P>>',
+              'público',
+              'Restaura a fila se necessário, grava o comando e devolve o registro. A confirmação local termina nessa gravação, mesmo quando a API está offline.',
+            ],
+            [
+              'send<R>(type, payload): Promise<R>',
+              'público',
+              'Grava o comando e associa ao ID quem aguarda sua resposta. Resolve com o retorno do handler ou rejeita com erro de gravação, falha definitiva ou descarte. Se o envio falhar por falta de rede, continua aguardando.',
+            ],
+            [
+              'sync(): Promise<void>',
+              'público',
+              'Percorre a fila em ordem FIFO. Se havia um envio imediato de um único comando, libera a sincronização da fila inteira. Chamadas simultâneas compartilham a Promise. A passagem pode terminar com itens ainda na fila quando falta conexão, ocorre erro de rede ou o primeiro comando está bloqueado.',
+            ],
+            [
+              'retry(id): Promise<void>',
+              'público',
+              'Reabre um comando failed como pending, limpa lastError e conserva attempts. No automático, solicita envio. No manual, o consumidor chama sync().',
+            ],
+            [
+              'discard(id): Promise<void>',
+              'público',
+              'Remove o comando e rejeita a Promise de send() com CommandDiscardedError depois que a exclusão é gravada. Rejeita se o handler já iniciou o envio. Um ID ausente não altera a fila.',
+            ],
+            [
+              'subscribe(listener): () => void',
+              'público',
+              'Inscreve um ouvinte para resultados e mudanças de disponibilidade de handlers. Devolve a função que cancela a inscrição.',
+            ],
+            [
+              'dispose(): void',
+              'público',
+              'Libera a inscrição da instância no monitor de conectividade. Chamadas explícitas a sync() continuam disponíveis.',
+            ],
+            [
+              'startSync()',
+              'privado',
+              'Coordena uma passagem de envio por vez. Reaproveita a Promise em curso e limpa a execução e o alvo ao terminar.',
+            ],
+            [
+              'enqueueCommand(type, payload, onPersisted?)',
+              'privado',
+              'Implementa a gravação compartilhada por enqueue e send. Se houver um chamador esperando a resposta, associa o ID antes de liberar envio ou descarte.',
+            ],
+            [
+              'onRegistered(type)',
+              'privado',
+              'Atualiza a visão de espera por handler, publica handlerAvailable para comandos desbloqueados e solicita envio automático quando aplicável.',
+            ],
+            [
+              'requestSync(target?)',
+              'privado',
+              'Inicia o envio implícito com rede online e fila não vazia. O alvo limita o disparo imediato do modo manual a um comando. Se já houver envio, registra a solicitação para a execução atual.',
+            ],
+            [
+              'drain()',
+              'privado',
+              'Executa um handler por vez. Em sucesso, remove o registro, resolve quem aguarda e publica completed. Limpa a marcação de envio ao fim da tentativa.',
+            ],
+            [
+              'prepareAttempt()',
+              'privado',
+              'Relê o primeiro item disponível no armazenamento e verifica a conexão, o estado e a existência do handler. Se puder enviar, marca o ID como em curso. Pula somente registros que já sumiram do armazenamento.',
+            ],
+            [
+              'recordFailure(command, error)',
+              'privado',
+              'Incrementa attempts e registra os detalhes em lastError. Considera falha de rede quando o monitor está offline ou isNetworkError retorna verdadeiro. Nesse caso, conserva pending e interrompe o envio. Na primeira falha definitiva com chamador aguardando, remove o item e rejeita a Promise. Nas demais falhas definitivas, grava failed e bloqueia a fila.',
+            ],
+            [
+              'takeWaiter(id)',
+              'privado',
+              'Retira a função de confirmação ou rejeição associada ao ID para que ela seja usada uma única vez.',
+            ],
+            [
+              'run(operation)',
+              'privado',
+              'Serializa as alterações do motor para coordenar enfileiramento, preparação de envio, conclusão, retry e descarte.',
+            ],
+            [
+              'emit(event)',
+              'privado',
+              'Entrega o evento a todos os ouvintes. Se algum lançar erro, relança em microtarefa e continua notificando os demais.',
+            ],
+            [
+              'generateId()',
+              'função interna',
+              'Usa crypto.randomUUID() quando disponível. Se o método não estiver disponível, combina o tempo atual com um contador.',
+            ],
+            [
+              'errorDetails(error)',
+              'função interna',
+              'Converte o erro para os campos JSON name e message. Para valores que não são instâncias de Error, usa o nome Error e a representação em texto.',
+            ],
+          ],
+          adapter: [
+            [
+              'new TanStackOfflineAdapter(engine, options)',
+              'público',
+              'Guarda o motor e o QueryClient e usa server como confirmação padrão. Se a aplicação fornecer onBackgroundSuccess, assina as conclusões do motor.',
+            ],
+            [
+              'mutationOptions(options)',
+              'público',
+              'Registra a mutationFn como handler do comando e devolve opções para useMutation. A função devolvida chama engine.send em server ou engine.enqueue em local. Configura networkMode como always, desativa retry e limpa scope.',
+            ],
+            [
+              'onBackgroundSuccess(definition, result, queryClient)',
+              'callback',
+              'Callback opcional da aplicação. Recebe a resposta do servidor depois de completed quando nenhum send aguardava pela execução. Na demonstração, invalida queries após exclusões e operações restauradas.',
+            ],
+            [
+              'isLocalConfirmation(mutationFn): boolean',
+              'público',
+              'Identifica uma função criada por este adaptador para confirmação local. O onSuccess global pode usar essa informação para aguardar a conclusão no servidor antes de invalidar.',
+            ],
+            [
+              'dispose(): void',
+              'público',
+              'Libera a assinatura de conclusões em segundo plano.',
+            ],
+            [
+              'commandType(key, explicitType?)',
+              'função interna',
+              'Usa offline.type quando fornecido. Caso contrário, transforma segmentos primitivos da mutationKey em texto e os junta com pontos. Chaves vazias ou com objetos ou funções exigem um tipo explícito.',
+            ],
+          ],
+          commandsHook: [
+            [
+              'useCommands(engine): QueueSnapshot',
+              'público',
+              'Usa useSyncExternalStore para assinar a CommandQueue e ler commands, sendingId e waitingForHandler em React.',
+            ],
+            [
+              'useCommands(engine, select): T',
+              'público',
+              'Lê o mesmo snapshot e aplica o seletor para devolver a parte de que a interface precisa, como a lista de exclusões pendentes.',
+            ],
+          ],
+          discardedError: [
+            [
+              'new CommandDiscardedError(commandId)',
+              'público',
+              'Cria um Error com o nome CommandDiscardedError e guarda o ID do comando descartado. O chamador pode tratá-lo com instanceof.',
+            ],
+          ],
+
           monitor: [
             [
               'constructor(initialStatus)',
@@ -2114,6 +3003,8 @@
               })[c],
           );
         let showPlanned = false,
+          showAllEdges = false,
+          mapExpanded = false,
           sel = 'engine';
 
         /* figuras */
@@ -2125,7 +3016,7 @@
             'adaptadores de plataforma',
           ],
           [done.filter((c) => c.l === 'int').length, 'integrações'],
-          ['71 + 3', 'testes unitários + cenários de navegador'],
+          ['72 + 3', 'testes unitários + cenários de navegador'],
           ['3 de 12', 'fases concluídas'],
         ]
           .map(
@@ -2136,35 +3027,34 @@
 
         /* mapa */
         const LG = 124,
-          RH = 100,
-          NH = 52,
+          NH = 56,
           TOP = 16,
-          SLOT = 196;
-        let W = 900;
+          SLOT = 224;
         function layout() {
           const vis = C.filter((c) => showPlanned || !c.plan);
+          const rowHeight = mapExpanded ? 126 : 112;
           const pos = {},
             most = Math.max(
               ...ROWS.map((_, r) => vis.filter((c) => c.row === r).length),
             );
-          W = LG + most * SLOT + 16;
+          const width = LG + most * SLOT + 16;
           ROWS.forEach((_, r) => {
             const row = vis.filter((c) => c.row === r),
               n = row.length;
             if (!n) return;
-            const avail = W - LG - 16,
+            const avail = width - LG - 16,
               slot = avail / n,
               w = Math.min(206, slot - 16);
             row.forEach((c, i) => {
               pos[c.id] = {
                 x: LG + slot * i + (slot - w) / 2,
-                y: TOP + r * RH + (RH - NH) / 2,
+                y: TOP + r * rowHeight + (rowHeight - NH) / 2,
                 w,
                 h: NH,
               };
             });
           });
-          return { vis, pos };
+          return { vis, pos, width, rowHeight };
         }
         function nodeStyle(c) {
           if (c.plan)
@@ -2209,6 +3099,8 @@
           }[c.l];
         }
         function sub(c) {
+          if (c.internal) return 'interno';
+          if (c.label) return c.label;
           return c.plan
             ? `planejado · Fase ${c.plan}`
             : {
@@ -2222,59 +3114,119 @@
                 ext: 'externo',
               }[c.l];
         }
-        function edgePath(a, b) {
-          if (Math.abs(a.y - b.y) < 1) {
-            const L = a.x < b.x ? [a, b] : [b, a],
-              x1 = L[0].x + L[0].w,
-              x2 = L[1].x,
-              y = a.y + a.h - 8,
-              c = Math.max(18, (x2 - x1) / 2);
-            return a.x < b.x
-              ? {
-                  d: `M${x1} ${y} C${x1 + c} ${y + 30} ${x2 - c} ${y + 30} ${x2} ${y}`,
-                  lx: (x1 + x2) / 2,
-                  ly: y + 26,
-                }
-              : {
-                  d: `M${x2} ${y} C${x2 - c} ${y + 30} ${x1 + c} ${y + 30} ${x1} ${y}`,
-                  lx: (x1 + x2) / 2,
-                  ly: y + 26,
-                };
+        function edgeOffsets(edges, positions) {
+          const groups = new Map();
+          const offsets = edges.map(() => [0, 0]);
+          edges.forEach((edge, index) => {
+            for (const endpoint of [0, 1]) {
+              const current = positions[edge[endpoint]];
+              const other = positions[edge[1 - endpoint]];
+              const side = other.y < current.y ? 'top' : 'bottom';
+              const key = edge[endpoint] + ':' + side;
+              if (!groups.has(key)) groups.set(key, []);
+              groups
+                .get(key)
+                .push({ index, endpoint, towards: other.x + other.w / 2 });
+            }
+          });
+          for (const group of groups.values()) {
+            group.sort((a, b) => a.towards - b.towards);
+            const gaps = group.length - 1;
+            const spread = Math.min(18, 110 / Math.max(1, gaps));
+            group.forEach(({ index, endpoint }, ordinal) => {
+              offsets[index][endpoint] = (ordinal - gaps / 2) * spread;
+            });
           }
-          const down = b.y > a.y,
-            x1 = a.x + a.w / 2,
-            x2 = b.x + b.w / 2,
-            y1 = down ? a.y + a.h : a.y,
-            y2 = down ? b.y : b.y + b.h,
-            m = (y1 + y2) / 2;
+          return offsets;
+        }
+        function edgePath(a, b, [from, to], positions) {
+          const x1 = a.x + a.w / 2 + from;
+          const x2 = b.x + b.w / 2 + to;
+          const labelX = (x1 + x2) / 2;
+          if (a.y === b.y) {
+            const y = a.y + a.h;
+            const bend = Math.min(43, 25 + Math.abs(x2 - x1) / 40);
+            return {
+              d: `M${x1} ${y} C${x1} ${y + bend} ${x2} ${y + bend} ${x2} ${y}`,
+              lx: labelX,
+              ly: y + bend * 0.8,
+            };
+          }
+          const down = b.y > a.y;
+          const y1 = down ? a.y + a.h : a.y;
+          const y2 = down ? b.y : b.y + b.h;
+          const mid = (y1 + y2) / 2;
+          const between = Object.values(positions).filter(
+            (node) =>
+              node.y > Math.min(a.y, b.y) && node.y < Math.max(a.y, b.y),
+          );
+          if (between.length) {
+            const gap = 14;
+            const candidates = [
+              labelX,
+              ...between.flatMap((node) => [
+                node.x - gap,
+                node.x + node.w + gap,
+              ]),
+            ];
+            const lane = candidates
+              .filter((x) =>
+                between.every(
+                  (node) => x <= node.x - gap || x >= node.x + node.w + gap,
+                ),
+              )
+              .sort((x, y) => Math.abs(x - labelX) - Math.abs(y - labelX))[0];
+            const first = down
+              ? Math.min(...between.map((node) => node.y))
+              : Math.max(...between.map((node) => node.y + node.h));
+            const last = down
+              ? Math.max(...between.map((node) => node.y + node.h))
+              : Math.min(...between.map((node) => node.y));
+            const exit = (y1 + first) / 2;
+            const enter = (y2 + last) / 2;
+            return {
+              d: `M${x1} ${y1} C${x1} ${exit} ${lane} ${y1} ${lane} ${exit} L${lane} ${enter} C${lane} ${y2} ${x2} ${enter} ${x2} ${y2}`,
+              lx: lane,
+              ly: mid,
+            };
+          }
           return {
-            d: `M${x1} ${y1} C${x1} ${m} ${x2} ${m} ${x2} ${y2}`,
-            lx: (x1 + x2) / 2,
-            ly: m,
+            d: `M${x1} ${y1} C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}`,
+            lx: labelX,
+            ly: mid,
           };
         }
         function drawMap() {
-          const { vis, pos } = layout(),
-            s = $('#mapsvg'),
-            H = TOP * 2 + ROWS.length * RH;
-          s.setAttribute('viewBox', `0 0 ${W} ${H}`);
-          s.style.minWidth = Math.round(W * 0.82) + 'px';
+          const { vis, pos, width, rowHeight } = layout();
+          const svg = $('#mapsvg');
+          const height = TOP * 2 + ROWS.length * rowHeight;
+          svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+          svg.style.minWidth =
+            Math.round(width * (mapExpanded ? 1 : 0.77)) + 'px';
           let o = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M1 1L11 6L1 11z" fill="var(--card)" stroke="currentColor" stroke-width="1.4"/></marker></defs>`;
           ROWS.forEach((r, i) => {
-            const y = TOP + i * RH,
+            const y = TOP + i * rowHeight,
               w = r.split(' '),
               l1 = w.length > 1 && r.length > 14 ? w.slice(0, -1).join(' ') : r,
               l2 = l1 === r ? '' : w[w.length - 1];
-            o += `<rect x="0" y="${y}" width="${W}" height="${RH}" fill="${i % 2 ? 'transparent' : 'var(--soft)'}" opacity=".6"/><text class="rowlabel" x="14" y="${y + RH / 2 + (l2 ? -3 : 4)}">${esc(l1)}${l2 ? `<tspan x="14" dy="15">${esc(l2)}</tspan>` : ''}</text>`;
+            o += `<rect x="0" y="${y}" width="${width}" height="${rowHeight}" fill="${i % 2 ? 'transparent' : 'var(--soft)'}" opacity=".6"/><text class="rowlabel" x="14" y="${y + rowHeight / 2 + (l2 ? -3 : 4)}">${esc(l1)}${l2 ? `<tspan x="14" dy="15">${esc(l2)}</tspan>` : ''}</text>`;
           });
-          const vs = new Set(vis.map((c) => c.id)),
-            labels = [];
-          E.filter((e) => vs.has(e[0]) && vs.has(e[1])).forEach((e) => {
-            const a = pos[e[0]],
-              b = pos[e[1]],
-              p = edgePath(a, b),
-              hot = e[0] === sel || e[1] === sel,
-              impl = e[3] === 'dash';
+          const isSelectedEdge = ([source, target]) =>
+            source === sel || target === sel;
+          const edges = E.filter(
+            ([source, target]) =>
+              pos[source] &&
+              pos[target] &&
+              (showAllEdges || isSelectedEdge([source, target])),
+          ).sort(
+            (a, b) => Number(isSelectedEdge(a)) - Number(isSelectedEdge(b)),
+          );
+          const offsets = edgeOffsets(edges, pos);
+          const labels = [];
+          edges.forEach((e, index) => {
+            const p = edgePath(pos[e[0]], pos[e[1]], offsets[index], pos);
+            const hot = isSelectedEdge(e);
+            const impl = e[3] === 'dash';
             o += `<path class="edge${impl ? ' dash' : ''}${hot ? ' hot' : ''}" d="${p.d}" style="color:${hot ? 'var(--ink)' : 'var(--mute)'}" marker-end="url(#${impl ? 'tri' : 'ar'})"/>`;
             labels.push(
               `<text class="elabel${hot ? ' hot' : ''}" x="${p.lx}" y="${p.ly + 4}" text-anchor="middle">${esc(e[2])}</text>`,
@@ -2284,9 +3236,9 @@
             const p = pos[c.id],
               st = nodeStyle(c),
               cx = p.x + p.w / 2;
-            o += `<g class="node${c.id === sel ? ' sel' : ''}" data-id="${c.id}" tabindex="0" role="button" aria-label="${esc(c.n)}, ${esc(sub(c))}"><rect class="box" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="9" fill="${st.fill}" stroke="${st.stroke}" stroke-width="2"${st.dash ? ` stroke-dasharray="${st.dash}"` : ''}/><text x="${cx}" y="${p.y + 21}" text-anchor="middle" font-size="13" font-weight="600" fill="${st.ink}">${esc(c.n)}</text><text x="${cx}" y="${p.y + 38}" text-anchor="middle" font-size="11.5" fill="${st.ink}" opacity=".8">${esc(sub(c))}</text></g>`;
+            o += `<g class="node${c.id === sel ? ' sel' : ''}" data-id="${c.id}" tabindex="0" role="button" aria-pressed="${c.id === sel}" aria-label="${esc(c.n)}, ${esc(sub(c))}"><rect class="box" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="9" fill="${st.fill}" stroke="${st.stroke}" stroke-width="2"${st.dash ? ` stroke-dasharray="${st.dash}"` : ''}/><text x="${cx}" y="${p.y + 21}" text-anchor="middle" font-size="13" font-weight="600" fill="${st.ink}">${esc(c.n)}</text><text x="${cx}" y="${p.y + 38}" text-anchor="middle" font-size="11.5" fill="${st.ink}" opacity=".8">${esc(sub(c))}</text></g>`;
           });
-          s.innerHTML = o + labels.join('');
+          svg.innerHTML = o + labels.join('');
         }
         function drawDetail() {
           const c = byId[sel],
@@ -2304,34 +3256,60 @@
  ${c.m ? `<h4>Pontos principais</h4><ul class="members">${c.m.map((x) => `<li><code>${esc(x)}</code></li>`).join('')}</ul>` : ''}
  ${c.sig ? `<p style="margin-top:16px"><a class="btn" href="#api" data-api="${c.id}">Ver na referência da API</a></p>` : ''}${c.plan ? `<p style="font-size:13.5px;color:var(--mute);margin-top:14px">Nome provisório. Entra na Fase ${c.plan} do roadmap.</p>` : ''}`;
         }
-        function select(id) {
+        function revealSelectedNode() {
+          const box = $('.mapbox');
+          const node = $(`#mapsvg [data-id="${sel}"]`);
+          const viewport = box.getBoundingClientRect();
+          const position = node.getBoundingClientRect();
+          if (
+            position.left < viewport.left ||
+            position.right > viewport.right
+          ) {
+            box.scrollLeft +=
+              position.left +
+              position.width / 2 -
+              (viewport.left + viewport.width / 2);
+          }
+        }
+        function select(id, focusNode = false) {
           sel = id;
           drawMap();
           drawDetail();
+          revealSelectedNode();
+          if (focusNode)
+            $(`#mapsvg [data-id="${sel}"]`).focus({ preventScroll: true });
         }
-        $('#mapsvg').addEventListener('click', (e) => {
-          const g = e.target.closest('.node');
-          if (g) select(g.dataset.id);
+        $('#mapsvg').addEventListener('click', (event) => {
+          const node = event.target.closest('.node');
+          if (node) select(node.dataset.id, true);
         });
-        $('#mapsvg').addEventListener('keydown', (e) => {
-          const g = e.target.closest('.node');
-          if (g && (e.key === 'Enter' || e.key === ' ')) {
-            e.preventDefault();
-            select(g.dataset.id);
-            requestAnimationFrame(() =>
-              $(`.node[data-id="${g.dataset.id}"]`)?.focus(),
-            );
+        $('#mapsvg').addEventListener('keydown', (event) => {
+          const node = event.target.closest('.node');
+          if (node && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            select(node.dataset.id, true);
           }
         });
-        $('#detail').addEventListener('click', (e) => {
-          const b = e.target.closest('[data-sel]');
-          if (b) select(b.dataset.sel);
+        $('#detail').addEventListener('click', (event) => {
+          const button = event.target.closest('[data-sel]');
+          if (button) select(button.dataset.sel);
         });
-        $('#showPlanned').addEventListener('change', (e) => {
-          showPlanned = e.target.checked;
-          if (!showPlanned && byId[sel].plan) sel = 'engine';
+        $('#showPlanned').addEventListener('change', (event) => {
+          showPlanned = event.target.checked;
+          select(!showPlanned && byId[sel].plan ? 'engine' : sel);
+        });
+        $('#showAllEdges').addEventListener('change', (event) => {
+          showAllEdges = event.target.checked;
           drawMap();
-          drawDetail();
+        });
+        $('#map-expand').addEventListener('click', (event) => {
+          mapExpanded = !mapExpanded;
+          $('#map-layout').classList.toggle('is-expanded', mapExpanded);
+          event.currentTarget.textContent = mapExpanded
+            ? 'Reduzir mapa'
+            : 'Expandir mapa';
+          drawMap();
+          revealSelectedNode();
         });
 
         /* simulador */
@@ -2378,6 +3356,264 @@
           sim();
         });
 
+        /* fluxo de um comando */
+        const flowStages = [
+          ['Registrar', 'mutationOptions()'],
+          ['Gravar', 'OfflineStorage'],
+          ['Observar', 'useCommands()'],
+          ['Enviar', 'engine.sync()'],
+          ['Resultado', 'eventos do motor'],
+        ];
+        const flowOperations = {
+          local: {
+            type: 'users.delete',
+            payload: 'user-42',
+            definition:
+              "const deleteUser = adapter.mutationOptions({\n  mutationKey: ['users', 'delete'],\n  mutationFn: async (id: string) => {\n    await httpClient.delete(`/users/${id}`);\n    return id;\n  },\n  offline: { confirmation: 'local' },\n});",
+            submit:
+              "const mutation = useMutation(deleteUser);\n\nfunction handleDelete() {\n  mutation.mutate('user-42');\n}",
+            success:
+              "// Opção declarada no adaptador.\nonBackgroundSuccess: (_definition, _result, client) =>\n  client.invalidateQueries({ queryKey: ['users'] }),",
+          },
+          server: {
+            type: 'users.update',
+            payload: {
+              id: 'user-42',
+              name: 'Ana Lima',
+              email: 'ana@example.com',
+              companyId: 'company-1',
+            },
+            definition:
+              "const updateUser = adapter.mutationOptions({\n  mutationKey: ['users', 'update'],\n  mutationFn: async ({ id, ...changes }: UserUpdate) => {\n    const response = await httpClient.patch(`/users/${id}`, changes);\n    return response.data;\n  },\n  offline: { confirmation: 'server' },\n});",
+            submit:
+              "const mutation = useMutation(updateUser);\n\nfunction handleSave() {\n  mutation.mutate({\n    id: 'user-42',\n    name: 'Ana Lima',\n    email: 'ana@example.com',\n    companyId: 'company-1',\n  });\n}",
+            success:
+              '// Política da demonstração no onSuccess global.\nif (!adapter.isLocalConfirmation(mutation.options.mutationFn)) {\n  return invalidateEntities(mutation.meta, client);\n}',
+          },
+        };
+        const commandId = 'command-42';
+        const lastFlowStep = flowStages.length - 1;
+        let flowStep = 0;
+        let discardedFrom = null;
+        const stageList = $('#flow-steps');
+        stageList.innerHTML = flowStages
+          .map(
+            ([title, method], index) =>
+              `<li><button class="flow-step" type="button" data-step="${index}">${esc(title)}<code>${esc(method)}</code></button></li>`,
+          )
+          .join('');
+
+        function describeFlow(confirmation, outcome) {
+          const operation = flowOperations[confirmation];
+          const local = confirmation === 'local';
+          const pending = {
+            id: commandId,
+            type: operation.type,
+            payload: operation.payload,
+            status: 'pending',
+            attempts: 0,
+            createdAt: Date.UTC(2026, 11, 5, 15),
+            sequence: 1,
+          };
+          const active = {
+            mutation: local ? 'Sucesso local' : 'Aguardando a API',
+            queue: 'Pendente',
+            event: '—',
+            record: pending,
+            sendingId: null,
+          };
+
+          if (discardedFrom !== null) {
+            return {
+              ...active,
+              title: 'Comando descartado',
+              description: local
+                ? 'A fila remove o registro. A mutation já confirmou a gravação local. A interface pode desfazer sua projeção ao observar a remoção.'
+                : 'A fila remove o registro e a mutation que estava aguardando rejeita com CommandDiscardedError. Uma tentativa anterior pode ter chegado à API.',
+              code: `await engine.discard('${commandId}');`,
+              mutation: local
+                ? 'Sucesso local já entregue'
+                : 'Erro por descarte',
+              queue: 'Removido',
+              event: 'discarded',
+              record: null,
+            };
+          }
+
+          switch (flowStep) {
+            case 0:
+              return {
+                ...active,
+                title: 'Declarar e registrar o handler',
+                description: `mutationOptions() registra o tipo ${operation.type}. A mutationFn original será usada quando o motor enviar um comando desse tipo.`,
+                code: operation.definition,
+                mutation: 'Ainda não executada',
+                queue: 'Vazia',
+                record: null,
+              };
+            case 1:
+              return {
+                ...active,
+                title: 'Persistir a escrita offline',
+                description: local
+                  ? 'O adaptador aceita a chamada offline e usa engine.enqueue(). A mutation confirma assim que o registro JSON é gravado.'
+                  : 'O adaptador aceita a chamada offline e usa engine.send(). O motor grava o JSON e associa ao ID a promessa que aguarda a resposta da API.',
+                code: operation.submit,
+                event: 'enqueued · fila',
+              };
+            case 2:
+              return {
+                ...active,
+                title: 'Ler o estado e o payload',
+                description:
+                  'O hook recebe uma nova versão do snapshot. Enquanto o comando aguarda envio, a tela pode sinalizar a pendência, projetar seu efeito ou oferecer o descarte pelo ID.',
+                code: `const command = useCommands(engine, ({ commands }) =>\n  commands.find(({ id }) => id === '${commandId}'),\n);\n\nconst payload = command?.payload;`,
+              };
+            case 3:
+              return {
+                ...active,
+                title: 'Executar o handler',
+                description:
+                  'Com a rede de volta, Sincronizar chama engine.sync(). O motor relê o primeiro item, marca sendingId e executa a mutationFn registrada com o payload.',
+                code: 'function SyncButton() {\n  const sendingId = useCommands(engine, (queue) => queue.sendingId);\n  return (\n    <button\n      disabled={sendingId !== null}\n      onClick={() => void engine.sync().catch(showSyncError)}\n    >\n      Sincronizar\n    </button>\n  );\n}',
+                queue: 'Em envio',
+                event: 'sending · fila',
+                sendingId: commandId,
+              };
+          }
+
+          if (outcome === 'network') {
+            return {
+              ...active,
+              title: 'Voltar à espera após falha de rede',
+              description:
+                'O motor encerra a passagem de envio, registra a tentativa e mantém o comando pendente. Uma nova sincronização pode reenviá-lo. O descarte só impede novas tentativas desse registro.',
+              code: "engine.subscribe((event) => {\n  if (event.type === 'networkError') {\n    console.log(event.command.lastError);\n  }\n});",
+              event: 'networkError',
+              record: {
+                ...pending,
+                attempts: 1,
+                lastError: { name: 'Error', message: 'Conexão interrompida' },
+              },
+            };
+          }
+
+          if (outcome === 'rejected') {
+            return {
+              ...active,
+              title: 'Receber uma rejeição da API',
+              description: local
+                ? 'A confirmação local continua entregue. O motor marca failed, preserva o erro e bloqueia o restante da fila até retry() ou descarte.'
+                : 'A API rejeita a primeira tentativa e há uma mutation aguardando. O motor remove o registro, publica failed e devolve o erro à mutation. Uma falha definitiva em tentativa posterior permanece na fila.',
+              code: local
+                ? `await engine.retry('${commandId}');\nawait engine.sync(); // Modo manual.`
+                : 'mutation.mutate(payload, {\n  onError: (error) => showError(error),\n});',
+              mutation: local ? 'Sucesso local já entregue' : 'Erro da API',
+              queue: local ? 'Falhou' : 'Removido',
+              event: 'failed',
+              record: local
+                ? {
+                    ...pending,
+                    status: 'failed',
+                    attempts: 1,
+                    lastError: {
+                      name: 'Error',
+                      message: 'Operação rejeitada pela API',
+                    },
+                  }
+                : null,
+            };
+          }
+
+          return {
+            ...active,
+            title: 'Confirmar no servidor',
+            description: local
+              ? 'O motor remove o registro e emite completed. A aplicação recebe a resposta em onBackgroundSuccess e pode reconciliar o cache da lista.'
+              : 'O motor remove o registro, resolve a promessa do comando e emite completed. Na demonstração, o onSuccess global aplica a mesma política de invalidação por entidade.',
+            code: operation.success,
+            mutation: local
+              ? 'Sucesso local já entregue'
+              : 'Sucesso no servidor',
+            queue: 'Removido',
+            event: local
+              ? 'completed · awaited: false'
+              : 'completed · awaited: true',
+            record: null,
+          };
+        }
+
+        function renderFlow() {
+          const confirmation = $('#flow-confirmation').value;
+          const outcome = $('#flow-outcome').value;
+          const display = describeFlow(confirmation, outcome);
+          const view = discardedFrom === null ? flowStep : lastFlowStep;
+          stageList.querySelectorAll('[data-step]').forEach((step) => {
+            if (Number(step.dataset.step) === view)
+              step.setAttribute('aria-current', 'step');
+            else step.removeAttribute('aria-current');
+          });
+          $('#flow-title').textContent = display.title;
+          $('#flow-description').textContent = display.description;
+          $('#flow-example').textContent = display.code;
+          $('#flow-mutation').textContent = display.mutation;
+          $('#flow-queue-state').textContent = display.queue;
+          $('#flow-event').textContent = display.event;
+          const projected = display.record?.status === 'pending';
+          const confirmed = display.mutation === 'Sucesso no servidor';
+          $('#flow-projection').hidden = confirmation !== 'server';
+          $('#flow-visible-name').textContent =
+            projected || confirmed
+              ? flowOperations.server.payload.name
+              : 'Ana Souza';
+          $('#flow-visible-source').textContent = projected
+            ? '(valor pendente).'
+            : confirmed
+              ? '(confirmado pela API).'
+              : '(valor em cache).';
+          $('#flow-snapshot').textContent = JSON.stringify(
+            {
+              commands: display.record ? [display.record] : [],
+              sendingId: display.sendingId,
+              waitingForHandler: [],
+            },
+            null,
+            2,
+          );
+          $('#flow-prev').disabled = view === 0;
+          $('#flow-next').disabled = view === lastFlowStep;
+          $('#flow-discard').disabled =
+            !display.record || display.sendingId !== null;
+        }
+
+        function selectFlowStep(step) {
+          flowStep = step;
+          discardedFrom = null;
+          renderFlow();
+        }
+
+        stageList.addEventListener('click', (event) => {
+          const step = event.target.closest('[data-step]');
+          if (step) selectFlowStep(Number(step.dataset.step));
+        });
+        $('#flow-confirmation').addEventListener('change', () =>
+          selectFlowStep(0),
+        );
+        $('#flow-outcome').addEventListener('change', renderFlow);
+        $('#flow-prev').addEventListener('click', () =>
+          selectFlowStep(discardedFrom ?? flowStep - 1),
+        );
+        $('#flow-next').addEventListener('click', () =>
+          selectFlowStep(flowStep + 1),
+        );
+        $('#flow-discard').addEventListener('click', () => {
+          discardedFrom = flowStep;
+          renderFlow();
+          stageList
+            .querySelector(`[data-step="${lastFlowStep}"]`)
+            .focus({ preventScroll: true });
+        });
+
         /* dependências */
         const DEPS = [
           [
@@ -2412,16 +3648,88 @@
 
         /* API */
         let layerF = '';
-        const ORDER = ['core', 'plat', 'int', 'app', 'v1', 'ext'];
-        const apiItems = C.filter((c) => c.sig).sort(
-          (a, b) => ORDER.indexOf(a.l) - ORDER.indexOf(b.l),
-        );
-        const v1Note = {
-          id: 'v1',
-          n: 'API da v1',
-          l: 'v1',
-          r: 'OfflineQueryClient, OfflineMutationRegistry, IndexedDbPersister e os hooks da v1 mantêm o cache de leitura e as escritas de Empresas. As escritas de Usuários passam pelo motor.',
-        };
+        const apiExtras = [
+          {
+            id: 'command',
+            n: 'Command e eventos',
+            l: 'core',
+            label: 'tipos',
+            f: 'src/shared/offline/commands/command.ts',
+            r: 'Um Command<P> representa uma escrita persistida e carrega só dados. O handler é registrado em memória para o tipo do comando.',
+            props: [
+              [
+                'id, type, payload',
+                'Identificador único, nome estável do comando e dados de entrada do handler.',
+              ],
+              [
+                'status',
+                'pending permite nova tentativa. failed é uma falha definitiva que bloqueia o envio até retry ou descarte.',
+              ],
+              [
+                'attempts, lastError?',
+                'Contador de falhas registradas e último erro salvo como name e message.',
+              ],
+              [
+                'createdAt, sequence',
+                'Data de criação em milissegundos e posição persistida na fila. O envio segue sequence.',
+              ],
+              [
+                'CommandPatch',
+                'Permite atualizar apenas status, attempts e lastError.',
+              ],
+              [
+                'CommandDefinition<P, R>',
+                'Par type e execute(payload). A função aceita o payload P e devolve R ou Promise<R>.',
+              ],
+              [
+                'QueueSnapshot',
+                'Agrupa commands, sendingId e waitingForHandler. Estes dois últimos campos são calculados em memória.',
+              ],
+              [
+                'CommandEvent',
+                'Notifica restored, enqueued, updated, removed, sending e handlersChanged a quem assina a fila.',
+              ],
+              [
+                'EngineEvent',
+                'Notifica completed, networkError, failed, discarded, waitingForHandler, handlerAvailable e syncError a quem assina o motor. O evento completed inclui o resultado e indica em awaited se havia um send() esperando.',
+              ],
+            ],
+          },
+          {
+            id: 'discardedError',
+            n: 'CommandDiscardedError',
+            l: 'core',
+            f: 'src/shared/offline/engine/offline-engine.ts',
+            sig: 'class CommandDiscardedError extends Error',
+            r: 'Erro recebido por quem ainda tinha uma Promise de send() aguardando a confirmação de um comando retirado da fila.',
+            props: [
+              [
+                'commandId',
+                'ID do registro que saiu da fila. Também aparece na mensagem do erro.',
+              ],
+            ],
+          },
+          {
+            id: 'v1',
+            n: 'API da v1',
+            l: 'v1',
+            r: 'OfflineQueryClient, OfflineMutationRegistry, IndexedDbPersister e os hooks da v1 mantêm o cache de leitura e as escritas de Empresas.',
+            doc: 'src/shared/offline/docs/API.md#classes-da-v1',
+          },
+        ];
+        const order = ['core', 'plat', 'int', 'v1'];
+        const apiItems = [
+          ...C.filter((component) => component.sig),
+          ...apiExtras,
+        ]
+          .sort((a, b) => order.indexOf(a.l) - order.indexOf(b.l))
+          .map((component) => ({
+            ...component,
+            searchText: JSON.stringify([
+              component,
+              FNS[component.id],
+            ]).toLowerCase(),
+          }));
         $('#layerChips').innerHTML = [
           ['', 'Tudo'],
           ['core', 'Núcleo'],
@@ -2430,60 +3738,121 @@
           ['v1', 'v1'],
         ]
           .map(
-            ([k, v]) =>
-              `<button class="chip" aria-pressed="${k === layerF}" data-l="${k}">${v}</button>`,
+            ([key, label]) =>
+              `<button class="chip" aria-pressed="${key === layerF}" data-l="${key}">${label}</button>`,
           )
           .join('');
-        function renderApi() {
-          const q = $('#q').value.trim().toLowerCase();
-          const list = [...apiItems, v1Note].filter(
-            (c) =>
-              (!layerF || c.l === layerF) &&
-              (!q || JSON.stringify(c).toLowerCase().includes(q)),
-          );
-          $('#apis').innerHTML = list.length
-            ? list
-                .map(
-                  (
-                    c,
-                  ) => `<article class="api" id="api-${c.id}"><div class="h"><h3>${esc(c.n)}</h3><span class="kind tag">${esc(sub(c))}</span></div>${c.f ? `<div class="file">${esc(c.f)}</div>` : ''}<p>${esc(c.r)}</p>
- ${c.sig ? `<div class="sig mono">${esc(c.sig)}</div>` : ''}
- ${c.opts ? `<h4>Opções do construtor</h4><div class="tw" style="margin-top:4px"><table class="t stack"><thead><tr><th>Opção</th><th>Tipo</th><th>Padrão</th><th>Descrição</th></tr></thead><tbody>${c.opts.map((o) => `<tr><td><code>${esc(o[0])}</code></td><td><code>${esc(o[1])}</code></td><td>${esc(o[2])}</td><td>${esc(o[3])}</td></tr>`).join('')}</tbody></table></div>` : ''}
- ${c.methods ? `<h4>Métodos</h4><div class="tw" style="margin-top:4px"><table class="t stack"><thead><tr><th>Assinatura</th><th>O que faz</th></tr></thead><tbody>${c.methods.map((o) => `<tr><td><code>${esc(o[0])}</code></td><td>${esc(o[1])}</td></tr>`).join('')}</tbody></table></div>` : ''}
- ${FNS[c.id] ? `<h4>Método a método</h4><div class="fns">${FNS[c.id].map((x) => `<div class="fn"><div class="fh"><code>${esc(x[0])}</code><span class="vis">${esc(x[1])}</span></div><p>${esc(x[2])}</p>${x[3] ? `<ol>${x[3].map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}${x[4] ? `<p class="fnote">${esc(x[4])}</p>` : ''}</div>`).join('')}</div>` : ''}
- ${c.notes ? `<h4>Comportamento</h4><ul class="notes">${c.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
- ${c.ex ? `<h4>Exemplo</h4><div class="code"><pre id="ex-${c.id}">${esc(c.ex)}</pre><button class="btn" data-copy="ex-${c.id}">Copiar</button></div>` : ''}</article>`,
-                )
-                .join('')
-            : '<div class="empty">Nada encontrado com esse filtro.</div>';
+
+        function apiTable(title, headers, rows, codeColumns) {
+          const heading = headers
+            .map((label) => `<th scope="col">${esc(label)}</th>`)
+            .join('');
+          const cells = rows
+            .map(
+              (row) =>
+                `<tr>${row
+                  .map(
+                    (value, index) =>
+                      `<td data-l="${esc(headers[index])}">${index < codeColumns ? `<code>${esc(value)}</code>` : esc(value)}</td>`,
+                  )
+                  .join('')}</tr>`,
+            )
+            .join('');
+          return `<h4>${title}</h4><div class="tw api-table"><table class="t stack"><thead><tr>${heading}</tr></thead><tbody>${cells}</tbody></table></div>`;
         }
-        $('#layerChips').addEventListener('click', (e) => {
-          const b = e.target.closest('.chip');
-          if (!b) return;
-          layerF = b.dataset.l;
+
+        function methodCards(methods) {
+          return `<div class="fns">${methods
+            .map(
+              ([signature, visibility, description, steps, note]) =>
+                `<div class="fn"><div class="fh"><code>${esc(signature)}</code><span class="vis">${esc(visibility)}</span></div><p>${esc(description)}</p>${steps ? `<ol>${steps.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>` : ''}${note ? `<p class="fnote">${esc(note)}</p>` : ''}</div>`,
+            )
+            .join('')}</div>`;
+        }
+
+        function apiMethods(component) {
+          const methods = FNS[component.id] ?? [];
+          const isPublic = ([, visibility]) =>
+            component.internal ||
+            visibility.startsWith('público') ||
+            visibility === 'abstrato' ||
+            visibility === 'callback';
+          const primary = methods.filter(isPublic);
+          const internal = methods.filter((entry) => !isPublic(entry));
+          return [
+            primary.length ? `<h4>Métodos</h4>${methodCards(primary)}` : '',
+            internal.length
+              ? `<details class="api-implementation"><summary>Detalhes de implementação</summary>${methodCards(internal)}</details>`
+              : '',
+          ];
+        }
+
+        function renderApi() {
+          $('#apis').innerHTML = apiItems
+            .map((c) => {
+              const [methods, implementation] = apiMethods(c);
+              return `<details class="api" id="api-${c.id}" name="api-components">
+  <summary><h3>${esc(c.n)}</h3><span class="api-summary-end"><span class="kind tag">${esc(sub(c))}</span></span></summary>
+  <div class="api-body">
+    ${c.f ? `<div class="file">${esc(c.f)}</div>` : ''}<p>${esc(c.r)}</p>
+    ${c.sig ? `<div class="sig mono">${esc(c.sig)}</div>` : ''}
+    ${c.opts ? apiTable('Opções do construtor', ['Opção', 'Tipo', 'Padrão', 'Descrição'], c.opts, 2) : ''}
+    ${c.props ? apiTable('Propriedades e tipos', ['Nome', 'Descrição'], c.props, 1) : ''}
+    ${methods || (c.methods ? apiTable('Métodos', ['Assinatura', 'Descrição'], c.methods, 1) : '')}
+    ${c.notes ? `<h4>Comportamento</h4><ul class="notes">${c.notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>` : ''}
+    ${c.ex ? `<h4>Exemplo</h4><div class="code"><pre id="ex-${c.id}">${esc(c.ex)}</pre><button class="btn" data-copy="ex-${c.id}">Copiar</button></div>` : ''}
+    ${c.doc ? `<p><a href="${esc(c.doc)}">Consultar a referência da v1 no repositório</a></p>` : ''}
+    ${implementation}
+  </div>
+</details>`;
+            })
+            .join('');
+        }
+
+        function filterApi() {
+          const query = $('#q').value.trim().toLowerCase();
+          let matches = 0;
+          for (const component of apiItems) {
+            const accordion = document.getElementById('api-' + component.id);
+            const visible =
+              (!layerF || component.l === layerF) &&
+              component.searchText.includes(query);
+            accordion.hidden = !visible;
+            if (visible) matches += 1;
+            else accordion.open = false;
+          }
+          $('#api-empty').hidden = matches > 0;
+        }
+
+        function setApiLayer(layer) {
+          layerF = layer;
           $('#layerChips')
             .querySelectorAll('.chip')
-            .forEach((x) => x.setAttribute('aria-pressed', x === b));
-          renderApi();
+            .forEach((chip) =>
+              chip.setAttribute('aria-pressed', chip.dataset.l === layer),
+            );
+          filterApi();
+        }
+
+        $('#layerChips').addEventListener('click', (event) => {
+          const chip = event.target.closest('.chip');
+          if (chip) setApiLayer(chip.dataset.l);
         });
-        $('#q').addEventListener('input', renderApi);
-        document.addEventListener('click', (e) => {
-          const a = e.target.closest('[data-api]');
-          if (!a) return;
-          e.preventDefault();
-          const id = a.dataset.api;
+        $('#q').addEventListener('input', filterApi);
+        document.addEventListener('click', (event) => {
+          const link = event.target.closest('[data-api]');
+          if (!link) return;
+          event.preventDefault();
           $('#q').value = '';
-          layerF = '';
-          $('#layerChips')
-            .querySelectorAll('.chip')
-            .forEach((x) => x.setAttribute('aria-pressed', x.dataset.l === ''));
-          renderApi();
+          setApiLayer('');
           location.hash = 'api';
-          requestAnimationFrame(() =>
-            document
-              .getElementById('api-' + id)
-              ?.scrollIntoView({ block: 'start' }),
-          );
+          show();
+          const accordion = document.getElementById('api-' + link.dataset.api);
+          accordion.open = true;
+          requestAnimationFrame(() => {
+            accordion.querySelector('summary').focus({ preventScroll: true });
+            accordion.scrollIntoView({ block: 'start' });
+          });
         });
 
         /* princípios */
@@ -2672,7 +4041,7 @@
         });
 
         /* rotas */
-        const views = ['arquitetura', 'api', 'principios', 'roadmap'];
+        const views = ['arquitetura', 'uso', 'api', 'principios', 'roadmap'];
         function show() {
           const h = location.hash.slice(1),
             v = views.includes(h) ? h : 'arquitetura';
@@ -2689,7 +4058,9 @@
         drawMap();
         drawDetail();
         sim();
+        renderFlow();
         renderApi();
+        filterApi();
         show();
       }
     </script>
