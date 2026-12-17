@@ -19,6 +19,7 @@ import { connectivity, offlineEngine } from '@shared/lib/query-client';
 import { cn } from '@shared/lib/utils';
 import { useCommands } from '@shared/offline';
 
+import { UserCommandFailures } from './components/user-command-failures';
 import { UserFormSheet } from './components/user-form-sheet';
 import { UsersTable } from './components/users-table';
 import {
@@ -145,7 +146,7 @@ export function Users() {
     selectedUser ? updateUserMutationOptions : createUserMutationOptions
   ).mutationKey?.join('.');
   const formCommand =
-    submission && formMutation.isPending
+    submission && (formMutation.isPending || formMutation.isError)
       ? commands.find(
           (command) =>
             command.type === formType &&
@@ -153,6 +154,7 @@ export function Users() {
         )
       : undefined;
   const isFormQueued = Boolean(
+    formMutation.isPending &&
     formCommand &&
     formCommand.id !== sendingId &&
     (!submission?.immediate || !isOnline || formCommand.attempts > 0),
@@ -185,6 +187,7 @@ export function Users() {
           <p className="font-semibold">Todos os usuários</p>
         </CardHeader>
         <CardContent className="p-0">
+          <UserCommandFailures commands={commands} isOnline={isOnline} />
           {(deleteUser.isError || discardError) && (
             <div className="m-4 flex items-start gap-3 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
               <WarningCircleIcon className="mt-0.5 size-5 shrink-0" />
@@ -232,10 +235,13 @@ export function Users() {
         isLoadingCompanies={companies.isLoading}
         isSubmitting={formMutation.isPending}
         isQueued={isFormQueued}
+        submitDisabled={formCommand?.status === 'failed'}
         error={
-          formMutation.isError
-            ? 'Não foi possível salvar o usuário. Tente novamente.'
-            : undefined
+          formCommand?.status === 'failed'
+            ? 'Resolva a falha na lista de sincronização antes de salvar novamente.'
+            : formMutation.isError
+              ? 'Não foi possível salvar o usuário. Tente novamente.'
+              : undefined
         }
         onOpenChange={handleFormOpenChange}
         onSubmit={handleSave}

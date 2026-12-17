@@ -24,10 +24,12 @@ via `TanStackOfflineAdapter`. Cada comando fica num registro do banco
 - O seletor de empresas carrega até 100 registros com a query paginada
   existente. O usuário precisa carregar esses dados antes de usar o
   formulário offline.
-- A fila envia na ordem de criação. Uma falha definitiva que permanece na
-  cabeça bloqueia comandos posteriores. A interface exibe o total de falhas
-  e oferece descarte para exclusões. Correção de falhas de criação e edição
-  pela interface fica para fases posteriores.
-- Unicidade de e-mail, autorização e existência da empresa são verificadas
-  pela API. A falha definitiva da primeira tentativa de um formulário que
-  ainda aguarda o servidor volta para o próprio formulário.
+- A demo usa faixas por usuário para edição e exclusão. Cada criação
+  tem faixa própria. Uma falha bloqueia apenas os comandos da sua faixa.
+- A lista de falhas oferece **Tentar novamente** e **Descartar**. A primeira
+  ação inicia um novo ciclo de tentativas e solicita a sincronização. O
+  botão **Sincronizar** respeita o prazo do backoff.
+- A validação na primeira tentativa aguardada retorna ao formulário e
+  libera a faixa. Conflitos e demais falhas terminais ficam na lista para
+  decisão do usuário. O json-server usa envio unitário. Lote e idempotência
+  são exercitados com um transporte de teste.

@@ -17,6 +17,7 @@ export const updateUserMutationOptions = tanStackOfflineAdapter.mutationOptions(
 
       return response.data;
     },
+    offline: { lane: ({ id }) => `user:${id}` },
     meta: {
       invalidates: [Entity.USER],
     },

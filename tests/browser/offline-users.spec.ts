@@ -224,3 +224,91 @@ test('creates, updates, restores and deletes users through the manual offline qu
   await expect.poll(() => readPersistedCommandTypes(page)).toEqual([]);
   expect((await readLegacySnapshot(page)).mutations).toEqual([]);
 });
+
+test('isolates a conflict to one user and unblocks that lane from the failure list', async ({
+  context,
+  page,
+}) => {
+  const writes: string[] = [];
+  let patchStatus = 409;
+  await page.route('**/users**', async (route) => {
+    const method = route.request().method();
+    if (method === 'PATCH') {
+      writes.push(method);
+      await route.fulfill({
+        status: patchStatus,
+        json: { message: 'Rejected' },
+      });
+    } else if (method === 'DELETE') {
+      writes.push(method);
+      await route.fulfill({ status: 204 });
+    } else {
+      await route.continue();
+    }
+  });
+
+  await page.goto('/usuarios');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect
+    .poll(async () => (await readLegacySnapshot(page)).queryRoots)
+    .toEqual(expect.arrayContaining(['users', 'companies']));
+  await page.reload();
+  await expect(page.getByRole('status')).toContainText('Online');
+  const editA = page.getByRole('button', { name: /^Editar / }).first();
+  const deleteA = page.getByRole('button', { name: /^Excluir / }).first();
+  const nameB = await page
+    .getByRole('button', { name: /^Excluir / })
+    .nth(1)
+    .getAttribute('aria-label');
+
+  await context.setOffline(true);
+  await expect(page.getByRole('status')).toContainText('Offline');
+  await editA.click();
+  await page.getByLabel('Nome').fill('Usuário com conflito');
+  await page.getByRole('button', { name: 'Salvar usuário' }).click();
+  await expect(
+    page.getByText('Alteração guardada neste dispositivo.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await deleteA.click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: nameB!, exact: true }).click();
+  await expect
+    .poll(() => readPersistedCommandTypes(page))
+    .toEqual(['users.update', 'users.delete', 'users.delete']);
+
+  await context.setOffline(false);
+  await page.getByRole('button', { name: 'Sincronizar' }).click();
+  const failures = page.getByRole('region', {
+    name: 'Falhas de sincronização de usuários',
+  });
+  await expect(
+    failures.getByText(
+      'A alteração entrou em conflito com o estado no servidor.',
+    ),
+  ).toBeVisible();
+  await expect.poll(() => writes).toEqual(['PATCH', 'DELETE']);
+  await expect
+    .poll(() => readPersistedCommandTypes(page))
+    .toEqual(['users.update', 'users.delete']);
+  await expect(page.getByRole('button', { name: 'Sincronizar' })).toBeHidden();
+
+  await failures.getByRole('button', { name: 'Descartar' }).click();
+  await expect(failures).toBeHidden();
+  await page.getByRole('button', { name: 'Sincronizar' }).click();
+  await expect.poll(() => writes).toEqual(['PATCH', 'DELETE', 'DELETE']);
+  await expect.poll(() => readPersistedCommandTypes(page)).toEqual([]);
+
+  patchStatus = 422;
+  await editA.click();
+  await page.getByLabel('Nome').fill('Usuário com dados rejeitados');
+  const save = page.getByRole('button', { name: 'Salvar usuário' });
+  await save.click();
+  await expect(
+    page.getByText('Não foi possível salvar o usuário. Tente novamente.'),
+  ).toBeVisible();
+  await expect(save).toBeEnabled();
+  await expect(failures).toBeHidden();
+  await expect.poll(() => readPersistedCommandTypes(page)).toEqual([]);
+});

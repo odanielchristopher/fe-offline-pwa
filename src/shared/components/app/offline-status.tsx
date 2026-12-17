@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 import { Badge } from '@shared/components/ui/badge';
 import { Button } from '@shared/components/ui/button';
@@ -8,25 +8,28 @@ import { pluralize } from '@shared/utils/functions/pluralize';
 
 export function OfflineStatus() {
   const status = useOfflineStatus(offlineQueryClient);
-  const { commands, sendingId, waitingForHandler } = useCommands(offlineEngine);
+  const { commands, sendingIds } = useCommands(offlineEngine);
+  const syncStatus = useSyncExternalStore(
+    offlineEngine.subscribeSync,
+    offlineEngine.getSyncSnapshot,
+    offlineEngine.getSyncSnapshot,
+  );
   const [syncError, setSyncError] = useState(false);
   const queued =
     status.queuedMutationCount +
     commands.filter(
-      ({ id, status }) => status === 'pending' && id !== sendingId,
+      ({ id, status }) => status === 'pending' && !sendingIds.includes(id),
     ).length;
-  const inFlight = status.inFlightMutationCount + Number(sendingId !== null);
+  const inFlight = status.inFlightMutationCount + sendingIds.length;
   const failed =
     status.failedMutationCount +
     commands.filter(({ status }) => status === 'failed').length;
-  const [head] = commands;
   const canSyncCommands =
     offlineEngine.syncMode === 'manual' &&
     status.isOnline &&
     !status.isRestoring &&
-    sendingId === null &&
-    head?.status === 'pending' &&
-    !waitingForHandler.includes(head);
+    !syncStatus.isSyncing &&
+    syncStatus.readyCount > 0;
 
   async function sync() {
     setSyncError(false);

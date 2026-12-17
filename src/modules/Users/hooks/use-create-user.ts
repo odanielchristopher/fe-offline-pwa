@@ -15,6 +15,7 @@ export const createUserMutationOptions = tanStackOfflineAdapter.mutationOptions(
 
       return response.data;
     },
+    offline: { lane: (_payload, { commandId }) => `user:create:${commandId}` },
     meta: {
       invalidates: [Entity.USER],
     },

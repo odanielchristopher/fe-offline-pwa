@@ -33,6 +33,7 @@ interface UserFormSheetProps {
   isLoadingCompanies: boolean;
   isSubmitting: boolean;
   isQueued: boolean;
+  submitDisabled?: boolean;
   error?: string;
   onOpenChange: (open: boolean) => void;
   onSubmit: (payload: UserPayload) => Promise<void>;
@@ -45,6 +46,7 @@ export function UserFormSheet({
   isLoadingCompanies,
   isSubmitting,
   isQueued,
+  submitDisabled,
   error,
   onOpenChange,
   onSubmit,
@@ -176,7 +178,9 @@ export function UserFormSheet({
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting || companies.length === 0}
+              disabled={
+                submitDisabled || isSubmitting || companies.length === 0
+              }
             >
               {isQueued
                 ? 'Aguardando sincronização'

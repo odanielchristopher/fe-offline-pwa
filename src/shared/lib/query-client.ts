@@ -83,15 +83,37 @@ export const offlineEngine = new OfflineEngine({
     databaseName: 'sistema-fidelizacao-commands',
   }),
   connectivity,
-  sync: { mode: 'manual' },
-  isNetworkError: (error) =>
-    isAxiosError(error) &&
-    !error.response &&
-    [
-      AxiosError.ERR_NETWORK,
-      AxiosError.ECONNABORTED,
-      AxiosError.ETIMEDOUT,
-    ].some((code) => code === error.code),
+  sync: { mode: 'manual', order: 'lanes' },
+  classifyError: (error) => {
+    if (!isAxiosError(error)) {
+      return connectivity.isOnline() ? 'permanent' : 'network';
+    }
+    const status = error.response?.status;
+    if (!status) {
+      const transportCodes: readonly string[] = [
+        AxiosError.ERR_NETWORK,
+        AxiosError.ECONNABORTED,
+        AxiosError.ETIMEDOUT,
+      ];
+      return !connectivity.isOnline() ||
+        transportCodes.some((code) => code === error.code)
+        ? 'network'
+        : 'permanent';
+    }
+    if (status === 409) {
+      return 'conflict';
+    }
+    if (status === 400 || status === 422) {
+      return 'validation';
+    }
+    return status === 408 || status === 429 || status >= 500
+      ? 'transient'
+      : 'permanent';
+  },
+  onTerminalFailure: ({ kind, awaited, command }) =>
+    kind === 'validation' && awaited && command.attempts === 1
+      ? 'remove'
+      : 'retain',
 });
 
 export const tanStackOfflineAdapter = new TanStackOfflineAdapter(
