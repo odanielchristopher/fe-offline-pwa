@@ -1,9 +1,15 @@
-import type { Command, CommandError } from '../commands/command';
+import type { Command, FailureKind } from '../commands/command';
 import { CommandQueue } from '../commands/command-queue';
 import type { ConnectivityMonitor } from '../connectivity/connectivity-monitor';
 import type { OfflineStorage } from '../storage/offline-storage';
 
 import { CommandRegistry, type CommandDefinition } from './command-registry';
+import {
+  SyncEngine,
+  type SyncOptions,
+  type SyncSnapshot,
+  type TerminalFailure,
+} from './sync-engine';
 
 /** Storage, connectivity and policies used by an engine. */
 export type OfflineEngineOptions = {
@@ -12,7 +18,11 @@ export type OfflineEngineOptions = {
   /** Defaults to waiting for a definition. Strict mode rejects restoration. */
   missingHandler?: 'wait' | 'strict';
   /** Defaults to automatic synchronization. */
-  sync?: { mode?: 'automatic' | 'manual' };
+  sync?: SyncOptions;
+  /** Classifies an unsuccessful send using the application's protocol. */
+  classifyError?: (error: unknown, command: Command) => FailureKind;
+  /** Chooses whether to keep a terminal failure in the queue. Defaults to retain. */
+  onTerminalFailure?: (failure: TerminalFailure) => 'retain' | 'remove';
   /** Classifies transport failures while the monitor still reports online. */
   isNetworkError?: (error: unknown) => boolean;
   /** Defaults to crypto.randomUUID, with a time and counter fallback. */
@@ -22,7 +32,11 @@ export type OfflineEngineOptions = {
 /** Notifications for dispatch, outcomes and handler availability. */
 export type EngineEvent =
   | { type: 'completed'; command: Command; result: unknown; awaited: boolean }
-  | { type: 'networkError' | 'failed'; command: Command; error: unknown }
+  | {
+      type: 'networkError' | 'retryScheduled' | 'failed';
+      command: Command;
+      error: unknown;
+    }
   | {
       type: 'discarded' | 'waitingForHandler' | 'handlerAvailable';
       command: Command;
@@ -53,54 +67,63 @@ function generateId(): string {
   );
 }
 
-function errorDetails(error: unknown): CommandError {
-  return error instanceof Error
-    ? { name: error.name, message: error.message }
-    : { name: 'Error', message: String(error) };
-}
-
-/**
- * Persists and dispatches semantic writes using strict FIFO order.
- *
- * @remarks
- * One failed command or missing handler blocks the queue. Dispatch re-reads
- * each record before executing it, but multiple tabs can still send it.
- */
+/** Persists semantic writes and exposes the synchronization lifecycle. */
 export class OfflineEngine {
   readonly queue: CommandQueue;
   readonly syncMode: 'automatic' | 'manual';
 
   private readonly registry: CommandRegistry;
-  private readonly connectivity: ConnectivityMonitor;
   private readonly missingHandler: 'wait' | 'strict';
-  private readonly isNetworkError: (error: unknown) => boolean;
-  private readonly unsubscribeConnectivity: () => void;
+  private readonly synchronization: SyncEngine;
   private readonly listeners = new Set<(event: EngineEvent) => void>();
   private readonly waiters = new Map<string, Waiter>();
   private restoration?: Promise<void>;
-  private syncOperation?: Promise<void>;
-  private syncTarget?: string;
-  private syncRequested = false;
   private operations: Promise<unknown> = Promise.resolve();
 
   constructor(options: OfflineEngineOptions) {
-    this.connectivity = options.connectivity;
     this.missingHandler = options.missingHandler ?? 'wait';
     this.syncMode = options.sync?.mode ?? 'automatic';
-    this.isNetworkError = options.isNetworkError ?? (() => false);
     this.queue = new CommandQueue(options.storage, {
       generateId: options.generateId ?? generateId,
     });
     this.registry = new CommandRegistry((type) => this.onRegistered(type));
     this.queue.refreshHandlers((type) => Boolean(this.registry.get(type)));
-    this.unsubscribeConnectivity = this.connectivity.subscribe((status) => {
-      if (
-        status === 'online' &&
-        this.syncMode === 'automatic' &&
-        this.queue.list().length > 0
-      ) {
-        this.requestSync();
-      }
+    this.synchronization = new SyncEngine({
+      queue: this.queue,
+      registry: this.registry,
+      connectivity: options.connectivity,
+      sync: options.sync,
+      classifyError: options.classifyError,
+      isNetworkError: options.isNetworkError,
+      onTerminalFailure: options.onTerminalFailure,
+      lifecycle: {
+        restore: () => this.restore(),
+        run: (operation) => this.run(operation),
+        isAwaited: (id) => this.waiters.has(id),
+        missing: (id) =>
+          this.takeWaiter(id)?.reject(new CommandDiscardedError(id)),
+        completed: (command, result) => {
+          const waiter = this.takeWaiter(command.id);
+          waiter?.resolve(result);
+          this.emit({
+            type: 'completed',
+            command,
+            result,
+            awaited: Boolean(waiter),
+          });
+        },
+        failed: (command, error) => {
+          this.takeWaiter(command.id)?.reject(error);
+          this.emit({ type: 'failed', command, error });
+        },
+        deferred: (command, error) => {
+          if (command.lastError?.kind === 'network') {
+            this.emit({ type: 'networkError', command, error });
+          }
+          this.emit({ type: 'retryScheduled', command, error });
+        },
+        syncError: (error) => this.emit({ type: 'syncError', error }),
+      },
     });
   }
 
@@ -119,7 +142,7 @@ export class OfflineEngine {
   restore(): Promise<void> {
     this.restoration ??= this.queue
       .restore()
-      .then(() => {
+      .then(async () => {
         const missing = this.queue
           .list()
           .filter(({ type }) => !this.registry.get(type));
@@ -132,13 +155,12 @@ export class OfflineEngine {
         for (const command of this.queue.getSnapshot().waitingForHandler) {
           this.emit({ type: 'waitingForHandler', command });
         }
-        if (
-          !this.syncOperation &&
-          this.syncMode === 'automatic' &&
-          this.queue.list().length
-        ) {
-          this.requestSync();
-        }
+        await this.run(async () => {
+          for (const command of this.queue.list()) {
+            await this.assignRegisteredLane(command);
+          }
+        });
+        this.synchronization.start();
       })
       .catch((error: unknown) => {
         this.restoration = undefined;
@@ -164,38 +186,17 @@ export class OfflineEngine {
     });
   }
 
-  /**
-   * Sends pending commands, starting at the head of the queue.
-   *
-   * @remarks
-   * Concurrent calls share the same promise. A network error ends the current
-   * pass. Each subsequent dispatch needs an external trigger.
-   */
+  /** Sends eligible commands. Concurrent calls share the current pass. */
   sync(): Promise<void> {
-    if (this.syncTarget !== undefined) {
-      this.syncTarget = undefined;
-      this.syncRequested = true;
-    }
-    return this.startSync();
+    return this.synchronization.requestSync();
   }
 
-  private startSync(): Promise<void> {
-    this.syncOperation ??= Promise.resolve().then(async () => {
-      try {
-        await this.restore();
-        do {
-          this.syncRequested = false;
-          if (!(await this.drain())) {
-            break;
-          }
-        } while (this.syncRequested);
-      } finally {
-        this.syncOperation = undefined;
-        this.syncTarget = undefined;
-      }
-    });
-    return this.syncOperation;
-  }
+  /** Reads the stable readiness snapshot for an external store. */
+  getSyncSnapshot = (): SyncSnapshot => this.synchronization.getSnapshot();
+
+  /** Observes changes to synchronization readiness and activity. */
+  subscribeSync = (listener: () => void): (() => void) =>
+    this.synchronization.subscribe(listener);
 
   /**
    * Makes a failed command pending and attempts synchronization if automatic.
@@ -208,10 +209,10 @@ export class OfflineEngine {
         await this.queue.update(id, {
           status: 'pending',
           lastError: undefined,
+          retryAttempts: 0,
+          nextAttemptAt: undefined,
         });
-        if (this.syncMode === 'automatic') {
-          this.requestSync();
-        }
+        this.synchronization.triggerAutomatic();
       }
     });
   }
@@ -229,15 +230,13 @@ export class OfflineEngine {
       if (!command) {
         return;
       }
-      if (this.queue.getSnapshot().sendingId === id) {
+      if (this.queue.getSnapshot().sendingIds.includes(id)) {
         throw new Error(`Offline command "${id}" is already sending.`);
       }
       await this.queue.remove(id);
       this.takeWaiter(id)?.reject(new CommandDiscardedError(id));
       this.emit({ type: 'discarded', command });
-      if (this.syncMode === 'automatic') {
-        this.requestSync();
-      }
+      this.synchronization.triggerAutomatic();
     });
   }
 
@@ -251,7 +250,7 @@ export class OfflineEngine {
 
   /** Releases this engine's connectivity subscription. */
   dispose(): void {
-    this.unsubscribeConnectivity();
+    this.synchronization.dispose();
   }
 
   private async enqueueCommand<P>(
@@ -262,16 +261,21 @@ export class OfflineEngine {
     await this.restore();
     return this.run(async () => {
       const wasEmpty = this.queue.list().length === 0;
-      const command = await this.queue.enqueue(type, payload);
+      const lane = this.registry.get(type)?.lane;
+      const command = await this.queue.enqueue(
+        type,
+        payload,
+        lane ? (value, id) => lane(value, { commandId: id }) : undefined,
+      );
       // Dispatch and discard wait for this operation, including waiter registration.
       onPersisted?.(command);
       if (!this.registry.get(type)) {
         this.emit({ type: 'waitingForHandler', command });
       }
       if (this.syncMode === 'automatic') {
-        this.requestSync();
+        this.synchronization.triggerAutomatic();
       } else if (wasEmpty) {
-        this.requestSync(command.id);
+        this.synchronization.trigger(command.id);
       }
       return command;
     });
@@ -282,131 +286,36 @@ export class OfflineEngine {
       .getSnapshot()
       .waitingForHandler.filter((command) => command.type === type);
     this.queue.refreshHandlers((kind) => Boolean(this.registry.get(kind)));
-    for (const command of unblocked) {
-      this.emit({ type: 'handlerAvailable', command });
-    }
-    if (unblocked.length && this.syncMode === 'automatic') {
-      this.requestSync();
+    if (this.restoration) {
+      void this.restoration
+        .then(() =>
+          this.run(async () => {
+            for (const command of this.queue.list()) {
+              if (command.type === type) {
+                await this.assignRegisteredLane(command);
+              }
+            }
+            for (const command of unblocked) {
+              this.emit({
+                type: 'handlerAvailable',
+                command: this.queue.get(command.id) ?? command,
+              });
+            }
+            this.synchronization.triggerAutomatic();
+          }),
+        )
+        .catch((error) => this.emit({ type: 'syncError', error }));
     }
   }
 
-  private requestSync(target?: string): void {
-    if (!this.connectivity.isOnline() || this.queue.list().length === 0) {
-      return;
-    }
-    if (this.syncOperation) {
-      if (this.syncTarget !== undefined) {
-        this.syncTarget = target;
-      }
-      this.syncRequested = true;
-    } else {
-      this.syncTarget = target;
-      void this.startSync().catch((error: unknown) =>
-        this.emit({ type: 'syncError', error }),
+  private async assignRegisteredLane(command: Command): Promise<void> {
+    const select = this.registry.get(command.type)?.lane;
+    if (select && command.lane === undefined) {
+      await this.queue.assignLane(
+        command.id,
+        select(command.payload, { commandId: command.id }),
       );
     }
-  }
-
-  private async drain(): Promise<boolean> {
-    while (this.connectivity.isOnline()) {
-      const attempt = await this.run(() => this.prepareAttempt());
-      if (!attempt) {
-        return true;
-      }
-
-      const { command, definition } = attempt;
-      try {
-        let result: unknown;
-        try {
-          result = await definition.execute(command.payload);
-        } catch (error) {
-          const canContinue = await this.run(() =>
-            this.recordFailure(command, error),
-          );
-          if (!canContinue) {
-            return false;
-          }
-          continue;
-        }
-
-        await this.run(async () => {
-          await this.queue.remove(command.id);
-          const waiter = this.takeWaiter(command.id);
-          waiter?.resolve(result);
-          this.emit({
-            type: 'completed',
-            command,
-            result,
-            awaited: Boolean(waiter),
-          });
-        });
-      } finally {
-        this.queue.setSending(null);
-      }
-    }
-    return true;
-  }
-
-  private async prepareAttempt(): Promise<
-    { command: Command; definition: CommandDefinition } | undefined
-  > {
-    for (const queued of this.queue.list()) {
-      if (this.syncTarget !== undefined && queued.id !== this.syncTarget) {
-        return undefined;
-      }
-      const command = await this.queue.refresh(queued.id);
-      if (!command) {
-        this.takeWaiter(queued.id)?.reject(
-          new CommandDiscardedError(queued.id),
-        );
-        continue;
-      }
-      const definition = this.registry.get(command.type);
-      if (
-        !definition ||
-        command.status === 'failed' ||
-        !this.connectivity.isOnline()
-      ) {
-        return undefined;
-      }
-      this.queue.setSending(command.id);
-      return { command, definition };
-    }
-  }
-
-  private async recordFailure(
-    command: Command,
-    error: unknown,
-  ): Promise<boolean> {
-    const attempts = command.attempts + 1;
-    const lastError = errorDetails(error);
-    if (!this.connectivity.isOnline() || this.isNetworkError(error)) {
-      await this.queue.update(command.id, { attempts, lastError });
-      this.emit({
-        type: 'networkError',
-        command: { ...command, attempts, lastError },
-        error,
-      });
-      return false;
-    }
-
-    const waiter = this.waiters.get(command.id);
-    if (waiter && attempts === 1) {
-      await this.queue.remove(command.id);
-    } else {
-      await this.queue.update(command.id, {
-        status: 'failed',
-        attempts,
-        lastError,
-      });
-    }
-    this.takeWaiter(command.id)?.reject(error);
-    this.emit({
-      type: 'failed',
-      command: { ...command, status: 'failed', attempts, lastError },
-      error,
-    });
-    return Boolean(waiter && attempts === 1);
   }
 
   private takeWaiter(id: string): Waiter | undefined {

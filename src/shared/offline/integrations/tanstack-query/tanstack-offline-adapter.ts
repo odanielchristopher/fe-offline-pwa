@@ -8,7 +8,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type { Command } from '../../commands/command';
-import type { CommandDefinition } from '../../engine/command-registry';
+import type {
+  CommandContext,
+  CommandDefinition,
+} from '../../engine/command-registry';
 import { warnInDevelopment } from '../../engine/development-warning';
 import type { OfflineEngine } from '../../engine/offline-engine';
 
@@ -51,8 +54,15 @@ export type OfflineMutationOptions<
   >,
   'mutationFn'
 > & {
-  mutationFn: MutationFunction<TData, TVariables>;
-  offline?: { confirmation?: C; type?: string };
+  mutationFn: (
+    variables: TVariables,
+    context: MutationFunctionContext & CommandContext,
+  ) => Promise<TData>;
+  offline?: {
+    confirmation?: C;
+    type?: string;
+    lane?: CommandDefinition<TVariables>['lane'];
+  };
 };
 
 function commandType(
@@ -172,13 +182,14 @@ export class TanStackOfflineAdapter<C extends OfflineConfirmation = 'server'> {
         type,
         mutationKey: native.mutationKey,
         meta: native.meta,
-        execute: (payload: unknown) =>
-          mutationFn(payload as TVariables, context),
+        lane: offline?.lane,
+        execute: (payload: TVariables, commandContext: CommandContext) =>
+          mutationFn(payload, { ...context, ...commandContext }),
       };
       this.engine.define(definition);
       if (!current) {
         this.definitions.set(type, {
-          definition,
+          definition: definition as TanStackCommandDefinition,
           mutationFn: mutationFn as MutationFunction,
         });
       }

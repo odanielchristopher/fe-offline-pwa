@@ -13,6 +13,7 @@ import {
   OfflineQueryClient,
   TanStackOfflineAdapter,
   type Command,
+  type CommandContext,
 } from '../../../index';
 import { FakeNetwork } from '../../connectivity/fake-network';
 import {
@@ -104,10 +105,11 @@ describe('TanStackOfflineAdapter', () => {
     const { adapter, connectivity, onBackgroundSuccess, queryClient } = setup();
     connectivity.set('online');
     const mutationFn = vi.fn(
-      async (id: string, context: MutationFunctionContext) => {
+      async (id: string, context: MutationFunctionContext & CommandContext) => {
         expect(context.client).toBe(queryClient);
         expect(context.mutationKey).toEqual(['users', 'edit']);
         expect(context.meta).toEqual({ offline: { enabled: false } });
+        expect(context.commandId).toEqual(expect.any(String));
         return { id };
       },
     );
@@ -239,7 +241,9 @@ describe('TanStackOfflineAdapter', () => {
       scope: undefined,
     });
     expect(mutationFn).toHaveBeenCalledTimes(1);
-    expect(engine.queue.list()).toEqual([]);
+    expect(engine.queue.list()).toMatchObject([
+      { status: 'failed', attempts: 1 },
+    ]);
   });
 
   it('requires an explicit type for complex keys and supports a default local confirmation', async () => {

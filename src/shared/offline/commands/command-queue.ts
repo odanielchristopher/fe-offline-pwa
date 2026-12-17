@@ -37,6 +37,7 @@ export class CommandQueue {
   private snapshot: QueueSnapshot = {
     commands: [],
     sendingId: null,
+    sendingIds: [],
     waitingForHandler: [],
   };
   private hasHandler: (type: string) => boolean = () => true;
@@ -54,19 +55,27 @@ export class CommandQueue {
         bySequence,
       );
       this.nextSequence = (commands.at(-1)?.sequence ?? 0) + 1;
-      this.publish(commands, null, { type: 'restored', commands });
+      this.publish(commands, [], { type: 'restored', commands });
     });
   }
 
   /** Persists a new pending command before publishing it. */
-  async enqueue<P>(type: string, payload: P): Promise<Command<P>> {
+  async enqueue<P>(
+    type: string,
+    payload: P,
+    resolveLane?: (payload: P, id: string) => string,
+  ): Promise<Command<P>> {
     const encodedPayload = serializeRecord({ payload });
 
     return this.run(async () => {
+      const id = this.generateId();
+      const storedPayload = JSON.parse(encodedPayload).payload as P;
+      const lane = resolveLane?.(storedPayload, id);
       const command: Command<P> = {
-        id: this.generateId(),
+        id,
         type,
-        payload: JSON.parse(encodedPayload).payload,
+        payload: storedPayload,
+        ...(lane === undefined ? {} : { lane }),
         status: 'pending',
         attempts: 0,
         createdAt: Date.now(),
@@ -80,7 +89,7 @@ export class CommandQueue {
       }
       await this.storage.set(this.collection, command.id, command);
       this.nextSequence += 1;
-      this.publish([...this.list(), command], this.snapshot.sendingId, {
+      this.publish([...this.list(), command], this.snapshot.sendingIds, {
         type: 'enqueued',
         command,
       });
@@ -109,6 +118,9 @@ export class CommandQueue {
       if (command.lastError === undefined) {
         delete command.lastError;
       }
+      if (command.nextAttemptAt === undefined) {
+        delete command.nextAttemptAt;
+      }
       await this.storage.set(this.collection, id, command);
       this.replace(command);
     });
@@ -127,9 +139,30 @@ export class CommandQueue {
 
   /** Marks the command currently being sent without changing storage. */
   setSending(id: string | null): void {
-    if (this.snapshot.sendingId !== id) {
-      this.publish(this.list(), id, { type: 'sending', id });
+    this.setSendingIds(id === null ? [] : [id]);
+  }
+
+  /** Marks all commands in the current transport request. @internal */
+  setSendingIds(ids: readonly string[]): void {
+    const current = this.snapshot.sendingIds;
+    if (
+      ids.length !== current.length ||
+      ids.some((id, index) => id !== current[index])
+    ) {
+      this.publish(this.list(), ids, { type: 'sending', id: ids[0] ?? null });
     }
+  }
+
+  /** Persists a lane for a record created before lane selection was available. @internal */
+  assignLane(id: string, lane: string): Promise<void> {
+    return this.run(async () => {
+      const current = this.get(id);
+      if (current && current.lane === undefined) {
+        const command = { ...current, lane };
+        await this.storage.set(this.collection, id, command);
+        this.replace(command);
+      }
+    });
   }
 
   /** Observes changes. Returns a function that unsubscribes the listener. */
@@ -166,7 +199,7 @@ export class CommandQueue {
     this.hasHandler = hasHandler;
     const waitingForHandler = this.getWaiting(this.list());
     if (waitingForHandler.length !== this.snapshot.waitingForHandler.length) {
-      this.publish(this.list(), this.snapshot.sendingId, {
+      this.publish(this.list(), this.snapshot.sendingIds, {
         type: 'handlersChanged',
         waitingForHandler,
       });
@@ -193,18 +226,19 @@ export class CommandQueue {
     const commands = this.list().map((previous) =>
       previous.id === command.id ? command : previous,
     );
-    this.publish(commands, this.snapshot.sendingId, {
+    this.publish(commands, this.snapshot.sendingIds, {
       type: 'updated',
       command,
     });
   }
 
   private removeFromSnapshot(command: Command): void {
-    const sendingId =
-      this.snapshot.sendingId === command.id ? null : this.snapshot.sendingId;
+    const sendingIds = this.snapshot.sendingIds.filter(
+      (id) => id !== command.id,
+    );
     this.publish(
       this.list().filter(({ id }) => id !== command.id),
-      sendingId,
+      sendingIds,
       { type: 'removed', command },
     );
   }
@@ -218,12 +252,13 @@ export class CommandQueue {
 
   private publish(
     commands: readonly Command[],
-    sendingId: string | null,
+    sendingIds: readonly string[],
     event: CommandEvent,
   ): void {
     this.snapshot = {
       commands,
-      sendingId,
+      sendingId: sendingIds[0] ?? null,
+      sendingIds,
       waitingForHandler: this.getWaiting(commands),
     };
     this.listeners.forEach((listener) => {

@@ -49,7 +49,10 @@ describe('OfflineEngine', () => {
     expect(engine.sync()).toBe(sync);
     await sync;
     await expect(second).resolves.toBe('SECOND');
-    expect(execute.mock.calls).toEqual([['first'], ['second']]);
+    expect(execute.mock.calls.map(([payload]) => payload)).toEqual([
+      'first',
+      'second',
+    ]);
     expect(events.mock.calls.map(([event]) => event)).toEqual([
       { type: 'completed', command: first, result: 'FIRST', awaited: false },
       expect.objectContaining({
@@ -82,38 +85,55 @@ describe('OfflineEngine', () => {
     connectivity.set('online');
 
     await engine.sync();
-    expect(execute.mock.calls).toEqual([['head']]);
+    expect(execute.mock.calls.map(([payload]) => payload)).toEqual(['head']);
     expect(engine.queue.get(head.id)).toMatchObject({
       status: 'pending',
       attempts: 1,
-      lastError: { name: 'Error', message: 'Network error' },
+      lastError: { kind: 'network', name: 'Error', message: 'Network error' },
     });
 
+    const deadline = engine.queue.get(head.id)?.nextAttemptAt;
     await engine.sync();
+    expect(execute).toHaveBeenCalledTimes(1);
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(deadline!);
+      await engine.sync();
+    } finally {
+      vi.useRealTimers();
+    }
     await rejected;
     expect(engine.queue.get(head.id)).toMatchObject({
       status: 'failed',
       attempts: 2,
     });
     await engine.sync();
-    expect(execute.mock.calls).toEqual([['head'], ['head']]);
+    expect(execute.mock.calls.map(([payload]) => payload)).toEqual([
+      'head',
+      'head',
+    ]);
     await engine.retry(head.id);
     expect(engine.queue.list()).toMatchObject([
       { id: head.id, status: 'pending', attempts: 2 },
       { id: second.id, status: 'pending', attempts: 0 },
     ]);
     await engine.sync();
-    expect(execute.mock.calls).toEqual([
-      ['head'],
-      ['head'],
-      ['head'],
-      ['tail'],
+    expect(execute.mock.calls.map(([payload]) => payload)).toEqual([
+      'head',
+      'head',
+      'head',
+      'tail',
     ]);
   });
 
-  it('removes the first definitive failure for an awaited command and keeps sending', async () => {
+  it('applies a consumer policy for a first awaited validation failure and keeps sending', async () => {
     const { engine, connectivity, storage } = setup({
       sync: { mode: 'manual' },
+      classifyError: () => 'validation',
+      onTerminalFailure: ({ kind, command, awaited }) =>
+        kind === 'validation' && awaited && command.attempts === 1
+          ? 'remove'
+          : 'retain',
     });
     const error = new Error('Rejected');
     const execute = vi
@@ -128,7 +148,10 @@ describe('OfflineEngine', () => {
     connectivity.set('online');
     await engine.sync();
     await rejected;
-    expect(execute.mock.calls).toEqual([['first'], ['second']]);
+    expect(execute.mock.calls.map(([payload]) => payload)).toEqual([
+      'first',
+      'second',
+    ]);
     expect(await storage.list('commands')).toEqual([]);
   });
 
@@ -148,10 +171,13 @@ describe('OfflineEngine', () => {
       status: 'failed',
       attempts: 1,
     });
-    expect(execute.mock.calls).toEqual([['first']]);
+    expect(execute.mock.calls.map(([payload]) => payload)).toEqual(['first']);
     await engine.discard(first.id);
     await engine.sync();
-    expect(execute.mock.calls).toEqual([['first'], ['second']]);
+    expect(execute.mock.calls.map(([payload]) => payload)).toEqual([
+      'first',
+      'second',
+    ]);
   });
 
   it('rejects a discarded waiter after durable deletion', async () => {
@@ -182,7 +208,10 @@ describe('OfflineEngine', () => {
     engine.define({ type: 'unknown', execute });
     expect(engine.queue.getSnapshot().waitingForHandler).toEqual([]);
     await pending(engine, 0);
-    expect(execute.mock.calls).toEqual([['first'], ['second']]);
+    expect(execute.mock.calls.map(([payload]) => payload)).toEqual([
+      'first',
+      'second',
+    ]);
     expect(events).toHaveBeenCalledWith({
       type: 'waitingForHandler',
       command: first,
@@ -214,7 +243,9 @@ describe('OfflineEngine', () => {
     automatic.define({ type: 'write', execute });
     await automatic.restore();
     await pending(automatic, 0);
-    expect(execute).toHaveBeenCalledWith('restored');
+    expect(execute).toHaveBeenCalledWith('restored', {
+      commandId: 'command-1',
+    });
 
     const manual = setup({
       connectivity: online,
@@ -237,9 +268,12 @@ describe('OfflineEngine', () => {
     online.set('offline');
     online.set('online');
     expect(manual.queue.list()).toEqual([second]);
-    expect(send.mock.calls).toEqual([['first']]);
+    expect(send.mock.calls.map(([payload]) => payload)).toEqual(['first']);
     await manual.sync();
-    expect(send.mock.calls).toEqual([['first'], ['second']]);
+    expect(send.mock.calls.map(([payload]) => payload)).toEqual([
+      'first',
+      'second',
+    ]);
   });
 
   it('does not execute a command another tab removed and continues with the next', async () => {
@@ -253,7 +287,7 @@ describe('OfflineEngine', () => {
     await storage.delete('commands', first.id);
     connectivity.set('online');
     await engine.sync();
-    expect(execute.mock.calls).toEqual([['second']]);
+    expect(execute.mock.calls.map(([payload]) => payload)).toEqual(['second']);
   });
 
   it('keeps the first definition when the type is declared twice', async () => {
@@ -266,7 +300,9 @@ describe('OfflineEngine', () => {
     await engine.enqueue('write', 'value');
     connectivity.set('online');
     await engine.sync();
-    expect(first).toHaveBeenCalledExactlyOnceWith('value');
+    expect(first).toHaveBeenCalledExactlyOnceWith('value', {
+      commandId: 'command-1',
+    });
     expect(duplicate).not.toHaveBeenCalled();
   });
 });

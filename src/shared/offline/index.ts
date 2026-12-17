@@ -76,6 +76,7 @@ export type {
   CommandEvent,
   CommandPatch,
   QueueSnapshot,
+  FailureKind,
 } from './commands/command';
 export {
   CommandDiscardedError,
@@ -83,7 +84,10 @@ export {
   type EngineEvent,
   type OfflineEngineOptions,
 } from './engine/offline-engine';
-export type { CommandDefinition } from './engine/command-registry';
+export type {
+  CommandContext,
+  CommandDefinition,
+} from './engine/command-registry';
 export {
   TanStackOfflineAdapter,
   type OfflineConfirmation,
@@ -92,3 +96,16 @@ export {
   type TanStackOfflineAdapterOptions,
 } from './integrations/tanstack-query/tanstack-offline-adapter';
 export { useCommands } from './integrations/react/use-commands';
+
+export type {
+  SyncOptions,
+  SyncSnapshot,
+  TerminalFailure,
+} from './engine/sync-engine';
+export {
+  BatchSyncTransport,
+  SingleCommandTransport,
+  SyncTransport,
+  type SyncDispatch,
+  type SyncResult,
+} from './engine/sync-transport';

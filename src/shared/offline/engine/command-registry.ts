@@ -1,9 +1,13 @@
 import { warnInDevelopment } from './development-warning';
 
+/** Stable identity passed to an executing command. */
+export type CommandContext = Readonly<{ commandId: string }>;
+
 /** The sole declaration of a stable command type and its execution function. */
 export type CommandDefinition<P = unknown, R = unknown> = {
   type: string;
-  execute: (payload: P) => R | Promise<R>;
+  lane?: (payload: P, context: CommandContext) => string;
+  execute: (payload: P, context: CommandContext) => R | Promise<R>;
 };
 
 /** Holds the first declaration of each type and reports new registrations. */
