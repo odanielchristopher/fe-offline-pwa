@@ -6,14 +6,16 @@ explica **por que** o código é como é, o que o código sozinho não conta.
 
 ## Índice
 
-| Nº                                         | Título                                                           | Status |
-| ------------------------------------------ | ---------------------------------------------------------------- | ------ |
-| [0001](./0001-fila-propria-de-comandos.md) | Fila própria de comandos serializáveis                           | Aceita |
-| [0002](./0002-componentes-em-classes.md)   | Componentes em classes com responsabilidade única                | Aceita |
-| [0003](./0003-nucleo-sem-dependencias.md)  | Núcleo sem dependências; integrações como adaptadores            | Aceita |
-| [0004](./0004-comandos-sem-handler.md)     | Comandos sem handler: espera, modo estrito e registro antecipado | Aceita |
-| [0005](./0005-confirmacao-e-fifo.md)       | Confirmação da escrita e ordem de envio na Fase 2                | Aceita |
-| [0006](./0006-sincronizacao-por-faixas.md) | Sincronização com FIFO global ou por faixa                       | Aceita |
+| Nº                                                        | Título                                                           | Status |
+| --------------------------------------------------------- | ---------------------------------------------------------------- | ------ |
+| [0001](./0001-fila-propria-de-comandos.md)                | Fila própria de comandos serializáveis                           | Aceita |
+| [0002](./0002-componentes-em-classes.md)                  | Componentes em classes com responsabilidade única                | Aceita |
+| [0003](./0003-nucleo-sem-dependencias.md)                 | Núcleo sem dependências; integrações como adaptadores            | Aceita |
+| [0004](./0004-comandos-sem-handler.md)                    | Comandos sem handler: espera, modo estrito e registro antecipado | Aceita |
+| [0005](./0005-confirmacao-e-fifo.md)                      | Confirmação da escrita e ordem de envio na Fase 2                | Aceita |
+| [0006](./0006-sincronizacao-por-faixas.md)                | Sincronização com FIFO global ou por faixa                       | Aceita |
+| [0007](./0007-inspecao-do-motor.md)                       | Inspeção do motor e DevTools                                     | Aceita |
+| [0008](./0008-estilo-do-devtools-com-tailwind-isolado.md) | Estilo do DevTools com Tailwind isolado                          | Aceita |
 
 ## Quando escrever uma ADR
 

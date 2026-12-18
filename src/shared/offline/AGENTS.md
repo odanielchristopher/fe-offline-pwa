@@ -41,11 +41,24 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 
 | Arquivo                             | Responsabilidade                                                      |
 | ----------------------------------- | --------------------------------------------------------------------- |
-| `index.ts`                          | Única entrada pública; tudo que o consumidor usa sai daqui            |
+| `index.ts`                          | Entrada pública do motor, armazenamento e adaptadores                 |
+| `devtools/index.ts`                 | Entrada optativa: `OfflineInspector`, `SyncPause`, histórico e avisos |
+| `devtools/offline-inspector.ts`     | Fachada do inspetor sobre o motor, o histórico e os avisos            |
+| `devtools/inspection-history.ts`    | Histórico limitado, alimentado pelos eventos emitidos                 |
+| `devtools/warning-evaluator.ts`     | Avisos derivados da inspeção, sem regras de envio próprias            |
+| `devtools/react/`                   | Painel React com Tailwind isolado (`oq:`), ver ADR-0008               |
+| `devtools/react/presentation.ts`    | Rótulos, tons, ícones e textos de cada estado                         |
+| `shared/`                           | **Núcleo:** `ListenerSet`, `MAX_TIMER_DELAY` e validação de opções    |
 | `connectivity/`                     | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma         |
 | `storage/`                          | Porta de registros JSON e adaptadores Memory, Web Storage e IndexedDB |
 | `commands/`                         | Fila FIFO, estados e snapshots de comandos                            |
-| `engine/`                           | Fachada `OfflineEngine`, registro, agendamento e transportes          |
+| `engine/offline-engine.ts`          | Fachada: chamadores, eventos, registro, retry e descarte              |
+| `engine/sync-engine.ts`             | Orquestra uma passagem: selecionar, despachar, liquidar               |
+| `engine/eligibility-evaluator.ts`   | Elegibilidade de cada comando, para envio e para inspeção             |
+| `engine/sync-scheduler.ts`          | Gatilhos: fila, conexão, pausa, intervalo e fim do backoff            |
+| `engine/transport-dispatcher.ts`    | Chama o transporte e exige um resultado por ID                        |
+| `engine/retry-policy.ts`            | Classifica erros e decide entre backoff e falha terminal              |
+| `engine/sync-pause-source.ts`       | Porta da pausa de novos envios                                        |
 | `integrations/tanstack-query/`      | Ponte com o `onlineManager` e adaptador de mutations por comando      |
 | `integrations/react/`               | Hook `useCommands`                                                    |
 | `core/offline-query-client.ts`      | Fachada: `QueryClient`, políticas, sync, descarte e `onSuccess`       |
@@ -78,7 +91,12 @@ ADR:
 - **Fila de comandos.** Grava antes de confirmar, relê antes de enviar e
   respeita a ordem FIFO. Envio em curso e espera por handler são estados
   derivados, observáveis por snapshot ou eventos.
-- **Headless.** O pacote não decide textos, estilos, confirmações nem rollback.
+- **Uma regra de elegibilidade.** Envio e inspeção usam o mesmo
+  `EligibilityEvaluator`. O DevTools não recalcula regras nem deduz
+  transições; o motor as emite.
+- **Headless.** O pacote não decide textos, estilos, confirmações nem rollback
+  da aplicação. A exceção é o painel optativo em `devtools/react`, que tem
+  visual próprio e isolado (ADR-0008) e só entra em desenvolvimento.
 
 ## Convenções
 
@@ -99,7 +117,7 @@ ADR:
    nenhuma, discuta antes de implementar.
 2. Se houver escolha de arquitetura, escreva a ADR primeiro.
 3. Implemente com testes em `tests/`, no mesmo formato dos existentes.
-4. Exporte o que for público por `index.ts`, nunca por caminho interno.
+4. Exporte o que for público por `index.ts` ou pela entrada `index.ts` correspondente em `devtools/`, conforme a ADR-0007.
 5. Atualize `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/LIMITATIONS.md`, o
    status no roadmap e o [`CHANGELOG.md`](./CHANGELOG.md).
 6. Rode as verificações abaixo antes de considerar a mudança pronta.
@@ -113,6 +131,7 @@ pnpm test           # unitários (Vitest + fake-indexeddb)
 pnpm typecheck
 pnpm lint
 pnpm test:browser   # Playwright no Chromium; sobe API e preview sozinho
+pnpm test:browser:dev # Playwright para DevTools com Vite
 pnpm test:load      # custo do snapshot no IndexedDB real
 ```
 

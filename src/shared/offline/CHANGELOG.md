@@ -9,6 +9,22 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Adicionado
 
+- Fase 4 com API de inspeção, leitura direta de comandos persistidos e DevTools
+  com histórico, avisos, reenvio, descarte e pausa de envios. O painel da PWA
+  é habilitado em desenvolvimento. A [ADR-0007](./docs/adr/0007-inspecao-do-motor.md)
+  registra as decisões.
+- Eventos `dispatched` (com `attempt`) e `reopened` no `OfflineEngine`.
+- `sync({ target })` envia só um comando, se ele for a cabeça pronta da faixa.
+- `SyncSnapshot.canDispatch`: o motor está iniciado, online e sem pausa.
+- `EngineInspection.lanes`, um resumo por faixa com cabeça, comandos e estado.
+- Porta `SyncPauseSource` (classe abstrata) e `SyncPause` em `offline/devtools`.
+- Painel com visão por faixas, trilha com começo e fim, filtro por faixa,
+  layouts para tablet e celular, e props `position` e `offset` do gatilho.
+  Estilo com Tailwind isolado pelo prefixo `oq:`
+  ([ADR-0008](./docs/adr/0008-estilo-do-devtools-com-tailwind-isolado.md)).
+- Site de documentação em `docs/site`, com roadmap, mapa de classes e fluxos
+  lidos de arquivos JSON.
+
 - Fase 3 com FIFO global por padrão, faixas opcionais, backoff persistido,
   transportes unitário e em lote e classificação configurável de falhas.
 - Na demo, Usuários ativa faixas por registro e exibe ações nas falhas
@@ -35,6 +51,24 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   `Register` do TanStack Query.
 
 ### Alterado
+
+- **Incompatível:** `QueueSnapshot.sendingId` foi removido. Use
+  `sendingIds.includes(id)`; no FIFO global a lista tem no máximo um ID.
+- **Incompatível:** `sync.simulation` virou `sync.pause`, `SyncSimulation`
+  virou `SyncPause` com `setPaused`, o estado `simulated-offline` virou
+  `paused` e `EngineInspection.simulatedOffline` virou `paused`. No inspetor,
+  `simulation` virou `pause`, `setOffline` virou `setPaused` e `canSimulate`
+  virou `canPause`. O histórico registra `dispatched` no lugar de `sending` e
+  ganhou `commandSequence`.
+- `SyncEngine` virou um orquestrador de `EligibilityEvaluator`,
+  `SyncScheduler`, `TransportDispatcher` e `RetryPolicy`. `OfflineInspector`
+  virou uma fachada de `InspectionHistory` e `WarningEvaluator`, e reenviar no
+  modo manual envia só o comando reaberto.
+- `ListenerSet` reúne o padrão de notificar ouvintes isolando erros, e
+  `MAX_TIMER_DELAY` existe num único módulo (`shared/`).
+- A regra de fronteira do ESLint cobre `shared/` e `devtools/` (fora
+  `devtools/react`) e proíbe o núcleo de importar o DevTools.
+- Usuários lê `getSyncSnapshot().canDispatch` em vez da simulação.
 
 - Criação e edição de Usuários aguardam o servidor pelo motor de comandos.
   A exclusão confirma a gravação local. Empresas conserva a fila v1.

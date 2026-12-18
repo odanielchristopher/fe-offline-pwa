@@ -7,12 +7,25 @@ Usuários usa a fila de comandos e Empresas segue com mutations pausadas no
 snapshot v1. Ambos os fluxos consultam o monitor de conectividade.
 
 ```text
-Usuários -> TanStackOfflineAdapter -> OfflineEngine
+Usuários -> TanStackOfflineAdapter -> OfflineEngine (fachada: chamadores e eventos)
                                          |
-                              SyncEngine -> SyncTransport -> API
-                                  |
-                   ConnectivityMonitor + CommandQueue -> OfflineStorage
+                                     SyncEngine (orquestra uma passagem)
+              ┌──────────────┬───────────┼──────────────┬───────────────┐
+   EligibilityEvaluator  SyncScheduler  TransportDispatcher  RetryPolicy
+   (quem pode sair)      (quando olhar) (envio e validação)  (backoff ou falha)
+              |               |              |
+        CommandRegistry  Connectivity +  SyncTransport -> API
+                         SyncPauseSource
+                                         |
+                              CommandQueue -> OfflineStorage
 ```
+
+Cada peça do `SyncEngine` tem uma responsabilidade. `EligibilityEvaluator` é
+puro e decide a elegibilidade de cada comando, tanto para enviar quanto para
+a inspeção, então as duas nunca divergem. `SyncScheduler` assina fila,
+conectividade e pausa e acorda o motor no fim do backoff. `TransportDispatcher`
+chama o transporte e exige um resultado por ID. `RetryPolicy` classifica o
+erro e decide entre nova tentativa e falha terminal.
 
 `OfflineEngine` também mantém um `CommandRegistry` interno. Declarar a
 mutation registra sua função de execução. `useCommands` observa o snapshot de
@@ -40,6 +53,35 @@ O botão **Sincronizar** aciona os dois fluxos. Dentro da fila de comandos, a
 sequência determina a ordem dentro de cada faixa. A demonstração ativa
 faixas por usuário, usa os endpoints unitários existentes e oferece ações
 para os comandos com falha.
+
+## Inspeção do motor
+
+```text
+OfflineDevTools → OfflineInspector ─┬→ OfflineEngine.inspect() → SyncEngine → EligibilityEvaluator
+                                    ├→ InspectionHistory ← eventos do motor e da fila
+                                    ├→ WarningEvaluator (puro)
+                                    └→ OfflineEngine.inspectStorage() → CommandQueue
+SyncPause (SyncPauseSource) → SyncScheduler
+```
+
+O agendador usa a mesma avaliação para enviar e para explicar a
+elegibilidade, e `inspect()` resume cada faixa em `lanes`. O inspetor não
+deduz transições: o histórico registra `enqueued` da fila e `dispatched`,
+`completed`, `retryScheduled`, `failed`, `reopened` e `discarded` emitidos pelo
+motor. `WarningEvaluator` lê a inspeção e devolve os avisos e o próximo prazo.
+A leitura do armazenamento passa pelas operações serializadas da coleção
+`commands`.
+
+A PWA inicia a coleta antes de restaurar e habilita o painel em
+desenvolvimento. A pausa segura novos envios de Usuários. O monitor real
+continua alimentando a ponte do TanStack, as consultas e Empresas. Usuários
+lê `getSyncSnapshot().canDispatch` em vez de consultar a pausa.
+
+O painel React fica em `devtools/react`, dividido em casca, cabeçalho de
+estado, visão da fila (faixas ou comandos), detalhe, avisos, histórico e
+armazenamento. Textos e tons de cada estado ficam em `presentation.ts`. O
+estilo é Tailwind com prefixo `oq:` e tema próprio
+([ADR-0008](./adr/0008-estilo-do-devtools-com-tailwind-isolado.md)).
 
 ## Componentes da v1
 

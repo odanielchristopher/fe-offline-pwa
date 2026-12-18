@@ -72,6 +72,31 @@ estabilidade, rode o cenário três vezes:
 pnpm exec playwright test tests/browser/offline-users.spec.ts --repeat-each=3
 ```
 
+## DevTools
+
+A suíte unitária verifica a decisão de envio em FIFO global e por faixas,
+pausa de novos envios, histórico de lotes, backoff, leitura direta da
+coleção, avisos ativos e limite do histórico. As classes extraídas têm testes
+próprios: `EligibilityEvaluator`, `RetryPolicy`, `TransportDispatcher`,
+`ListenerSet`, `WarningEvaluator` e `InspectionHistory`.
+
+O painel React tem testes com Testing Library em jsdom
+(`tests/devtools/react/offline-devtools.test.tsx`): posição do gatilho, fila
+vazia, trilha de uma faixa longa com `⋯ N`, filtro por faixa, explicação de
+um comando na fila, confirmação de descarte, pausa e erro de leitura do
+armazenamento. O jsdom não tem diálogo modal, então o teste substitui
+`showModal` e `close`.
+
+```bash
+pnpm test:browser:dev
+```
+
+O cenário de desenvolvimento usa Vite e Chromium. Exercita a pausa, a visão
+por faixas, o payload no detalhe e fora do armazenamento, o reenvio de uma
+falha e o descarte, com a v1 online durante a pausa. Um segundo cenário roda
+em 390×844 e confere o painel em tela cheia, o detalhe por cima da lista e o
+**Voltar**. A suíte do preview verifica a ausência do botão em produção.
+
 ## Teste de carga
 
 Local: `tests/performance/offline-snapshot-load.spec.ts`.

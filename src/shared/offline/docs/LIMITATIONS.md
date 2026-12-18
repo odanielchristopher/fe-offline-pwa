@@ -26,6 +26,30 @@ descarte encerra um `send()` pendente e só é possível antes de iniciar o envi
 A confirmação local devolve o comando e exige uma projeção separada caso a
 aplicação queira mostrar seus efeitos na leitura. A Fase 6 trata projeções.
 
+## Ferramentas de desenvolvimento
+
+O histórico começa em `start()`, conserva até 200 transições observadas e
+reinicia no reload. Ele registra metadados. O painel mostra o payload só no
+detalhe de um comando da fila, nunca no histórico nem na tabela do
+armazenamento. A avaliação da fila e a leitura do armazenamento ocorrem em
+momentos distintos e podem refletir diferentes estágios de um envio.
+
+A pausa dura enquanto a instância existe. Um envio iniciado pode terminar,
+e uma falha em curso continua sujeita à conectividade real. Reenviar pelo
+painel no modo manual envia só o comando reaberto; os seguintes da faixa saem
+no próximo "Sincronizar agora". A inspeção trata somente o motor de comandos.
+
+O painel usa Tailwind com prefixo `oq:` e tema próprio, sem o preflight
+([ADR-0008](./adr/0008-estilo-do-devtools-com-tailwind-isolado.md)). Em
+desenvolvimento a página carrega duas instâncias de Tailwind. Estilos sem
+camada da aplicação, como um seletor global de `button`, ainda vencem o reset
+mínimo do painel. O gatilho é fixo num canto da tela e pode cobrir conteúdo
+da aplicação; use `position` e `offset` para movê-lo. Na demonstração ele fica
+no canto inferior esquerdo, longe da folha de edição de Usuários.
+
+Para testar o painel num celular, suba o Vite com `pnpm start:dev --host` e
+abra o endereço da rede local. O painel ocupa a tela inteira abaixo de 480 px.
+
 ## V1 e conectividade compartilhada
 
 ### Snapshot único

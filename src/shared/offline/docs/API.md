@@ -1,6 +1,8 @@
 # API pública
 
-O contrato público é definido por `src/shared/offline/index.ts`. Assinaturas
+O contrato público do motor e da v1 fica em `src/shared/offline/index.ts`.
+As entradas optativas de desenvolvimento ficam em `devtools/index.ts` e
+`devtools/react/index.ts`. Assinaturas
 detalhadas, parâmetros, retornos, exemplos e observações também estão
 disponíveis via IntelliSense nos comentários TSDoc do código.
 
@@ -26,12 +28,16 @@ A coleção padrão é `commands`. Cada comando tem `id`, `type`, `payload`,
 
 - `restore()` lê os registros, ordena pela sequência e prepara a próxima.
 - `enqueue(type, payload)` grava e devolve um comando pendente.
+- `inspectStored()` lê somente a coleção de comandos do adaptador, em série com
+  as operações da fila. Devolve `collection`, `durability` e `commands` em ordem
+  de sequência. `getDurability()` consulta a garantia declarada pelo adaptador.
 - `list()` e `get(id)` leem a fila em memória. Trate os dados como somente leitura.
 - `update(id, patch)` grava status, detalhes da falha e prazo de reenvio.
 - `remove(id)` apaga um comando depois do commit.
 - `setSending(id | null)` sinaliza o envio em curso em memória.
 - `subscribe(listener)` observa eventos e devolve uma função de cancelamento.
-- `getSnapshot()` devolve `commands`, `sendingIds`, o primeiro `sendingId` e `waitingForHandler`.
+- `getSnapshot()` devolve `commands`, `sendingIds` e `waitingForHandler`.
+  No FIFO global, `sendingIds` tem no máximo um ID.
   A referência muda quando a fila publica uma alteração.
 
 Consulte a [máquina de estados](./COMMAND_STATES.md) para acompanhar o ciclo
@@ -51,19 +57,25 @@ de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
   antigo ou criado antes de esse handler ser conhecido.
 - `enqueue(type, payload)` confirma ao gravar. `send<R>(type, payload)`
   grava primeiro e aguarda o resultado remoto.
-- `sync()` envia comandos elegíveis e compartilha a Promise entre chamadas
-  simultâneas. A passagem termina quando não houver trabalho pronto.
+- `sync({ target? })` envia comandos elegíveis e compartilha a Promise entre
+  chamadas simultâneas. A passagem termina quando não houver trabalho pronto.
+  Com `target`, envia só esse comando, e só se ele for a cabeça pronta da
+  faixa. Os seguintes esperam a próxima passagem.
 - `retry(id)` reabre um comando com falha e reinicia o orçamento de retry.
   Conserva o ID e o contador total de tentativas. Em modo manual, chame
   `sync()` para enviar.
 - `discard(id)` remove um comando fora de envio e, após o commit, rejeita
   quem aguarda com `CommandDiscardedError`.
-- `getSyncSnapshot()` expõe `isSyncing`, `readyCount` e `nextAttemptAt`.
-  `subscribeSync(listener)` avisa sobre mudanças desse snapshot.
-- `subscribe(listener)` observa `completed`, `networkError`,
-  `retryScheduled`, `failed`, `discarded`, `waitingForHandler`,
-  `handlerAvailable` e `syncError`. Em `completed`, `awaited` informa
-  se alguém aguardava a resposta nessa sessão.
+- `getSyncSnapshot()` expõe `isSyncing`, `readyCount`, `nextAttemptAt` e
+  `canDispatch`. `canDispatch` é verdadeiro quando o motor está iniciado,
+  online e sem pausa: uma cabeça pronta sairia agora. Use-o em vez de
+  combinar conectividade e pausa na aplicação. `subscribeSync(listener)`
+  avisa sobre mudanças desse snapshot.
+- `subscribe(listener)` observa `dispatched`, `completed`, `networkError`,
+  `retryScheduled`, `failed`, `reopened`, `discarded`, `waitingForHandler`,
+  `handlerAvailable` e `syncError`. `dispatched` traz `attempt`, o número da
+  tentativa que começa. `reopened` sai de `retry(id)`. Em `completed`,
+  `awaited` informa se alguém aguardava a resposta nessa sessão.
 - `dispose()` cancela os timers e inscrições. Um envio que já iniciou ainda
   pode registrar seu resultado.
 
@@ -126,6 +138,75 @@ política de invalidação nos dois callbacks globais.
 
 Assina o snapshot da fila com `useSyncExternalStore`. Sem seletor, devolve o
 snapshot. Com seletor, devolve o valor calculado a partir dele.
+
+## Ferramentas de desenvolvimento
+
+- `engine.inspect()` retorna o modo, a ordem, a conexão real, `paused` e
+  a atividade do agendador. Cada entrada de `commands` contém o comando, a
+  faixa efetiva, a presença do handler e a decisão de elegibilidade.
+  `lane: null` significa fila global em FIFO ou a faixa padrão em modo por
+  faixas. `queued` fornece o ID da cabeça e `backoff` fornece o prazo.
+  `lanes` resume cada faixa como `{ lane, headId, commandIds, state }`, em
+  que `state` é a elegibilidade da cabeça. No FIFO global há uma única faixa.
+- `engine.subscribeInspection(listener)` avisa quando a fila, o agendador,
+  a conexão real ou a pausa mudam. Leia novamente com `inspect()`;
+  a chamada produz uma fotografia nova. A inscrição devolve uma função de
+  cancelamento.
+- `engine.inspectStorage()` delega a leitura a `queue.inspectStored()`.
+
+### `SyncPauseSource` e `SyncPause`
+
+`SyncPauseSource` é a porta, uma classe abstrata com `getSnapshot()` e
+`subscribe(listener)`. `SyncPause`, na entrada `offline/devtools`, é a
+implementação em memória. Passe uma instância a `sync.pause` para segurar
+novos envios; `setPaused(boolean)` ativa ou encerra a pausa. Envios em curso
+terminam normalmente, e as cabeças prontas aparecem com o estado `paused`. Em modo automático,
+o fim da pausa reavalia a fila. No modo manual, o envio volta a ficar elegível
+e uma passagem explícita pode processá-lo. O monitor real continua sendo
+consultado para classificar erros do transporte.
+
+### `OfflineInspector`
+
+`new OfflineInspector(engine, { pause?, staleAfterMs?, minimumDurability? })`
+prepara o inspetor. Passe a mesma pausa usada pelo motor. O inspetor é uma
+fachada sobre `InspectionHistory`, alimentado pelos eventos emitidos, e
+`WarningEvaluator`, que deriva os avisos da inspeção sem regras próprias. A idade padrão
+para emitir um aviso é 24 horas. O aviso de durabilidade usa a hierarquia
+`memory < session < persistent` quando há um mínimo configurado.
+
+| Método                | Comportamento                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| `start()`             | Começa a observar o motor. Chame antes de `engine.restore()` para observar os envios do boot. |
+| `getSnapshot()`       | Devolve uma referência estável até nova publicação, com inspeção, histórico e avisos ativos.  |
+| `subscribe(listener)` | Observa novas publicações e devolve uma função de cancelamento.                               |
+| `readStorage()`       | Lê os registros atuais do adaptador sob demanda.                                              |
+| `retry(id)`           | Reabre uma falha terminal e, no modo manual, envia só esse comando com `sync({ target })`.    |
+| `sync()`              | Pede uma passagem, como o `sync()` da aplicação.                                              |
+| `discard(id)`         | Delega o descarte durável ao motor, que protege envios em curso.                              |
+| `setPaused(boolean)`  | Controla a pausa quando configurada.                                                          |
+| `dispose()`           | Encerra a coleta e libera as assinaturas e o temporizador de avisos.                          |
+
+### `OfflineDevTools`
+
+Monte `<OfflineDevTools inspector={inspector} position? offset? />` em
+desenvolvimento pela entrada `offline/devtools/react`. `position` escolhe o
+canto do gatilho (`bottom-right` por padrão, `bottom-left`, `top-right` ou
+`top-left`) e `offset` a distância das bordas em pixels (16). O painel traz o
+próprio estilo (ver [ADR-0008](./adr/0008-estilo-do-devtools-com-tailwind-isolado.md)).
+
+- **Fila:** visão por faixas, da mais grave para a mais saudável, com a trilha
+  de envio de cada uma (cabeça, dois seguintes, `⋯ N` e o último). `⋯ N` abre
+  a lista de comandos filtrada por aquela faixa. No FIFO global há uma única
+  faixa. O detalhe explica por que o comando ainda não saiu e oferece copiar
+  ID e payload, reenviar e descartar com confirmação.
+- **Avisos:** faixas bloqueadas, handlers ausentes, comandos antigos e
+  durabilidade abaixo do mínimo, cada um com como resolver.
+- **Histórico:** transições da sessão, da mais recente para a mais antiga.
+- **Armazenamento:** leitura da coleção e comparação com a fila em memória.
+
+Com o painel a partir de 760 px, lista e detalhe ficam lado a lado. Abaixo
+disso o detalhe abre por cima da lista com **Voltar**, e abaixo de 480 px o
+painel ocupa a tela inteira, com a barra de ações fixa.
 
 ## Classes da v1
 

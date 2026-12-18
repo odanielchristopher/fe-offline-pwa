@@ -89,7 +89,7 @@ item, e a v1 só oferece IndexedDB. Ver
 - Garantias e divisão de responsabilidades na
   [ADR-0006](./adr/0006-sincronizacao-por-faixas.md).
 
-### Fase 4 — Ferramentas de desenvolvimento ⏳
+### Fase 4 — Ferramentas de desenvolvimento ✅
 
 **Problema:** um motor offline é difícil de depurar sem enxergar a fila. O
 TanStack Query resolve isso para o cache com o seu DevTools; o motor precisa do
@@ -99,9 +99,20 @@ equivalente.
   comando antigo demais, armazenamento sem as garantias pedidas;
 - painel de inspeção: comandos por estado e faixa, histórico de transições,
   tentativas, erros, conectividade e o conteúdo do armazenamento;
-- ações de depuração: reenviar, descartar e simular falta de conexão;
+- ações de depuração: reenviar, descartar e pausar envios;
 - o núcleo fornece a API de inspeção e os eventos; o painel é um adaptador de
-  integração (React), que não entra no build de produção da aplicação.
+  integração (React), habilitado no build de desenvolvimento da aplicação.
+
+O painel inspeciona o motor usado por Usuários. A pausa mantém a
+conectividade real disponível para as consultas e para Empresas. Consulte a
+[ADR-0007](./adr/0007-inspecao-do-motor.md) e a [API](./API.md#ferramentas-de-desenvolvimento).
+
+Para fechar a fase, o `SyncEngine` foi dividido em `EligibilityEvaluator`,
+`SyncScheduler`, `TransportDispatcher` e `RetryPolicy`, e o inspetor em
+`InspectionHistory` e `WarningEvaluator`. O motor passou a emitir `dispatched`
+e `reopened` em vez de o inspetor deduzi-los. O painel ganhou a visão por
+faixas, a trilha com começo e fim, layouts para tablet e celular e estilo
+próprio ([ADR-0008](./adr/0008-estilo-do-devtools-com-tailwind-isolado.md)).
 
 ### Fase 5 — Dependências e IDs temporários ⏳
 
