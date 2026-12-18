@@ -1,5 +1,5 @@
 {
-  "current": 4,
+  "current": 5,
   "summary": "Motor offline genérico para aplicações web: registra escritas feitas sem conexão, mostra o que está pendente, envia quando possível e mantém os dados já obtidos.",
   "phases": [
     {
@@ -54,7 +54,7 @@
     {
       "id": 4,
       "name": "Ferramentas de desenvolvimento",
-      "status": "doing",
+      "status": "done",
       "problem": "Um motor offline é difícil de depurar sem enxergar a fila.",
       "items": [
         "API de inspeção no motor",
@@ -113,7 +113,7 @@
         },
         {
           "label": "Revisão e commits",
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
