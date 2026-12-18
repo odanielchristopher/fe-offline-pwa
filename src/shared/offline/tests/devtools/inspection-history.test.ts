@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Command } from '../../commands/command';
+import { InspectionHistory } from '../../devtools/inspection-history';
+
+const command: Command = {
+  id: 'c1',
+  type: 'save',
+  payload: { secret: 'hidden' },
+  status: 'failed',
+  attempts: 2,
+  createdAt: 0,
+  sequence: 1,
+  lane: 'a',
+  lastError: { kind: 'conflict', name: 'Error', message: 'hidden' },
+};
+
+describe('InspectionHistory', () => {
+  it('keeps metadata only and the failure kind for failures', () => {
+    const history = new InspectionHistory('lanes');
+    history.record('dispatched', command, 10, 3);
+    history.record('failed', command, 11);
+    expect(history.list()).toEqual([
+      {
+        sequence: 1,
+        at: 10,
+        action: 'dispatched',
+        commandId: 'c1',
+        commandSequence: 1,
+        commandType: 'save',
+        lane: 'a',
+        attempts: 3,
+        failureKind: undefined,
+      },
+      expect.objectContaining({ action: 'failed', failureKind: 'conflict' }),
+    ]);
+    expect(JSON.stringify(history.list())).not.toContain('hidden');
+  });
+
+  it('drops the oldest entries beyond the limit and hides lanes in FIFO', () => {
+    const history = new InspectionHistory('fifo', 3);
+    const before = history.list();
+    for (let index = 0; index < 5; index++)
+      history.record('enqueued', command, index);
+    expect(history.list()).not.toBe(before);
+    expect(history.list().map(({ sequence }) => sequence)).toEqual([3, 4, 5]);
+    expect(history.list().every(({ lane }) => lane === null)).toBe(true);
+  });
+});
