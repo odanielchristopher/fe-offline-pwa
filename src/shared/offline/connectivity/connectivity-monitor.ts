@@ -1,3 +1,5 @@
+import { ListenerSet, rethrowAsync } from '../shared/listener-set';
+
 /** Connectivity as observed by a {@link ConnectivityMonitor}. */
 export type ConnectivityStatus = 'online' | 'offline';
 
@@ -27,7 +29,9 @@ export type ConnectivityListener = (status: ConnectivityStatus) => void;
  */
 export abstract class ConnectivityMonitor {
   private status: ConnectivityStatus;
-  private readonly listeners = new Set<ConnectivityListener>();
+  private readonly listeners = new ListenerSet<[ConnectivityStatus]>((error) =>
+    this.reportListenerError(error),
+  );
 
   /**
    * @param initialStatus - Status reported before the first observation.
@@ -104,13 +108,7 @@ export abstract class ConnectivityMonitor {
     }
 
     this.status = status;
-    this.listeners.forEach((listener) => {
-      try {
-        listener(status);
-      } catch (error) {
-        this.reportListenerError(error);
-      }
-    });
+    this.listeners.notify(status);
   }
 
   /**
@@ -126,9 +124,7 @@ export abstract class ConnectivityMonitor {
    * @param error - Value thrown by the listener.
    */
   protected reportListenerError(error: unknown): void {
-    queueMicrotask(() => {
-      throw error;
-    });
+    rethrowAsync(error);
   }
 
   /** Starts observing connectivity. Called when the first listener subscribes. */

@@ -92,7 +92,8 @@ export default defineConfig([
   {
     // Offline engine core: no third-party or host dependencies (ADR-0003).
     files: [
-      'src/shared/offline/{connectivity,storage,commands,engine}/**/*.ts',
+      'src/shared/offline/{connectivity,storage,commands,engine,shared}/**/*.ts',
+      'src/shared/offline/devtools/*.ts',
     ],
     rules: {
       'no-restricted-imports': [
@@ -108,6 +109,11 @@ export default defineConfig([
               group: ['**/integrations/**'],
               message:
                 'The offline core must not import the host application or integration adapters.',
+            },
+            {
+              group: ['**/devtools/**'],
+              message:
+                'The offline core must not depend on the optional devtools.',
             },
           ],
         },
