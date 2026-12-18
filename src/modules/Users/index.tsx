@@ -57,7 +57,7 @@ export function Users() {
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
   const deleteUser = useDeleteUser();
-  const { commands, sendingId } = useCommands(offlineEngine);
+  const { commands, sendingIds } = useCommands(offlineEngine);
   const isOnline = useSyncExternalStore(
     (onChange) => connectivity.subscribe(onChange),
     () => connectivity.isOnline(),
@@ -68,7 +68,9 @@ export function Users() {
   const queuedDeletionIds = new Set(
     deletions.map((command) => command.payload as IUser['id']),
   );
-  const sendingDeletion = deletions.find((command) => command.id === sendingId);
+  const sendingDeletion = deletions.find((command) =>
+    sendingIds.includes(command.id),
+  );
 
   usePageParam(data?.pages);
 
@@ -100,7 +102,8 @@ export function Users() {
     setSubmission({
       afterSequence: offlineEngine.queue.list().at(-1)?.sequence ?? 0,
       immediate:
-        connectivity.isOnline() && offlineEngine.queue.list().length === 0,
+        offlineEngine.getSyncSnapshot().canDispatch &&
+        offlineEngine.queue.list().length === 0,
     });
     try {
       if (selectedUser) {
@@ -156,7 +159,7 @@ export function Users() {
   const isFormQueued = Boolean(
     formMutation.isPending &&
     formCommand &&
-    formCommand.id !== sendingId &&
+    !sendingIds.includes(formCommand.id) &&
     (!submission?.immediate || !isOnline || formCommand.attempts > 0),
   );
 

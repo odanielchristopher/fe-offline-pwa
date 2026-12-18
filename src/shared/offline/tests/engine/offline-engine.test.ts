@@ -54,7 +54,9 @@ describe('OfflineEngine', () => {
       'second',
     ]);
     expect(events.mock.calls.map(([event]) => event)).toEqual([
+      { type: 'dispatched', command: first, attempt: 1 },
       { type: 'completed', command: first, result: 'FIRST', awaited: false },
+      expect.objectContaining({ type: 'dispatched', attempt: 1 }),
       expect.objectContaining({
         type: 'completed',
         result: 'SECOND',

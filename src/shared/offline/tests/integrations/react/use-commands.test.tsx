@@ -26,9 +26,9 @@ it('reads fresh snapshots and supports selectors that build new values', async (
   });
 
   expect(state.result.current).not.toBe(initial);
-  expect(state.result.current.sendingId).toBe(
+  expect(state.result.current.sendingIds).toEqual([
     state.result.current.commands[0].id,
-  );
+  ]);
   expect(selected.result.current).toEqual(['users.delete']);
   state.unmount();
   selected.unmount();

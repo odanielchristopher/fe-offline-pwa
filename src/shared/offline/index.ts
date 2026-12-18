@@ -4,7 +4,7 @@
  * @packageDocumentation
  *
  * @remarks
- * Import consumer-facing APIs only from this entrypoint, including v1 APIs
+ * Import engine and v1 APIs from this entrypoint, including APIs
  * for applications using snapshot persistence and paused mutations.
  */
 
@@ -69,6 +69,7 @@ export {
 export {
   CommandQueue,
   type CommandQueueOptions,
+  type StoredCommands,
 } from './commands/command-queue';
 export type {
   Command,
@@ -109,3 +110,12 @@ export {
   type SyncDispatch,
   type SyncResult,
 } from './engine/sync-transport';
+
+export type {
+  CommandEligibility,
+  EngineInspection,
+  InspectedCommand,
+  InspectedLane,
+} from './engine/inspection';
+export { SyncPauseSource } from './engine/sync-pause-source';
+export type { RetryOptions } from './engine/retry-policy';

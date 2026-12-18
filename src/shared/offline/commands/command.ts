@@ -35,7 +35,6 @@ export type CommandPatch = Partial<
 /** Stable view of the queue until its records or derived state change. */
 export type QueueSnapshot = Readonly<{
   commands: readonly Command[];
-  sendingId: string | null;
   sendingIds: readonly string[];
   waitingForHandler: readonly Command[];
 }>;

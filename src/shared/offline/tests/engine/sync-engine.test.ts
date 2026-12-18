@@ -296,3 +296,43 @@ it('can use a periodic automatic trigger with reconnect disabled', async () => {
   await vi.advanceTimersByTimeAsync(500);
   expect(execute).toHaveBeenCalledTimes(1);
 });
+
+describe('Phase 4 engine signals', () => {
+  it('sends only the targeted head and emits dispatched and reopened', async () => {
+    const { engine, connectivity } = mount();
+    const events: string[] = [];
+    engine.subscribe((event) => {
+      if ('command' in event)
+        events.push(
+          `${event.type}:${event.command.payload && (event.command.payload as Write).value}`,
+        );
+    });
+    const execute = vi.fn().mockRejectedValueOnce(new Error('Conflict'));
+    engine.define({ type: 'write', lane, execute });
+    const head = await engine.enqueue('write', a1);
+    await engine.enqueue('write', a2);
+    await engine.enqueue('write', b1);
+    expect(engine.getSyncSnapshot().canDispatch).toBe(false);
+    connectivity.set('online');
+    expect(engine.getSyncSnapshot().canDispatch).toBe(true);
+
+    await engine.sync({ target: head.id });
+    expect(execute).toHaveBeenCalledTimes(1);
+    await engine.retry(head.id);
+    await engine.sync({ target: head.id });
+    expect(execute.mock.calls.map(([write]) => write.value)).toEqual([
+      'one',
+      'one',
+    ]);
+    expect(
+      engine.queue.list().map(({ payload }) => (payload as Write).value),
+    ).toEqual(['two', 'three']);
+    expect(events).toEqual([
+      'dispatched:one',
+      'failed:one',
+      'reopened:one',
+      'dispatched:one',
+      'completed:one',
+    ]);
+  });
+});

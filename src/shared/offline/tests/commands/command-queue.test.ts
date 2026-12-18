@@ -43,7 +43,7 @@ describe('CommandQueue', () => {
     const restored = new CommandQueue(storage, { generateId: () => 'fresh' });
     await restored.restore();
     expect(restored.list()).toEqual([first, second]);
-    expect(restored.getSnapshot().sendingId).toBeNull();
+    expect(restored.getSnapshot().sendingIds).toEqual([]);
     expect((await restored.enqueue('delete', 'three')).sequence).toBe(
       second.sequence + 1,
     );

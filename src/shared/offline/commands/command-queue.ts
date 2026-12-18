@@ -1,5 +1,7 @@
+import { ListenerSet, rethrowAsync } from '../shared/listener-set';
 import {
   serializeRecord,
+  type StorageDurability,
   type OfflineStorage,
 } from '../storage/offline-storage';
 
@@ -16,6 +18,13 @@ export type CommandQueueOptions = {
   generateId: () => string;
 };
 
+/** A detached read of the queue's own storage collection. */
+export type StoredCommands = Readonly<{
+  collection: string;
+  durability: StorageDurability;
+  commands: readonly Command[];
+}>;
+
 type CommandListener = (event: CommandEvent) => void;
 const bySequence = (left: Command, right: Command) =>
   left.sequence - right.sequence;
@@ -31,12 +40,13 @@ export class CommandQueue {
   private readonly storage: OfflineStorage;
   private readonly collection: string;
   private readonly generateId: () => string;
-  private readonly listeners = new Set<CommandListener>();
+  private readonly listeners = new ListenerSet<[CommandEvent]>((error) =>
+    this.reportListenerError(error),
+  );
   private nextSequence = 1;
   private operations: Promise<unknown> = Promise.resolve();
   private snapshot: QueueSnapshot = {
     commands: [],
-    sendingId: null,
     sendingIds: [],
     waitingForHandler: [],
   };
@@ -95,6 +105,22 @@ export class CommandQueue {
       });
       return command;
     });
+  }
+
+  /** Reads the persistent collection in sequence order, without restoring the queue. */
+  inspectStored(): Promise<StoredCommands> {
+    return this.run(async () => ({
+      collection: this.collection,
+      durability: this.storage.durability,
+      commands: (await this.storage.list<Command>(this.collection)).sort(
+        bySequence,
+      ),
+    }));
+  }
+
+  /** Reads the adapter's declared durability without accessing storage. */
+  getDurability(): StorageDurability {
+    return this.storage.durability;
   }
 
   /** Lists commands in ascending persisted sequence. Treat the values as read-only. */
@@ -167,10 +193,7 @@ export class CommandQueue {
 
   /** Observes changes. Returns a function that unsubscribes the listener. */
   subscribe = (listener: CommandListener): (() => void) => {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
+    return this.listeners.add(listener);
   };
 
   /** Returns the same object until the queue publishes a change. */
@@ -211,9 +234,7 @@ export class CommandQueue {
    * operations can continue.
    */
   protected reportListenerError(error: unknown): void {
-    queueMicrotask(() => {
-      throw error;
-    });
+    rethrowAsync(error);
   }
 
   private run<T>(operation: () => Promise<T>): Promise<T> {
@@ -257,16 +278,9 @@ export class CommandQueue {
   ): void {
     this.snapshot = {
       commands,
-      sendingId: sendingIds[0] ?? null,
       sendingIds,
       waitingForHandler: this.getWaiting(commands),
     };
-    this.listeners.forEach((listener) => {
-      try {
-        listener(event);
-      } catch (error) {
-        this.reportListenerError(error);
-      }
-    });
+    this.listeners.notify(event);
   }
 }

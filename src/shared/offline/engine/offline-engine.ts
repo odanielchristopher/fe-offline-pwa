@@ -1,9 +1,11 @@
 import type { Command, FailureKind } from '../commands/command';
-import { CommandQueue } from '../commands/command-queue';
+import { CommandQueue, type StoredCommands } from '../commands/command-queue';
 import type { ConnectivityMonitor } from '../connectivity/connectivity-monitor';
+import { ListenerSet } from '../shared/listener-set';
 import type { OfflineStorage } from '../storage/offline-storage';
 
 import { CommandRegistry, type CommandDefinition } from './command-registry';
+import type { EngineInspection } from './inspection';
 import {
   SyncEngine,
   type SyncOptions,
@@ -31,6 +33,7 @@ export type OfflineEngineOptions = {
 
 /** Notifications for dispatch, outcomes and handler availability. */
 export type EngineEvent =
+  | { type: 'dispatched'; command: Command; attempt: number }
   | { type: 'completed'; command: Command; result: unknown; awaited: boolean }
   | {
       type: 'networkError' | 'retryScheduled' | 'failed';
@@ -38,7 +41,7 @@ export type EngineEvent =
       error: unknown;
     }
   | {
-      type: 'discarded' | 'waitingForHandler' | 'handlerAvailable';
+      type: 'discarded' | 'reopened' | 'waitingForHandler' | 'handlerAvailable';
       command: Command;
     }
   | { type: 'syncError'; error: unknown };
@@ -75,7 +78,7 @@ export class OfflineEngine {
   private readonly registry: CommandRegistry;
   private readonly missingHandler: 'wait' | 'strict';
   private readonly synchronization: SyncEngine;
-  private readonly listeners = new Set<(event: EngineEvent) => void>();
+  private readonly listeners = new ListenerSet<[EngineEvent]>();
   private readonly waiters = new Map<string, Waiter>();
   private restoration?: Promise<void>;
   private operations: Promise<unknown> = Promise.resolve();
@@ -102,6 +105,8 @@ export class OfflineEngine {
         isAwaited: (id) => this.waiters.has(id),
         missing: (id) =>
           this.takeWaiter(id)?.reject(new CommandDiscardedError(id)),
+        dispatched: (command, attempt) =>
+          this.emit({ type: 'dispatched', command, attempt }),
         completed: (command, result) => {
           const waiter = this.takeWaiter(command.id);
           waiter?.resolve(result);
@@ -186,9 +191,15 @@ export class OfflineEngine {
     });
   }
 
-  /** Sends eligible commands. Concurrent calls share the current pass. */
-  sync(): Promise<void> {
-    return this.synchronization.requestSync();
+  /**
+   * Sends eligible commands. Concurrent calls share the current pass.
+   *
+   * @remarks
+   * With `target`, sends only that command, and only if it is the ready head
+   * of its lane. Followers and other lanes wait for a later pass.
+   */
+  sync(options: { target?: string } = {}): Promise<void> {
+    return this.synchronization.requestSync(options.target);
   }
 
   /** Reads the stable readiness snapshot for an external store. */
@@ -197,6 +208,21 @@ export class OfflineEngine {
   /** Observes changes to synchronization readiness and activity. */
   subscribeSync = (listener: () => void): (() => void) =>
     this.synchronization.subscribe(listener);
+
+  /** Evaluates the current command queue using the dispatch scheduler. */
+  inspect(): EngineInspection {
+    return this.synchronization.inspect();
+  }
+
+  /** Observes changes to the inputs and decisions exposed by inspect(). */
+  subscribeInspection(listener: () => void): () => void {
+    return this.synchronization.subscribeInspection(listener);
+  }
+
+  /** Reads the command collection directly from the configured storage. */
+  inspectStorage(): Promise<StoredCommands> {
+    return this.queue.inspectStored();
+  }
 
   /**
    * Makes a failed command pending and attempts synchronization if automatic.
@@ -212,6 +238,7 @@ export class OfflineEngine {
           retryAttempts: 0,
           nextAttemptAt: undefined,
         });
+        this.emit({ type: 'reopened', command: this.queue.get(id)! });
         this.synchronization.triggerAutomatic();
       }
     });
@@ -242,10 +269,7 @@ export class OfflineEngine {
 
   /** Subscribes to engine outcomes. Returns a function that unsubscribes. */
   subscribe(listener: (event: EngineEvent) => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
+    return this.listeners.add(listener);
   }
 
   /** Releases this engine's connectivity subscription. */
@@ -331,14 +355,6 @@ export class OfflineEngine {
   }
 
   private emit(event: EngineEvent): void {
-    this.listeners.forEach((listener) => {
-      try {
-        listener(event);
-      } catch (error) {
-        queueMicrotask(() => {
-          throw error;
-        });
-      }
-    });
+    this.listeners.notify(event);
   }
 }
