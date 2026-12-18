@@ -17,6 +17,7 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run src",
     "test:browser": "playwright test tests/browser",
+    "test:browser:dev": "playwright test --config playwright.dev.config.ts",
     "test:ci": "vitest run src",
     "test:load": "playwright test tests/performance --reporter=list"
   },

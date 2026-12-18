@@ -119,6 +119,9 @@ test('creates, updates, restores and deletes users through the manual offline qu
 
   await page.goto('/usuarios');
   await expect(
+    page.getByRole('button', { name: /^Offline Query/ }),
+  ).toHaveCount(0);
+  await expect(
     page.getByRole('heading', { name: 'Usuários', exact: true }),
   ).toBeVisible();
   await expect(

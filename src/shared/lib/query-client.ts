@@ -15,6 +15,7 @@ import {
   TanStackConnectivityBridge,
   TanStackOfflineAdapter,
 } from '@shared/offline';
+import { OfflineInspector, SyncPause } from '@shared/offline/devtools';
 
 export const OFFLINE_CACHE_VERSION = '1';
 
@@ -78,12 +79,14 @@ export const connectivity = new HealthCheckConnectivity({
 
 new TanStackConnectivityBridge(connectivity).connect();
 
+export const commandPause = import.meta.env.DEV ? new SyncPause() : undefined;
+
 export const offlineEngine = new OfflineEngine({
   storage: new IndexedDbStorage({
     databaseName: 'sistema-fidelizacao-commands',
   }),
   connectivity,
-  sync: { mode: 'manual', order: 'lanes' },
+  sync: { mode: 'manual', order: 'lanes', pause: commandPause },
   classifyError: (error) => {
     if (!isAxiosError(error)) {
       return connectivity.isOnline() ? 'permanent' : 'network';
@@ -115,6 +118,15 @@ export const offlineEngine = new OfflineEngine({
       ? 'remove'
       : 'retain',
 });
+
+export const offlineInspector = commandPause
+  ? new OfflineInspector(offlineEngine, {
+      pause: commandPause,
+      minimumDurability: 'persistent',
+    })
+  : undefined;
+
+offlineInspector?.start();
 
 export const tanStackOfflineAdapter = new TanStackOfflineAdapter(
   offlineEngine,
