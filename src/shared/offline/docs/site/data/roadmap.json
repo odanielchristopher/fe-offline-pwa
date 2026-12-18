@@ -1,0 +1,189 @@
+{
+  "current": 4,
+  "summary": "Motor offline genérico para aplicações web: registra escritas feitas sem conexão, mostra o que está pendente, envia quando possível e mantém os dados já obtidos.",
+  "phases": [
+    {
+      "id": 0,
+      "name": "Preparação",
+      "status": "done",
+      "problem": "Outra pessoa, ou uma IA, precisa conseguir continuar o trabalho.",
+      "items": [
+        "Roadmap e princípios",
+        "Glossário",
+        "ADRs",
+        "AGENTS.md",
+        "CHANGELOG"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "Conectividade",
+      "status": "done",
+      "problem": "navigator.onLine não prova que a API está acessível.",
+      "items": [
+        "Porta ConnectivityMonitor",
+        "NavigatorConnectivity e HealthCheckConnectivity",
+        "Ponte com o onlineManager do TanStack"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Armazenamento e fila",
+      "status": "done",
+      "problem": "Mutations pausadas não têm ordem nem gravação por item, e só existia IndexedDB.",
+      "items": [
+        "Porta OfflineStorage: memória, Web Storage e IndexedDB",
+        "CommandQueue: um registro por comando",
+        "Declarar é registrar",
+        "Envio FIFO, confirmação server ou local",
+        "Usuários migrou para o motor"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Sincronização",
+      "status": "done",
+      "problem": "Uma falha não pode travar a fila inteira, e retries precisam sobreviver ao reload.",
+      "items": [
+        "FIFO global ou por faixa",
+        "Transporte unitário ou em lote",
+        "Backoff persistido e gatilhos",
+        "Classificação de falhas e ações terminais"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Ferramentas de desenvolvimento",
+      "status": "doing",
+      "problem": "Um motor offline é difícil de depurar sem enxergar a fila.",
+      "items": [
+        "API de inspeção no motor",
+        "Avisos em desenvolvimento",
+        "Painel: faixas, avisos, histórico e armazenamento",
+        "Reenviar, descartar e pausar envios"
+      ],
+      "checklist": [
+        {
+          "label": "Site de documentação com roadmap, classes e fluxos",
+          "status": "done"
+        },
+        {
+          "label": "Motor dividido: EligibilityEvaluator, RetryPolicy, TransportDispatcher, SyncScheduler",
+          "status": "done"
+        },
+        {
+          "label": "Resumo de faixas na inspeção (lanes)",
+          "status": "done"
+        },
+        {
+          "label": "Eventos dispatched e reopened emitidos pelo motor",
+          "status": "done"
+        },
+        {
+          "label": "canDispatch no snapshot; Usuários sem ler a simulação",
+          "status": "done"
+        },
+        {
+          "label": "ListenerSet, MAX_TIMER_DELAY único, vocabulário de pausa, fim do sendingId",
+          "status": "done"
+        },
+        {
+          "label": "Inspetor dividido: InspectionHistory e WarningEvaluator",
+          "status": "done"
+        },
+        {
+          "label": "ADR-0008: Tailwind isolado no DevTools",
+          "status": "done"
+        },
+        {
+          "label": "Painel novo: faixas, trilha, filtro por faixa, estados",
+          "status": "done"
+        },
+        {
+          "label": "Painel responsivo e gatilho configurável",
+          "status": "done"
+        },
+        {
+          "label": "Documentação do pacote atualizada",
+          "status": "done"
+        },
+        {
+          "label": "Testes unitários, de painel e Playwright",
+          "status": "done"
+        },
+        {
+          "label": "Revisão e commits",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Dependências e IDs temporários",
+      "status": "planned",
+      "problem": "Um comando pode depender de outro, e IDs criados offline precisam virar os do servidor.",
+      "items": [
+        "Comandos declaram dependências",
+        "IdMapper troca IDs temporários nos comandos seguintes"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Projeções otimistas",
+      "status": "planned",
+      "problem": "Itens criados offline não aparecem nas listas antes do envio.",
+      "items": [
+        "Handler descreve o efeito do comando pendente",
+        "Adaptador de leitura aplica a projeção",
+        "Dado do servidor substitui a projeção"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Pré-carga de dados",
+      "status": "planned",
+      "problem": "Offline só existe o que o usuário já visitou.",
+      "items": [
+        "Download paginado e retomável",
+        "Estimativa de espaço e validade"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Conflitos",
+      "status": "planned",
+      "problem": "Cliente e servidor podem ter mudado o mesmo dado.",
+      "items": ["ConflictPolicy: servidor vence, cliente vence ou manual"]
+    },
+    {
+      "id": 9,
+      "name": "Anexos",
+      "status": "planned",
+      "problem": "Arquivos e fotos não cabem no payload dos comandos.",
+      "items": ["Porta BlobStore", "Envio em duas fases"]
+    },
+    {
+      "id": 10,
+      "name": "Coordenação entre abas",
+      "status": "planned",
+      "problem": "Duas abas sincronizando ao mesmo tempo duplicam envios.",
+      "items": ["Uma aba sincroniza por vez (Web Locks ou BroadcastChannel)"]
+    },
+    {
+      "id": 11,
+      "name": "Publicação",
+      "status": "planned",
+      "problem": "O pacote ainda vive dentro da aplicação de demonstração.",
+      "items": [
+        "Núcleo, adaptadores e integrações em pacotes",
+        "Build ESM e .d.ts",
+        "Destino da v1"
+      ]
+    }
+  ],
+  "questions": [
+    "Nome do pacote e se a evolução continua neste repositório (Fase 11).",
+    "A v1 será removida ou distribuída como adaptador legado (Fase 11)?",
+    "Como versionar e migrar payloads e tipos de comando gravados."
+  ]
+}

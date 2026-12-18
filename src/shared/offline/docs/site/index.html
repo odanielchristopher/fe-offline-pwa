@@ -1,0 +1,1187 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Documentação do Offline Query</title>
+    <meta
+      name="claude:search"
+      content="Documentação do Offline Query, um motor offline para aplicações web. Mostra o roadmap por fases com o checklist da fase atual, um mapa das classes organizado em camadas com responsabilidades e dependências, fluxos de uso em diagramas de sequência passo a passo, a referência da API e os princípios do pacote. Visual escuro de ferramenta de desenvolvedor, com destaque em verde-menta."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0f1218;
+        --band: #12161d;
+        --panel: #161b23;
+        --panel2: #1c222c;
+        --line: #262e3a;
+        --line2: #2b3442;
+        --ink: #e7eaf0;
+        --soft: #c9cfda;
+        --muted: #98a2b3;
+        --mint: #8be9c1;
+        --mintbg: rgba(139, 233, 193, 0.12);
+        --amber: #fbbf24;
+        --blue: #60a5fa;
+        --red: #f87171;
+        --mono: 'JetBrains Mono', ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          15px/1.55 Inter,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      a {
+        color: var(--mint);
+      }
+      code,
+      pre {
+        font-family: var(--mono);
+        font-size: 0.88em;
+      }
+      pre,
+      .scroll {
+        overflow-x: auto;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 2px solid var(--mint);
+        outline-offset: 2px;
+      }
+      .wrap {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+      header {
+        background: var(--band);
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 28px 0 6px;
+      }
+      .brand h1 {
+        margin: 0;
+        font-size: 40px;
+        line-height: 1.05;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .brand h1 span {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .lead {
+        margin: 6px 0 18px;
+        max-width: 760px;
+        color: var(--soft);
+        font-size: 16px;
+      }
+      .lead b {
+        color: var(--mint);
+        font-weight: 600;
+      }
+      nav.tabs {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+      }
+      nav.tabs a {
+        flex: none;
+        display: flex;
+        align-items: center;
+        height: 46px;
+        padding: 0 14px;
+        border-bottom: 2px solid transparent;
+        color: var(--muted);
+        text-decoration: none;
+        font-weight: 500;
+      }
+      nav.tabs a[aria-current='page'] {
+        color: var(--ink);
+        border-color: var(--mint);
+      }
+      main {
+        padding: 28px 0 56px;
+      }
+      .view[hidden] {
+        display: none;
+      }
+      h2 {
+        font-size: 24px;
+        line-height: 1.2;
+        margin: 0 0 6px;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        color: var(--muted);
+        margin: 0 0 20px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 10px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        border: 1px solid var(--line2);
+        color: var(--soft);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        flex: none;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 20px;
+      }
+      /* roadmap */
+      .rail {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 18px;
+      }
+      .rail button {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        align-items: flex-start;
+        min-height: 88px;
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        text-align: left;
+      }
+      .rail button[aria-pressed='true'] {
+        border-color: var(--mint);
+        background: #1a2029;
+      }
+      .rail .n {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .rail .t {
+        font-size: 12.5px;
+        line-height: 1.25;
+        hyphens: auto;
+        overflow-wrap: anywhere;
+      }
+      .rail .bar {
+        height: 4px;
+        width: 100%;
+        border-radius: 2px;
+        margin-top: auto;
+      }
+      .phase {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 24px;
+      }
+      .phase h3 {
+        margin: 0 0 4px;
+        font-size: 22px;
+      }
+      .phase ul {
+        margin: 10px 0 0;
+        padding-left: 18px;
+        color: var(--soft);
+      }
+      .check {
+        list-style: none;
+        padding: 0 !important;
+        margin: 12px 0 0 !important;
+        display: grid;
+        gap: 6px;
+      }
+      .check li {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        color: var(--soft);
+      }
+      .check li i {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        border: 1.5px solid var(--line2);
+        margin-top: 2px;
+        display: grid;
+        place-items: center;
+        font-style: normal;
+        font-size: 12px;
+        color: #0b1f17;
+      }
+      .check li.done i {
+        background: var(--mint);
+        border-color: var(--mint);
+      }
+      .check li.doing i {
+        border-color: var(--amber);
+        background: rgba(251, 191, 36, 0.2);
+      }
+      .check li.done span {
+        color: var(--muted);
+        text-decoration: line-through;
+      }
+      .progress {
+        height: 8px;
+        border-radius: 4px;
+        background: var(--panel2);
+        overflow: hidden;
+        margin-top: 8px;
+      }
+      .progress div {
+        height: 100%;
+        background: var(--mint);
+      }
+      .qs {
+        margin-top: 22px;
+      }
+      .qs li {
+        color: var(--soft);
+        margin: 4px 0;
+      }
+      /* classes */
+      .cls {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 20px;
+        align-items: start;
+      }
+      .map {
+        position: relative;
+        display: grid;
+        gap: 8px;
+      }
+      .map svg.links {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        overflow: visible;
+      }
+      .layer {
+        display: grid;
+        grid-template-columns: 170px minmax(0, 1fr);
+        gap: 14px;
+        padding: 12px;
+        border-radius: 12px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+      }
+      .layer .lb b {
+        display: block;
+        font-size: 14px;
+      }
+      .layer .lb small {
+        color: var(--muted);
+        font-size: 12.5px;
+        line-height: 1.35;
+        display: block;
+      }
+      .nodes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-content: flex-start;
+      }
+      .node {
+        position: relative;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 36px;
+        padding: 0 11px;
+        border-radius: 9px;
+        border: 1px solid var(--line2);
+        background: var(--bg);
+        font-family: var(--mono);
+        font-size: 12.5px;
+        transition: opacity 0.15s;
+      }
+      .node.new::after {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--blue);
+      }
+      .map.focus .node {
+        opacity: 0.35;
+      }
+      .map.focus .node.on,
+      .map.focus .node.use,
+      .map.focus .node.by {
+        opacity: 1;
+      }
+      .node.on {
+        border-color: var(--mint);
+        background: #1a2029;
+        color: var(--mint);
+      }
+      .node.use {
+        border-color: rgba(139, 233, 193, 0.55);
+      }
+      .node.by {
+        border-color: rgba(96, 165, 250, 0.6);
+      }
+      .detail {
+        position: sticky;
+        top: 16px;
+      }
+      .detail h3 {
+        margin: 0;
+        font-family: var(--mono);
+        font-size: 18px;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .detail .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 10px 0 12px;
+      }
+      .detail p {
+        margin: 0 0 14px;
+        color: var(--soft);
+      }
+      .detail h4 {
+        margin: 14px 0 6px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .detail .rel {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .detail .rel .node {
+        min-height: 32px;
+        font-size: 12px;
+      }
+      .file {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+      }
+      .file code {
+        flex: 1;
+        overflow-wrap: anywhere;
+        color: var(--soft);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin: 0 0 14px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .legend i {
+        width: 18px;
+        height: 2px;
+        border-radius: 1px;
+      }
+      /* flows */
+      .pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 14px;
+      }
+      .pills button {
+        min-height: 40px;
+        padding: 0 14px;
+        border-radius: 999px;
+        border: 1px solid var(--line2);
+        background: transparent;
+        color: var(--soft);
+      }
+      .pills button[aria-pressed='true'] {
+        border-color: var(--mint);
+        background: var(--mintbg);
+        color: var(--ink);
+      }
+      figure {
+        margin: 0;
+      }
+      .seq {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 8px;
+      }
+      .seq svg {
+        display: block;
+        min-width: 820px;
+        width: 100%;
+        height: auto;
+      }
+      .step {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 16px;
+        align-items: center;
+        margin-top: 12px;
+      }
+      .step .k {
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .step .l {
+        font-family: var(--mono);
+        color: var(--mint);
+        font-size: 14px;
+        margin: 2px 0;
+      }
+      .step p {
+        margin: 0;
+        color: var(--soft);
+        max-width: 760px;
+      }
+      .ctl {
+        display: flex;
+        gap: 8px;
+      }
+      .ctl button {
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 10px;
+        border: 1px solid var(--line2);
+        background: transparent;
+      }
+      .ctl button.pri {
+        background: var(--mint);
+        border-color: var(--mint);
+        color: #0b1f17;
+        font-weight: 600;
+      }
+      .ctl button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      /* docs */
+      .doc {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        gap: 28px;
+        align-items: start;
+      }
+      .toc {
+        position: sticky;
+        top: 16px;
+        display: grid;
+        gap: 2px;
+        max-height: calc(100vh - 32px);
+        overflow: auto;
+      }
+      .toc button {
+        text-align: left;
+        border: 0;
+        background: none;
+        padding: 6px 10px;
+        border-radius: 7px;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+      .toc button:hover {
+        background: var(--panel);
+        color: var(--ink);
+      }
+      .toc button.h3 {
+        padding-left: 22px;
+        font-size: 12.5px;
+      }
+      article {
+        max-width: 820px;
+      }
+      article h2 {
+        margin: 32px 0 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--line);
+      }
+      article h2:first-child {
+        margin-top: 0;
+        border: 0;
+      }
+      article h3 {
+        margin: 24px 0 6px;
+        font-size: 17px;
+      }
+      article h4 {
+        margin: 18px 0 6px;
+        font-size: 15px;
+      }
+      article p,
+      article li {
+        color: var(--soft);
+      }
+      article code {
+        background: var(--panel2);
+        padding: 1px 5px;
+        border-radius: 5px;
+        color: var(--ink);
+      }
+      article pre {
+        background: #0b0e13;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+      }
+      article pre code {
+        background: none;
+        padding: 0;
+      }
+      article table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+        display: block;
+        overflow-x: auto;
+      }
+      article th,
+      article td {
+        border-bottom: 1px solid var(--line);
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      article th {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      article blockquote {
+        margin: 12px 0;
+        padding: 8px 14px;
+        border-left: 3px solid var(--mint);
+        background: var(--panel);
+      }
+      .state {
+        color: var(--muted);
+        padding: 40px 0;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 13px;
+        padding: 18px 0 28px;
+      }
+      @media (max-width: 1000px) {
+        .cls {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .detail {
+          position: static;
+        }
+        .rail {
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+        .phase {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 760px) {
+        .doc {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .toc {
+          display: none;
+        }
+        .layer {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .rail {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .brand h1 {
+          font-size: 32px;
+        }
+        .step {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .node {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <div class="brand">
+          <svg width="40" height="40" viewBox="0 0 28 28" aria-hidden="true">
+            <rect width="28" height="28" rx="8" fill="#8BE9C1" />
+            <path
+              d="M8 10h12M8 14h8M8 18h5"
+              stroke="#0B1F17"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+          </svg>
+          <h1>Offline Query <span>documentação</span></h1>
+        </div>
+        <p class="lead" id="lead">Carregando o roadmap…</p>
+        <nav class="tabs" aria-label="Seções">
+          <a href="#roadmap">Roadmap</a>
+          <a href="#classes">Classes</a>
+          <a href="#fluxos">Fluxos</a>
+          <a href="#api">API</a>
+          <a href="#principios">Princípios</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="view" id="v-roadmap" aria-labelledby="t-roadmap">
+        <h2 id="t-roadmap">Roadmap</h2>
+        <p class="sub">
+          Cada fase deixa o sistema funcionando e só termina com testes e
+          documentação. Escolha uma fase.
+        </p>
+        <div class="rail" id="rail" role="group" aria-label="Fases"></div>
+        <div class="card phase" id="phase"></div>
+        <div class="qs">
+          <h3 style="margin: 0 0 4px; font-size: 16px">Perguntas em aberto</h3>
+          <ul id="questions"></ul>
+        </div>
+      </section>
+
+      <section class="view" id="v-classes" aria-labelledby="t-classes" hidden>
+        <h2 id="t-classes">Como as classes se organizam</h2>
+        <p class="sub">
+          Camadas de cima dependem das de baixo, nunca o contrário. Escolha uma
+          classe para ver o que ela faz e com quem fala.
+        </p>
+        <div class="legend">
+          <span><i style="background: var(--mint)"></i>usa</span
+          ><span><i style="background: var(--blue)"></i>é usada por</span
+          ><span
+            ><span
+              class="dot"
+              style="background: var(--blue); width: 6px; height: 6px"
+            ></span
+            >nova na Fase 4</span
+          >
+        </div>
+        <div class="cls">
+          <div class="map" id="map">
+            <svg class="links" id="links" aria-hidden="true"></svg>
+          </div>
+          <aside class="card detail" id="detail" aria-live="polite"></aside>
+        </div>
+      </section>
+
+      <section class="view" id="v-fluxos" aria-labelledby="t-fluxos" hidden>
+        <h2 id="t-fluxos">Fluxos de uso</h2>
+        <p class="sub" id="flowSummary"></p>
+        <div
+          class="pills"
+          id="flowPills"
+          role="group"
+          aria-label="Fluxos"
+        ></div>
+        <figure>
+          <div class="seq scroll"><svg id="seq" role="img"></svg></div>
+          <figcaption class="step">
+            <div>
+              <div class="k" id="stepCount"></div>
+              <div class="l" id="stepLabel"></div>
+              <p id="stepText"></p>
+            </div>
+            <div class="ctl">
+              <button type="button" id="prev">Anterior</button
+              ><button type="button" class="pri" id="next">Próximo</button
+              ><button type="button" id="all">Ver tudo</button>
+            </div>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="view doc" id="v-api" hidden>
+        <nav class="toc" aria-label="Nesta página"></nav>
+        <article><p class="state">Carregando a API…</p></article>
+      </section>
+      <section class="view doc" id="v-principios" hidden>
+        <nav class="toc" aria-label="Nesta página"></nav>
+        <article><p class="state">Carregando os princípios…</p></article>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        Fonte em <code>src/shared/offline/docs/site</code>. Roadmap, classes e
+        fluxos vêm de <code>data/*.json</code>; API e princípios, dos
+        <code>.md</code> do pacote.
+      </div>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+    <script>
+      {
+        const $ = (s) => document.querySelector(s);
+        const esc = (v) =>
+          String(v).replace(
+            /[&<>"']/g,
+            (c) =>
+              ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;',
+              })[c],
+          );
+        const load = (p) =>
+          fetch(p).then((r) => {
+            if (!r.ok) throw new Error(p + ': ' + r.status);
+            return p.endsWith('.json') ? r.json() : r.text();
+          });
+        const STATUS = {
+          done: ['Concluída', 'var(--mint)'],
+          doing: ['Em andamento', 'var(--amber)'],
+          planned: ['Planejada', '#5D6778'],
+        };
+        const VIEWS = ['roadmap', 'classes', 'fluxos', 'api', 'principios'];
+        const state = {
+          phase: null,
+          cls: 'OfflineEngine',
+          flow: 0,
+          step: 0,
+          all: false,
+        };
+        let roadmap, classes, flows;
+
+        /* ---------- roadmap ---------- */
+        function renderRail() {
+          $('#rail').innerHTML = roadmap.phases
+            .map((p) => {
+              const [label, color] = STATUS[p.status];
+              return `<button type="button" aria-pressed="${p.id === state.phase}" data-p="${p.id}" aria-label="Fase ${p.id}: ${esc(p.name)}, ${label}"><span class="n">Fase ${p.id}</span><span class="t">${esc(p.name)}</span><span class="bar" style="background:${color}"></span></button>`;
+            })
+            .join('');
+        }
+        function renderPhase() {
+          const p = roadmap.phases.find((x) => x.id === state.phase);
+          const [label, color] = STATUS[p.status];
+          const list = p.checklist || [];
+          const done = list.filter((i) => i.status === 'done').length;
+          const check = list.length
+            ? `<div><h3 style="font-size:16px">Checklist da fase</h3><div class="k" style="color:var(--muted);font-size:13px">${done} de ${list.length} concluídos</div><div class="progress"><div style="width:${Math.round((done / list.length) * 100)}%"></div></div><ul class="check">${list.map((i) => `<li class="${i.status}"><i aria-hidden="true">${i.status === 'done' ? '✓' : ''}</i><span>${esc(i.label)}</span></li>`).join('')}</ul></div>`
+            : '';
+          $('#phase').innerHTML =
+            `<div><span class="chip"><span class="dot" style="background:${color}"></span>${label}</span><h3 style="margin-top:10px">Fase ${p.id} — ${esc(p.name)}</h3><p style="color:var(--soft);margin:6px 0 0"><b style="color:var(--ink)">Problema:</b> ${esc(p.problem)}</p><ul>${p.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>${check || '<div></div>'}`;
+        }
+        $('#rail').addEventListener('click', (e) => {
+          const b = e.target.closest('button[data-p]');
+          if (!b) return;
+          state.phase = Number(b.dataset.p);
+          renderRail();
+          renderPhase();
+        });
+
+        /* ---------- classes ---------- */
+        const byId = () =>
+          Object.fromEntries(classes.classes.map((c) => [c.id, c]));
+        function usedBy(id) {
+          return classes.classes
+            .filter((c) => c.uses.includes(id))
+            .map((c) => c.id);
+        }
+        function renderMap() {
+          const map = $('#map');
+          map.querySelectorAll('.layer').forEach((n) => n.remove());
+          map.insertAdjacentHTML(
+            'beforeend',
+            classes.layers
+              .map(
+                (l) =>
+                  `<div class="layer"><div class="lb"><b>${esc(l.label)}</b><small>${esc(l.note)}</small></div><div class="nodes">${classes.classes
+                    .filter((c) => c.layer === l.id)
+                    .map(
+                      (c) =>
+                        `<button type="button" class="node${c.isNew ? ' new' : ''}" data-c="${esc(c.id)}">${esc(c.name)}</button>`,
+                    )
+                    .join('')}</div></div>`,
+              )
+              .join(''),
+          );
+          selectClass(state.cls);
+        }
+        function selectClass(id) {
+          const all = byId();
+          const c = all[id];
+          if (!c) return;
+          state.cls = id;
+          const by = usedBy(id);
+          const map = $('#map');
+          map.classList.add('focus');
+          map.querySelectorAll('.node').forEach((n) => {
+            const k = n.dataset.c;
+            n.classList.toggle('on', k === id);
+            n.classList.toggle('use', c.uses.includes(k));
+            n.classList.toggle('by', by.includes(k));
+            n.setAttribute('aria-pressed', String(k === id));
+          });
+          const layer = classes.layers.find((l) => l.id === c.layer);
+          const rel = (ids) =>
+            ids.length
+              ? `<div class="rel">${ids.map((k) => `<button type="button" class="node${all[k] && all[k].isNew ? ' new' : ''}" data-c="${esc(k)}">${esc(all[k] ? all[k].name : k)}</button>`).join('')}</div>`
+              : '<p style="margin:0;color:var(--muted)">Nenhuma.</p>';
+          $('#detail').innerHTML =
+            `<h3>${esc(c.name)}</h3><div class="meta"><span class="chip">${esc(c.kind)}</span><span class="chip">${esc(layer.label)}</span><span class="chip">Fase ${c.phase}</span>${c.isNew ? '<span class="chip" style="border-color:rgba(96,165,250,.6);color:#BFDBFE">Nova na Fase 4</span>' : ''}</div><p>${esc(c.does)}</p><div class="file"><code>${esc(c.file)}</code><button type="button" class="chip" data-copy="${esc(c.file)}">Copiar</button></div><h4>Usa</h4>${rel(c.uses)}<h4>É usada por</h4>${rel(by)}`;
+          drawLinks();
+        }
+        function center(el, box) {
+          const r = el.getBoundingClientRect();
+          return {
+            x: r.left - box.left + r.width / 2,
+            y: r.top - box.top + r.height / 2,
+            h: r.height / 2,
+          };
+        }
+        function drawLinks() {
+          const map = $('#map');
+          const svg = $('#links');
+          const on = map.querySelector('.node.on');
+          if (!on) {
+            svg.innerHTML = '';
+            return;
+          }
+          const box = map.getBoundingClientRect();
+          const a = center(on, box);
+          const path = (b, color) => {
+            const dy = b.y - a.y;
+            const sy = a.y + Math.sign(dy) * a.h;
+            const ey = b.y - Math.sign(dy) * b.h;
+            const d =
+              Math.abs(dy) < 4
+                ? `M${a.x},${a.y - a.h} C${a.x},${a.y - 34} ${b.x},${b.y - 34} ${b.x},${b.y - b.h}`
+                : `M${a.x},${sy} C${a.x},${(sy + ey) / 2} ${b.x},${(sy + ey) / 2} ${b.x},${ey}`;
+            return `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" opacity=".85"/>`;
+          };
+          const parts = [];
+          map
+            .querySelectorAll('.layer .node.use')
+            .forEach((n) => parts.push(path(center(n, box), '#8BE9C1')));
+          map
+            .querySelectorAll('.layer .node.by')
+            .forEach((n) => parts.push(path(center(n, box), '#60A5FA')));
+          svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+          svg.innerHTML = parts.join('');
+        }
+        document.addEventListener('click', (e) => {
+          const n = e.target.closest('.node[data-c]');
+          if (n) {
+            selectClass(n.dataset.c);
+            if (n.closest('#detail'))
+              $('#map .node.on')?.scrollIntoView({
+                block: 'nearest',
+                behavior: 'smooth',
+              });
+            else if (matchMedia('(max-width:1000px)').matches)
+              $('#detail').scrollIntoView({
+                block: 'start',
+                behavior: 'smooth',
+              });
+          }
+          const cp = e.target.closest('[data-copy]');
+          if (cp) {
+            navigator.clipboard
+              ?.writeText(cp.dataset.copy)
+              .then(() => {
+                cp.textContent = 'Copiado';
+                setTimeout(() => {
+                  cp.textContent = 'Copiar';
+                }, 1400);
+              })
+              .catch(() => {
+                cp.textContent = 'Indisponível';
+              });
+          }
+        });
+        const mapObserver = new ResizeObserver(() => {
+          if (classes) drawLinks();
+        });
+        mapObserver.observe($('#map'));
+
+        /* ---------- flows ---------- */
+        function actorName(id) {
+          const c = classes && byId()[id];
+          return c ? c.name : flows.external[id] || id;
+        }
+        function splitName(name) {
+          if (name.length <= 14) return [name];
+          if (name.includes(' ')) {
+            const sp = [...name.matchAll(/ /g)].map((m) => m.index);
+            const cut = sp.reduce(
+              (b, i) =>
+                Math.abs(i - name.length / 2) < Math.abs(b - name.length / 2)
+                  ? i
+                  : b,
+              sp[0],
+            );
+            return [name.slice(0, cut), name.slice(cut + 1)];
+          }
+          const caps = [...name.matchAll(/[A-Z]/g)]
+            .map((m) => m.index)
+            .filter((i) => i > 0);
+          if (!caps.length) return [name];
+          const mid = caps.reduce(
+            (best, i) =>
+              Math.abs(i - name.length / 2) < Math.abs(best - name.length / 2)
+                ? i
+                : best,
+            caps[0],
+          );
+          return [name.slice(0, mid), name.slice(mid)];
+        }
+        function renderPills() {
+          $('#flowPills').innerHTML = flows.flows
+            .map(
+              (f, i) =>
+                `<button type="button" aria-pressed="${i === state.flow}" data-f="${i}">${esc(f.title)}</button>`,
+            )
+            .join('');
+        }
+        function drawFlow() {
+          const f = flows.flows[state.flow];
+          const svg = $('#seq');
+          const W = Math.max(820, svg.parentElement.clientWidth - 16);
+          const n = f.actors.length;
+          const col = W / n;
+          const x = (id) => col * f.actors.indexOf(id) + col / 2;
+          const top = 64;
+          const row = 46;
+          const H = top + f.steps.length * row + 20;
+          const shown = state.all ? f.steps.length - 1 : state.step;
+          let s = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7B8798"/></marker><marker id="ahc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8BE9C1"/></marker></defs>`;
+          f.actors.forEach((id) => {
+            const lines = splitName(actorName(id));
+            const cx = x(id);
+            const ext = !(classes && byId()[id]);
+            s += `<line x1="${cx}" y1="${top - 6}" x2="${cx}" y2="${H - 10}" stroke="#2B3442" stroke-dasharray="3 4"/>`;
+            s += `<rect x="${cx - col / 2 + 6}" y="6" width="${col - 12}" height="46" rx="9" fill="${ext ? '#12161D' : '#1C222C'}" stroke="${ext ? '#2B3442' : '#3A4556'}"/>`;
+            lines.forEach((t, i) => {
+              s += `<text x="${cx}" y="${(lines.length === 1 ? 34 : 26) + i * 15}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" fill="${ext ? '#98A2B3' : '#E7EAF0'}">${esc(t)}</text>`;
+            });
+          });
+          f.steps.forEach((st, i) => {
+            if (i > shown) return;
+            const y = top + i * row + 26;
+            const cur = i === shown && !state.all;
+            const color = cur ? '#8BE9C1' : '#7B8798';
+            const tc = cur ? '#8BE9C1' : '#A9B2C1';
+            const x1 = x(st.from);
+            const x2 = x(st.to);
+            s += `<text x="10" y="${y + 4}" font-family="JetBrains Mono, monospace" font-size="11" fill="#5D6778">${i + 1}</text>`;
+            if (st.from === st.to) {
+              s += `<path d="M${x1} ${y - 10} h26 v20 h-24" fill="none" stroke="${color}" stroke-width="${cur ? 2 : 1.4}" marker-end="url(#${cur ? 'ahc' : 'ah'})"/>`;
+              s += `<text x="${x1 + 32}" y="${y + 4}" font-size="12" fill="${tc}" font-family="Inter, sans-serif">${esc(st.label)}</text>`;
+            } else {
+              const dir = x2 > x1 ? 1 : -1;
+              s += `<line x1="${x1}" y1="${y}" x2="${x2 - dir * 4}" y2="${y}" stroke="${color}" stroke-width="${cur ? 2 : 1.4}" marker-end="url(#${cur ? 'ahc' : 'ah'})"/>`;
+              s += `<text x="${(x1 + x2) / 2}" y="${y - 7}" text-anchor="middle" font-size="12" fill="${tc}" font-family="Inter, sans-serif">${esc(st.label)}</text>`;
+            }
+          });
+          svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+          svg.setAttribute(
+            'aria-label',
+            `${f.title}: ${f.steps.length} passos entre ${f.actors.map(actorName).join(', ')}.`,
+          );
+          svg.innerHTML = s;
+          const st = f.steps[state.all ? f.steps.length - 1 : state.step];
+          $('#flowSummary').textContent = f.summary;
+          $('#stepCount').textContent = state.all
+            ? `Todos os ${f.steps.length} passos`
+            : `Passo ${state.step + 1} de ${f.steps.length} · ${actorName(st.from)} → ${actorName(st.to)}`;
+          $('#stepLabel').textContent = state.all ? f.title : st.label;
+          $('#stepText').textContent = state.all ? f.summary : st.text;
+          $('#prev').disabled = state.all || state.step === 0;
+          $('#next').disabled = !state.all && state.step === f.steps.length - 1;
+          $('#next').textContent = state.all ? 'Recomeçar' : 'Próximo';
+        }
+        function go(delta) {
+          const f = flows.flows[state.flow];
+          if (state.all) {
+            state.all = false;
+            state.step = 0;
+          } else
+            state.step = Math.min(
+              f.steps.length - 1,
+              Math.max(0, state.step + delta),
+            );
+          drawFlow();
+        }
+        $('#flowPills').addEventListener('click', (e) => {
+          const b = e.target.closest('button[data-f]');
+          if (!b) return;
+          state.flow = Number(b.dataset.f);
+          state.step = 0;
+          state.all = false;
+          renderPills();
+          drawFlow();
+        });
+        $('#prev').addEventListener('click', () => go(-1));
+        $('#next').addEventListener('click', () => go(1));
+        $('#all').addEventListener('click', () => {
+          state.all = true;
+          drawFlow();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (
+            $('#v-fluxos').hidden ||
+            /INPUT|TEXTAREA/.test(document.activeElement.tagName)
+          )
+            return;
+          if (e.key === 'ArrowRight') go(1);
+          if (e.key === 'ArrowLeft') go(-1);
+        });
+        const seqObserver = new ResizeObserver(() => {
+          if (flows && classes) drawFlow();
+        });
+        seqObserver.observe($('#v-fluxos'));
+
+        /* ---------- markdown docs ---------- */
+        const docs = { api: 'docs/API.md', principios: 'docs/PRINCIPLES.md' };
+        const loaded = {};
+        function renderDoc(view) {
+          if (loaded[view]) return;
+          loaded[view] = true;
+          const sec = $('#v-' + view);
+          const art = sec.querySelector('article');
+          load(docs[view])
+            .then((md) => {
+              art.innerHTML = window.marked
+                ? window.marked.parse(md)
+                : `<pre>${esc(md)}</pre>`;
+              art
+                .querySelectorAll('a[href^="./"], a[href^="../"]')
+                .forEach((a) =>
+                  a.replaceWith(
+                    Object.assign(document.createElement('span'), {
+                      textContent: a.textContent,
+                    }),
+                  ),
+                );
+              const heads = [...art.querySelectorAll('h2, h3')];
+              sec.querySelector('.toc').innerHTML = heads
+                .map(
+                  (h, i) =>
+                    `<button type="button" class="${h.tagName.toLowerCase()}" data-h="${i}">${esc(h.textContent)}</button>`,
+                )
+                .join('');
+              sec.querySelector('.toc').onclick = (e) => {
+                const b = e.target.closest('button[data-h]');
+                if (b)
+                  heads[Number(b.dataset.h)].scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                  });
+              };
+            })
+            .catch((err) => {
+              loaded[view] = false;
+              art.innerHTML = `<p class="state">Não foi possível carregar este documento (${esc(err.message)}).</p>`;
+            });
+        }
+
+        /* ---------- routing ---------- */
+        function route() {
+          const v = VIEWS.includes(location.hash.slice(1))
+            ? location.hash.slice(1)
+            : 'roadmap';
+          VIEWS.forEach((k) => {
+            $('#v-' + k).hidden = k !== v;
+          });
+          document.querySelectorAll('nav.tabs a').forEach((a) => {
+            if (a.getAttribute('href') === '#' + v)
+              a.setAttribute('aria-current', 'page');
+            else a.removeAttribute('aria-current');
+          });
+          if (v === 'classes' && classes) requestAnimationFrame(drawLinks);
+          if (v === 'fluxos' && flows && classes) drawFlow();
+          if (docs[v]) renderDoc(v);
+        }
+        addEventListener('hashchange', route);
+        route();
+
+        Promise.all([
+          load('data/roadmap.json'),
+          load('data/classes.json'),
+          load('data/flows.json'),
+        ])
+          .then(([r, c, f]) => {
+            roadmap = r;
+            classes = c;
+            flows = f;
+            const cur = r.phases.find((p) => p.id === r.current);
+            $('#lead').innerHTML =
+              `${esc(r.summary)} Fase atual: <b>${cur.id} — ${esc(cur.name)}</b>.`;
+            state.phase = r.current;
+            renderRail();
+            renderPhase();
+            (r.questions || []).forEach((q) =>
+              $('#questions').insertAdjacentHTML(
+                'beforeend',
+                `<li>${esc(q)}</li>`,
+              ),
+            );
+            renderMap();
+            renderPills();
+            route();
+          })
+          .catch((err) => {
+            $('#lead').textContent =
+              'Não foi possível carregar os dados da documentação: ' +
+              err.message;
+          });
+      }
+    </script>
+  </body>
+</html>

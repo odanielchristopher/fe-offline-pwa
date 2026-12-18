@@ -1,0 +1,392 @@
+{
+  "layers": [
+    {
+      "id": "app",
+      "label": "Aplicação",
+      "note": "Fora do pacote: monta e consome"
+    },
+    {
+      "id": "integration",
+      "label": "Integrações",
+      "note": "React e TanStack; dependem do núcleo"
+    },
+    {
+      "id": "devtools",
+      "label": "DevTools",
+      "note": "Entrada optativa de desenvolvimento"
+    },
+    { "id": "engine", "label": "Motor", "note": "Núcleo sem dependências" },
+    {
+      "id": "ports",
+      "label": "Portas e plataforma",
+      "note": "Pontos trocáveis e seus adaptadores"
+    },
+    { "id": "v1", "label": "v1 (legado)", "note": "Ainda usada por Empresas" }
+  ],
+  "classes": [
+    {
+      "id": "AppConfig",
+      "name": "query-client.ts",
+      "layer": "app",
+      "kind": "módulo",
+      "file": "src/shared/lib/query-client.ts",
+      "does": "Monta o motor, a conectividade, o inspetor e a v1 desta aplicação, com as regras de classificação da API.",
+      "uses": [
+        "OfflineEngine",
+        "HealthCheckConnectivity",
+        "IndexedDbStorage",
+        "TanStackOfflineAdapter",
+        "TanStackConnectivityBridge",
+        "OfflineInspector",
+        "SyncPause",
+        "OfflineQueryClient"
+      ],
+      "phase": 1
+    },
+    {
+      "id": "Users",
+      "name": "Usuários",
+      "layer": "app",
+      "kind": "funcionalidade",
+      "file": "src/modules/Users/",
+      "does": "Declara as operações de usuário como comandos e mostra pendências, falhas e ações por registro.",
+      "uses": ["TanStackOfflineAdapter", "useCommands", "OfflineEngine"],
+      "phase": 2
+    },
+    {
+      "id": "Companies",
+      "name": "Empresas",
+      "layer": "app",
+      "kind": "funcionalidade",
+      "file": "src/modules/Companies/",
+      "does": "Continua na fila v1 de mutations pausadas.",
+      "uses": ["OfflineQueryClient", "useQueuedMutations"],
+      "phase": 0
+    },
+
+    {
+      "id": "TanStackOfflineAdapter",
+      "name": "TanStackOfflineAdapter",
+      "layer": "integration",
+      "kind": "classe",
+      "file": "integrations/tanstack-query/tanstack-offline-adapter.ts",
+      "does": "Transforma mutationOptions em comandos do motor, com confirmação server ou local.",
+      "uses": ["OfflineEngine"],
+      "phase": 2
+    },
+    {
+      "id": "TanStackConnectivityBridge",
+      "name": "TanStackConnectivityBridge",
+      "layer": "integration",
+      "kind": "classe",
+      "file": "integrations/tanstack-query/tanstack-connectivity-bridge.ts",
+      "does": "Alimenta o onlineManager do TanStack com o estado do ConnectivityMonitor.",
+      "uses": ["ConnectivityMonitor"],
+      "phase": 1
+    },
+    {
+      "id": "useCommands",
+      "name": "useCommands",
+      "layer": "integration",
+      "kind": "hook",
+      "file": "integrations/react/use-commands.ts",
+      "does": "Hook fino que lê o snapshot da fila com useSyncExternalStore.",
+      "uses": ["CommandQueue"],
+      "phase": 2
+    },
+    {
+      "id": "OfflineDevTools",
+      "name": "OfflineDevTools",
+      "layer": "integration",
+      "kind": "componente",
+      "file": "devtools/react/offline-devtools.tsx",
+      "does": "Painel React: fila por faixas, detalhe do comando, avisos, histórico e armazenamento.",
+      "uses": ["OfflineInspector"],
+      "phase": 4
+    },
+
+    {
+      "id": "OfflineInspector",
+      "name": "OfflineInspector",
+      "layer": "devtools",
+      "kind": "fachada",
+      "file": "devtools/offline-inspector.ts",
+      "does": "Junta inspeção, histórico e avisos num snapshot e repassa reenviar, descartar e pausar ao motor.",
+      "uses": [
+        "OfflineEngine",
+        "InspectionHistory",
+        "WarningEvaluator",
+        "SyncPause"
+      ],
+      "phase": 4
+    },
+    {
+      "id": "InspectionHistory",
+      "name": "InspectionHistory",
+      "layer": "devtools",
+      "kind": "classe",
+      "file": "devtools/inspection-history.ts",
+      "does": "Guarda até 200 eventos do motor nesta sessão, só em memória.",
+      "uses": ["OfflineEngine"],
+      "phase": 4,
+      "isNew": true
+    },
+    {
+      "id": "WarningEvaluator",
+      "name": "WarningEvaluator",
+      "layer": "devtools",
+      "kind": "classe pura",
+      "file": "devtools/warning-evaluator.ts",
+      "does": "Calcula os avisos ativos: faixa bloqueada, handler ausente, comando antigo e durabilidade abaixo do mínimo.",
+      "uses": [],
+      "phase": 4,
+      "isNew": true
+    },
+    {
+      "id": "SyncPause",
+      "name": "SyncPause",
+      "layer": "devtools",
+      "kind": "classe",
+      "file": "devtools/sync-pause.ts",
+      "does": "Pausa novos envios do motor sem mexer na conectividade real. Antes chamada SyncSimulation.",
+      "uses": ["SyncPauseSource"],
+      "phase": 4,
+      "isNew": true
+    },
+
+    {
+      "id": "OfflineEngine",
+      "name": "OfflineEngine",
+      "layer": "engine",
+      "kind": "fachada",
+      "file": "engine/offline-engine.ts",
+      "does": "Entrada do motor: define, enqueue, send, sync, retry, discard, inspeção e eventos.",
+      "uses": ["CommandQueue", "CommandRegistry", "SyncEngine", "ListenerSet"],
+      "phase": 2
+    },
+    {
+      "id": "SyncEngine",
+      "name": "SyncEngine",
+      "layer": "engine",
+      "kind": "orquestrador",
+      "file": "engine/sync-engine.ts",
+      "does": "Orquestra uma passada: pede os comandos prontos, despacha e liquida cada resultado.",
+      "uses": [
+        "EligibilityEvaluator",
+        "SyncScheduler",
+        "TransportDispatcher",
+        "RetryPolicy",
+        "CommandQueue"
+      ],
+      "phase": 3
+    },
+    {
+      "id": "EligibilityEvaluator",
+      "name": "EligibilityEvaluator",
+      "layer": "engine",
+      "kind": "classe pura",
+      "file": "engine/eligibility-evaluator.ts",
+      "does": "Decide o estado de cada comando e de cada faixa: cabeça, bloqueio, backoff, pausa ou pronto.",
+      "uses": ["CommandRegistry"],
+      "phase": 4,
+      "isNew": true
+    },
+    {
+      "id": "SyncScheduler",
+      "name": "SyncScheduler",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/sync-scheduler.ts",
+      "does": "Dispara a sincronização na reconexão, no intervalo, no fim do backoff e na retomada da pausa.",
+      "uses": ["ConnectivityMonitor", "SyncPauseSource"],
+      "phase": 4,
+      "isNew": true
+    },
+    {
+      "id": "TransportDispatcher",
+      "name": "TransportDispatcher",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/transport-dispatcher.ts",
+      "does": "Chama o transporte e garante exatamente um resultado por comando enviado.",
+      "uses": ["SyncTransport"],
+      "phase": 4,
+      "isNew": true
+    },
+    {
+      "id": "RetryPolicy",
+      "name": "RetryPolicy",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/retry-policy.ts",
+      "does": "Classifica a falha (rede, transitória, validação…) e calcula o próximo backoff.",
+      "uses": [],
+      "phase": 4,
+      "isNew": true
+    },
+    {
+      "id": "CommandRegistry",
+      "name": "CommandRegistry",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/command-registry.ts",
+      "does": "Liga cada tipo de comando ao handler e à faixa. Declarar a operação é registrá-la.",
+      "uses": [],
+      "phase": 2
+    },
+    {
+      "id": "CommandQueue",
+      "name": "CommandQueue",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "commands/command-queue.ts",
+      "does": "Grava antes de confirmar, mantém a ordem por sequência e publica cada mudança.",
+      "uses": ["OfflineStorage", "ListenerSet"],
+      "phase": 2
+    },
+    {
+      "id": "ListenerSet",
+      "name": "ListenerSet",
+      "layer": "engine",
+      "kind": "utilitário",
+      "file": "shared/listener-set.ts",
+      "does": "Notifica ouvintes e impede que o erro de um ouvinte interrompa os outros.",
+      "uses": [],
+      "phase": 4,
+      "isNew": true
+    },
+
+    {
+      "id": "SyncTransport",
+      "name": "SyncTransport",
+      "layer": "ports",
+      "kind": "porta",
+      "file": "engine/sync-transport.ts",
+      "does": "Como os comandos chegam à API: SingleCommandTransport (padrão) ou BatchSyncTransport.",
+      "uses": [],
+      "phase": 3
+    },
+    {
+      "id": "SyncPauseSource",
+      "name": "SyncPauseSource",
+      "layer": "ports",
+      "kind": "porta",
+      "file": "engine/inspection.ts",
+      "does": "Fonte observável de pausa para novos envios.",
+      "uses": [],
+      "phase": 4,
+      "isNew": true
+    },
+    {
+      "id": "ConnectivityMonitor",
+      "name": "ConnectivityMonitor",
+      "layer": "ports",
+      "kind": "porta",
+      "file": "connectivity/connectivity-monitor.ts",
+      "does": "Diz se a API está acessível e avisa quando isso muda.",
+      "uses": ["ListenerSet"],
+      "phase": 1
+    },
+    {
+      "id": "NavigatorConnectivity",
+      "name": "NavigatorConnectivity",
+      "layer": "ports",
+      "kind": "adaptador",
+      "file": "connectivity/navigator-connectivity.ts",
+      "does": "Usa o estado online do navegador.",
+      "uses": ["ConnectivityMonitor"],
+      "phase": 1
+    },
+    {
+      "id": "HealthCheckConnectivity",
+      "name": "HealthCheckConnectivity",
+      "layer": "ports",
+      "kind": "adaptador",
+      "file": "connectivity/health-check-connectivity.ts",
+      "does": "Consulta um endpoint de saúde para provar que a API responde.",
+      "uses": ["ConnectivityMonitor"],
+      "phase": 1
+    },
+    {
+      "id": "OfflineStorage",
+      "name": "OfflineStorage",
+      "layer": "ports",
+      "kind": "porta",
+      "file": "storage/offline-storage.ts",
+      "does": "Registros JSON por coleção, com a durabilidade declarada pelo adaptador.",
+      "uses": [],
+      "phase": 2
+    },
+    {
+      "id": "MemoryStorage",
+      "name": "MemoryStorage",
+      "layer": "ports",
+      "kind": "adaptador",
+      "file": "storage/memory-storage.ts",
+      "does": "Guarda em memória; some no reload. Para testes.",
+      "uses": ["OfflineStorage"],
+      "phase": 2
+    },
+    {
+      "id": "WebStorage",
+      "name": "WebStorage",
+      "layer": "ports",
+      "kind": "adaptador",
+      "file": "storage/web-storage.ts",
+      "does": "Usa sessionStorage ou localStorage.",
+      "uses": ["OfflineStorage"],
+      "phase": 2
+    },
+    {
+      "id": "IndexedDbStorage",
+      "name": "IndexedDbStorage",
+      "layer": "ports",
+      "kind": "adaptador",
+      "file": "storage/indexed-db-storage.ts",
+      "does": "Durabilidade persistente com IndexedDB; um registro por comando.",
+      "uses": ["OfflineStorage"],
+      "phase": 2
+    },
+
+    {
+      "id": "OfflineQueryClient",
+      "name": "OfflineQueryClient",
+      "layer": "v1",
+      "kind": "fachada",
+      "file": "core/offline-query-client.ts",
+      "does": "QueryClient com políticas de persistência, sincronização e descarte de mutations pausadas.",
+      "uses": ["OfflineMutationRegistry", "IndexedDbPersister"],
+      "phase": 0
+    },
+    {
+      "id": "OfflineMutationRegistry",
+      "name": "OfflineMutationRegistry",
+      "layer": "v1",
+      "kind": "classe",
+      "file": "core/offline-mutation-registry.ts",
+      "does": "Liga mutationKey à mutationFn antes da restauração do cache.",
+      "uses": [],
+      "phase": 0
+    },
+    {
+      "id": "IndexedDbPersister",
+      "name": "IndexedDbPersister",
+      "layer": "v1",
+      "kind": "adaptador",
+      "file": "adapters/indexed-db-persister.ts",
+      "does": "Persiste o cache do TanStack num snapshot único, com throttle.",
+      "uses": [],
+      "phase": 0
+    },
+    {
+      "id": "useQueuedMutations",
+      "name": "useQueuedMutations",
+      "layer": "v1",
+      "kind": "hook",
+      "file": "react/use-queued-mutations.ts",
+      "does": "Seletores reativos das mutations na fila v1. Ao lado, useOfflineStatus.",
+      "uses": ["OfflineQueryClient"],
+      "phase": 0
+    }
+  ]
+}

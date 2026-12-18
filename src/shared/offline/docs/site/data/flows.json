@@ -1,0 +1,327 @@
+{
+  "external": {
+    "API": "API da aplicação",
+    "Dev": "Desenvolvedor"
+  },
+  "flows": [
+    {
+      "id": "escrita",
+      "title": "Escrita offline até a confirmação",
+      "summary": "Um usuário é editado sem conexão; o comando espera gravado e sai quando a API volta.",
+      "actors": [
+        "Users",
+        "TanStackOfflineAdapter",
+        "OfflineEngine",
+        "CommandQueue",
+        "IndexedDbStorage",
+        "SyncEngine",
+        "API"
+      ],
+      "steps": [
+        {
+          "from": "Users",
+          "to": "TanStackOfflineAdapter",
+          "label": "mutate()",
+          "text": "O formulário chama a mutation de sempre. A operação foi declarada uma vez, com um tipo estável como users.update."
+        },
+        {
+          "from": "TanStackOfflineAdapter",
+          "to": "OfflineEngine",
+          "label": "send(tipo, payload)",
+          "text": "Com confirmação server, a promessa da mutation só resolve quando o servidor responder."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "CommandQueue",
+          "label": "enqueue",
+          "text": "O motor calcula a faixa do comando (por exemplo user:7) e pede a gravação."
+        },
+        {
+          "from": "CommandQueue",
+          "to": "IndexedDbStorage",
+          "label": "put(registro)",
+          "text": "Grava antes de confirmar: se a aba fechar agora, o comando continua lá depois do reload."
+        },
+        {
+          "from": "CommandQueue",
+          "to": "Users",
+          "label": "evento enqueued",
+          "text": "useCommands entrega o novo snapshot e a lista mostra o registro como pendente."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "SyncEngine",
+          "label": "sem conexão",
+          "text": "O EligibilityEvaluator devolve offline para todas as faixas: nada é enviado enquanto a API não responde."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "CommandQueue",
+          "label": "relê e marca envio",
+          "text": "A conexão voltou e a sincronização começou (reconexão no modo automático, botão no manual). Só a cabeça de cada faixa sai; o registro é relido e o motor emite dispatched."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "API",
+          "label": "PUT /users/7",
+          "text": "O TransportDispatcher chama o transporte padrão: um comando por chamada, no endpoint que a aplicação já usa."
+        },
+        {
+          "from": "API",
+          "to": "SyncEngine",
+          "label": "200",
+          "text": "O transporte devolve um resultado por comando."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "CommandQueue",
+          "label": "remove",
+          "text": "Sucesso: o comando sai da fila e do armazenamento."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "TanStackOfflineAdapter",
+          "label": "completed",
+          "text": "A promessa resolve com o resultado e a aplicação invalida o cache da entidade. O próximo comando da faixa vira a cabeça."
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "title": "Falha transitória e nova tentativa",
+      "summary": "A API responde 503; o motor espera, tenta de novo e desiste depois de 5 tentativas.",
+      "actors": [
+        "SyncEngine",
+        "TransportDispatcher",
+        "API",
+        "RetryPolicy",
+        "CommandQueue",
+        "SyncScheduler",
+        "OfflineEngine"
+      ],
+      "steps": [
+        {
+          "from": "SyncEngine",
+          "to": "TransportDispatcher",
+          "label": "despacha #16",
+          "text": "A cabeça da faixa user:tmp-3f2a está pronta e é enviada."
+        },
+        {
+          "from": "TransportDispatcher",
+          "to": "API",
+          "label": "POST /users",
+          "text": "O transporte faz a chamada normal da aplicação."
+        },
+        {
+          "from": "API",
+          "to": "TransportDispatcher",
+          "label": "503",
+          "text": "A API está sobrecarregada. O dispatcher devolve um resultado de erro para o comando."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "RetryPolicy",
+          "label": "classifica",
+          "text": "classifyError da aplicação diz transient. Rede e transitória podem tentar de novo; validação, conflito e permanente não."
+        },
+        {
+          "from": "RetryPolicy",
+          "to": "SyncEngine",
+          "label": "espera 2 s",
+          "text": "Backoff exponencial: 1 s, 2 s, 4 s… até 30 s, por no máximo 5 tentativas (configurável)."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "CommandQueue",
+          "label": "nextAttemptAt",
+          "text": "O prazo é gravado no registro: o backoff sobrevive ao reload."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "OfflineEngine",
+          "label": "retryScheduled",
+          "text": "O evento chega à aplicação e ao DevTools, que mostra a contagem regressiva."
+        },
+        {
+          "from": "SyncScheduler",
+          "to": "SyncEngine",
+          "label": "prazo venceu",
+          "text": "O agendador acorda no nextAttemptAt e pede uma nova passada. Na quinta falha, o comando vira falha terminal."
+        }
+      ]
+    },
+    {
+      "id": "terminal",
+      "title": "Falha terminal: reenviar ou descartar",
+      "summary": "A API rejeita um dado; a faixa trava até alguém agir, e só ela trava.",
+      "actors": [
+        "API",
+        "SyncEngine",
+        "RetryPolicy",
+        "CommandQueue",
+        "OfflineEngine",
+        "Dev"
+      ],
+      "steps": [
+        {
+          "from": "API",
+          "to": "SyncEngine",
+          "label": "422",
+          "text": "O e-mail já está cadastrado."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "RetryPolicy",
+          "label": "validation",
+          "text": "Validação não se resolve tentando de novo: é uma falha terminal."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "CommandQueue",
+          "label": "status failed",
+          "text": "onTerminalFailure da aplicação escolhe reter. O comando fica gravado como failed."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "Dev",
+          "label": "faixa bloqueada",
+          "text": "#14 é a cabeça de user:7 e segura #15 e #21. As outras faixas seguem. O DevTools mostra o aviso e o motivo."
+        },
+        {
+          "from": "Dev",
+          "to": "OfflineEngine",
+          "label": "retry(#14)",
+          "text": "Depois de corrigir o dado, o desenvolvedor reenvia. O motor volta o comando para pending e emite reopened."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "SyncEngine",
+          "label": "sync({ target })",
+          "text": "No modo manual, o reenvio pede uma passada só para esse comando."
+        },
+        {
+          "from": "Dev",
+          "to": "OfflineEngine",
+          "label": "ou discard(#14)",
+          "text": "Descartar remove o comando da fila e do armazenamento; quem aguardava recebe CommandDiscardedError e #15 vira a cabeça."
+        }
+      ]
+    },
+    {
+      "id": "boot",
+      "title": "Boot: restauração e handler registrado depois",
+      "summary": "Ao recarregar, a fila volta do armazenamento antes de qualquer envio.",
+      "actors": [
+        "AppConfig",
+        "OfflineInspector",
+        "OfflineEngine",
+        "CommandQueue",
+        "IndexedDbStorage",
+        "CommandRegistry",
+        "SyncEngine"
+      ],
+      "steps": [
+        {
+          "from": "AppConfig",
+          "to": "OfflineInspector",
+          "label": "start()",
+          "text": "Em desenvolvimento, o inspetor começa a observar antes da restauração para ver a atividade do boot."
+        },
+        {
+          "from": "AppConfig",
+          "to": "OfflineEngine",
+          "label": "restore()",
+          "text": "A aplicação restaura o motor uma vez no início."
+        },
+        {
+          "from": "CommandQueue",
+          "to": "IndexedDbStorage",
+          "label": "list()",
+          "text": "Lê todos os registros e ordena por sequência; a próxima sequência continua acima da última."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "CommandRegistry",
+          "label": "handler existe?",
+          "text": "Um tipo sem handler espera (modo wait) ou rejeita a restauração (modo strict)."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "SyncEngine",
+          "label": "start()",
+          "text": "Faixas são atribuídas e o agendador começa a ouvir conexão, pausa e prazos."
+        },
+        {
+          "from": "AppConfig",
+          "to": "CommandRegistry",
+          "label": "define() tardio",
+          "text": "Um módulo carregado depois registra o tipo que faltava."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "SyncEngine",
+          "label": "handlerAvailable",
+          "text": "Os comandos desse tipo ganham faixa e voltam a ser elegíveis."
+        }
+      ]
+    },
+    {
+      "id": "devtools",
+      "title": "Inspeção no DevTools com pausa",
+      "summary": "O desenvolvedor pausa os envios para estudar a fila sem derrubar a conexão real.",
+      "actors": [
+        "Dev",
+        "OfflineDevTools",
+        "OfflineInspector",
+        "SyncPause",
+        "SyncScheduler",
+        "EligibilityEvaluator",
+        "InspectionHistory"
+      ],
+      "steps": [
+        {
+          "from": "Dev",
+          "to": "OfflineDevTools",
+          "label": "Pausar envios",
+          "text": "O interruptor fica no topo do painel."
+        },
+        {
+          "from": "OfflineDevTools",
+          "to": "OfflineInspector",
+          "label": "setPaused(true)",
+          "text": "O painel só chama a fachada; nenhuma regra mora no React."
+        },
+        {
+          "from": "OfflineInspector",
+          "to": "SyncPause",
+          "label": "pausa",
+          "text": "A pausa é injetada no motor pela aplicação. Consultas e Empresas continuam usando a conexão real."
+        },
+        {
+          "from": "SyncPause",
+          "to": "SyncScheduler",
+          "label": "mudou",
+          "text": "O agendador reavalia a fila."
+        },
+        {
+          "from": "EligibilityEvaluator",
+          "to": "OfflineInspector",
+          "label": "estado paused",
+          "text": "As cabeças prontas passam a paused. O painel mostra a faixa listrada e o motivo em cada comando."
+        },
+        {
+          "from": "InspectionHistory",
+          "to": "OfflineDevTools",
+          "label": "eventos",
+          "text": "O histórico registra só o que o motor emite: enfileirado, envio iniciado, concluído, nova tentativa, falha, reaberto e descartado."
+        },
+        {
+          "from": "Dev",
+          "to": "SyncPause",
+          "label": "Retomar",
+          "text": "No modo automático, o agendador dispara uma passada e os comandos prontos saem. No manual, eles ficam prontos para o próximo “Sincronizar agora”."
+        }
+      ]
+    }
+  ]
+}
