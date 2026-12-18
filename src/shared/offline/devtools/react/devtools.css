@@ -1,0 +1,92 @@
+/*
+ * Offline Query DevTools styles. Tailwind with the `oq:` prefix, no preflight
+ * and its own theme, so the panel never inherits or changes the host's design.
+ * See docs/adr/0008-estilo-do-devtools-com-tailwind-isolado.md.
+ */
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme) prefix(oq);
+@import 'tailwindcss/utilities.css' layer(utilities) prefix(oq) source(none);
+
+@source './';
+
+@theme {
+  --color-*: initial;
+  --color-bg: #0f1218;
+  --color-band: #12161d;
+  --color-surface: #161b23;
+  --color-raised: #1a2029;
+  --color-well: #0b0e13;
+  --color-line: #262e3a;
+  --color-line-soft: #1e2530;
+  --color-line-strong: #2b3442;
+  --color-line-focus: #3a4556;
+  --color-text: #e7eaf0;
+  --color-soft: #c9cfda;
+  --color-muted: #98a2b3;
+  --color-faint: #5d6778;
+  --color-mint: #8be9c1;
+  --color-on-mint: #0b1f17;
+  --color-ready: #4ade80;
+  --color-sending: #60a5fa;
+  --color-backoff: #fbbf24;
+  --color-failed: #f87171;
+  --color-failed-soft: #fca5a5;
+  --color-queued: #a9b2c1;
+  --color-handler: #c4a5fd;
+  --color-paused: #fdba74;
+  --color-white: #f5f7fa;
+  --color-scrim: rgb(9 11 16 / 0.55);
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --animate-oq-spin: oq-spin 1s linear infinite;
+
+  @keyframes oq-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+/* Scoped reset: the panel does not rely on the host's preflight. */
+@layer components {
+  .oq-root,
+  .oq-root *,
+  .oq-root ::before,
+  .oq-root ::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+  .oq-root button,
+  .oq-root input {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    letter-spacing: inherit;
+  }
+  .oq-root button:not(:disabled) {
+    cursor: pointer;
+  }
+  .oq-root ol,
+  .oq-root ul {
+    list-style: none;
+  }
+  .oq-root :focus-visible {
+    outline: 2px solid var(--oq-color-mint);
+    outline-offset: 2px;
+  }
+  .oq-root dialog {
+    max-width: none;
+    max-height: none;
+  }
+  .oq-root dialog::backdrop {
+    background: var(--oq-color-scrim);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .oq-root * {
+      animation: none !important;
+    }
+  }
+}
