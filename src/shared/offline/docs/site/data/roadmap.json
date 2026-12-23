@@ -1,5 +1,5 @@
 {
-  "current": 5,
+  "current": 6,
   "summary": "Motor offline genérico para aplicações web, do CRUD simples à aplicação de campo: registra escritas feitas sem conexão, mostra o que está pendente, envia quando possível e mantém os dados já obtidos.",
   "phases": [
     {
@@ -120,7 +120,7 @@
     {
       "id": 5,
       "name": "Fundamentos do registro",
-      "status": "doing",
+      "status": "done",
       "problem": "O comando gravado não tem versão, validade nem dono, e o servidor não tem uma receita para não aplicar duas vezes o mesmo comando.",
       "items": [
         "Versão do payload e migrações por tipo",
@@ -170,7 +170,7 @@
         },
         {
           "label": "Documentação e revisão",
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
