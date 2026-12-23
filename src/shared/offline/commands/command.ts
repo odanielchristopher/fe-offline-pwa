@@ -18,6 +18,8 @@ export type Command<P = unknown> = Readonly<{
   attempts: number;
   createdAt: number;
   sequence: number;
+  /** Payload format version. Records written before versioning are version 1. */
+  version?: number;
   lastError?: CommandError;
   lane?: string;
   retryAttempts?: number;
@@ -36,6 +38,7 @@ export type CommandPatch = Partial<
 export type QueueSnapshot = Readonly<{
   commands: readonly Command[];
   sendingIds: readonly string[];
+  /** Pending commands with no definition, or newer than their definition. */
   waitingForHandler: readonly Command[];
 }>;
 

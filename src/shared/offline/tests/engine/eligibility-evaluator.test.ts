@@ -102,4 +102,29 @@ describe('EligibilityEvaluator', () => {
     const open = evaluator.readyHeads({ queue, gate: undefined, now: 30 });
     expect(open).toEqual({ ready: [sooner], nextAttemptAt: 50 });
   });
+
+  it('waits for a definition, for a compatible version and for the migration', () => {
+    const registered = new CommandRegistry(() => undefined);
+    registered.define({ type: 'save', version: 2, execute: () => undefined });
+    const evaluator = new EligibilityEvaluator(registered, 'lanes');
+    const unknown = command({ type: 'other', lane: 'a' });
+    const newer = command({ version: 3, lane: 'b' });
+    const older = command({ lane: 'c' });
+    const current = command({ version: 2, lane: 'd' });
+    const input = {
+      queue: { commands: [unknown, newer, older, current], sendingIds: [] },
+      gate: undefined,
+      now: 0,
+    };
+
+    expect(evaluator.readyHeads(input).ready).toEqual([current]);
+    expect(
+      evaluator.inspect(input).commands.map(({ eligibility }) => eligibility),
+    ).toEqual([
+      { state: 'waiting-for-handler', reason: 'missing-type' },
+      { state: 'waiting-for-handler', reason: 'newer-version' },
+      { state: 'waiting-for-migration' },
+      { state: 'ready' },
+    ]);
+  });
 });

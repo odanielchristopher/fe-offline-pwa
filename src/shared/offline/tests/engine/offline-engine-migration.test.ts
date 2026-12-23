@@ -1,0 +1,235 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  CommandMigrationError,
+  MemoryStorage,
+  OfflineEngine,
+  type Command,
+  type EngineEvent,
+  type OfflineEngineOptions,
+} from '../../index';
+import { FakeNetwork } from '../connectivity/fake-network';
+
+const engines: OfflineEngine[] = [];
+afterEach(() => engines.splice(0).forEach((engine) => engine.dispose()));
+
+function setup(options: Partial<OfflineEngineOptions> = {}) {
+  let sequence = 0;
+  const storage = options.storage ?? new MemoryStorage();
+  const connectivity = new FakeNetwork('online');
+  const engine = new OfflineEngine({
+    storage,
+    connectivity,
+    sync: { mode: 'manual' },
+    generateId: () => `new-${++sequence}`,
+    ...options,
+  });
+  const events: EngineEvent[] = [];
+  engine.subscribe((event) => events.push(event));
+  engines.push(engine);
+  return { engine, storage, connectivity, events };
+}
+
+/** A record written by an older build, before the field existed. */
+function legacy(id: string, sequence: number, payload: unknown): Command {
+  return {
+    id,
+    type: 'users.create',
+    payload,
+    status: 'pending',
+    attempts: 0,
+    createdAt: 1_000,
+    sequence,
+  };
+}
+
+type V1 = { name: string };
+type V2 = { first: string; last: string };
+
+const splitName = (old: V1): V2 => {
+  const [first = '', last = ''] = old.name.split(' ');
+  return { first, last };
+};
+
+describe('OfflineEngine payload versions', () => {
+  it('records the declared version, and version 1 for an undeclared type', async () => {
+    const { engine } = setup();
+    engine.define({ type: 'users.create', version: 2, execute: vi.fn() });
+
+    expect((await engine.enqueue('users.create', {})).version).toBe(2);
+    expect((await engine.enqueue('other', {})).version).toBe(1);
+  });
+
+  it('migrates restored records in place, keeping identity, and sends the new format', async () => {
+    const storage = new MemoryStorage();
+    await storage.set('commands', 'old-1', {
+      ...legacy('old-1', 4, { name: 'Ana Lima' }),
+      lane: 'user-1',
+    });
+    const { engine, events } = setup({ storage });
+    const execute = vi.fn();
+    engine.define({
+      type: 'users.create',
+      version: 2,
+      migrate: { 1: splitName },
+      execute,
+    });
+
+    await engine.restore();
+    const migrated: Command = {
+      ...legacy('old-1', 4, { first: 'Ana', last: 'Lima' }),
+      lane: 'user-1',
+      version: 2,
+    };
+    expect(await storage.get('commands', 'old-1')).toEqual(migrated);
+    expect(events).toContainEqual({
+      type: 'migrated',
+      command: migrated,
+      fromVersion: 1,
+    });
+
+    await engine.sync();
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      { first: 'Ana', last: 'Lima' },
+      { commandId: 'old-1' },
+    );
+  });
+
+  it('migrates when the type is declared after restoration, then reports it available', async () => {
+    const storage = new MemoryStorage();
+    await storage.set('commands', 'old-1', legacy('old-1', 1, { name: 'A B' }));
+    const { engine, events } = setup({ storage });
+    await engine.restore();
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'waitingForHandler',
+        reason: 'missing-type',
+      }),
+    );
+
+    const execute = vi.fn();
+    engine.define({
+      type: 'users.create',
+      version: 2,
+      migrate: { 1: splitName },
+      execute,
+    });
+    await vi.waitFor(() =>
+      expect(events.map(({ type }) => type)).toContain('handlerAvailable'),
+    );
+    const types = events.map(({ type }) => type);
+    expect(types.indexOf('migrated')).toBeLessThan(
+      types.indexOf('handlerAvailable'),
+    );
+
+    await engine.sync();
+    expect(execute).toHaveBeenCalledWith(
+      { first: 'A', last: 'B' },
+      { commandId: 'old-1' },
+    );
+  });
+
+  it('turns a failing migration into a visible terminal failure that holds the queue', async () => {
+    const storage = new MemoryStorage();
+    await storage.set('commands', 'old-1', legacy('old-1', 1, { name: 'A B' }));
+    await storage.set('commands', 'old-2', {
+      ...legacy('old-2', 2, { first: 'C', last: 'D' }),
+      version: 2,
+    });
+    const { engine, events } = setup({ storage });
+    const execute = vi.fn();
+    engine.define({
+      type: 'users.create',
+      version: 2,
+      migrate: {
+        1: () => {
+          throw new Error('name is required');
+        },
+      },
+      execute,
+    });
+
+    await engine.restore();
+    await engine.sync();
+    expect(execute).not.toHaveBeenCalled();
+    const failed = engine.queue.get('old-1');
+    expect(failed).toMatchObject({
+      status: 'failed',
+      payload: { name: 'A B' },
+      lastError: {
+        name: 'CommandMigrationError',
+        kind: 'permanent',
+        message: expect.stringContaining('name is required'),
+      },
+    });
+    expect(failed?.version).toBeUndefined();
+    expect(events).toContainEqual({
+      type: 'failed',
+      command: failed,
+      error: expect.any(CommandMigrationError),
+    });
+
+    // Retrying runs the migration again instead of sending the old format.
+    await engine.retry('old-1');
+    await engine.sync();
+    expect(execute).not.toHaveBeenCalled();
+    expect(engine.queue.get('old-1')?.status).toBe('failed');
+    expect(events.map(({ type }) => type).slice(-2)).toEqual([
+      'reopened',
+      'failed',
+    ]);
+
+    await engine.discard('old-1');
+    await engine.sync();
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      { first: 'C', last: 'D' },
+      { commandId: 'old-2' },
+    );
+  });
+
+  it('fails a record whose chain has a missing step and rejects its sender', async () => {
+    const { engine } = setup();
+    const sent = engine.send('users.create', { name: 'A B' });
+    await vi.waitFor(() => expect(engine.queue.list()).toHaveLength(1));
+    engine.define({
+      type: 'users.create',
+      version: 3,
+      migrate: { 2: (payload: V2) => payload },
+      execute: vi.fn(),
+    });
+
+    await expect(sent).rejects.toThrow('no migration is declared');
+    expect(engine.queue.list()[0]).toMatchObject({ status: 'failed' });
+  });
+
+  it('keeps a record from newer code waiting, unchanged, until a compatible version exists', async () => {
+    const storage = new MemoryStorage();
+    const newer = {
+      ...legacy('new-1', 1, { first: 'A', last: 'B' }),
+      version: 3,
+    };
+    await storage.set('commands', 'new-1', newer);
+    const { engine, events } = setup({ storage });
+    const execute = vi.fn();
+    engine.define({ type: 'users.create', version: 2, execute });
+
+    await engine.restore();
+    await engine.sync();
+    expect(execute).not.toHaveBeenCalled();
+    expect(engine.queue.getSnapshot().waitingForHandler).toEqual([newer]);
+    expect(await storage.get('commands', 'new-1')).toEqual(newer);
+    expect(events).toContainEqual({
+      type: 'waitingForHandler',
+      command: newer,
+      reason: 'newer-version',
+    });
+    expect(engine.inspect().commands[0]?.eligibility).toEqual({
+      state: 'waiting-for-handler',
+      reason: 'newer-version',
+    });
+
+    const strict = setup({ storage, missingHandler: 'strict' }).engine;
+    strict.define({ type: 'users.create', version: 2, execute });
+    await expect(strict.restore()).rejects.toThrow('users.create');
+  });
+});

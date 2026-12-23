@@ -1,5 +1,6 @@
 import type { Command, QueueSnapshot } from '../commands/command';
 
+import { commandVersion, definitionVersion } from './command-migrator';
 import type { CommandRegistry } from './command-registry';
 import type {
   CommandEligibility,
@@ -85,7 +86,11 @@ export class EligibilityEvaluator {
       } else if (group) {
         eligibility = { state: 'queued', blockerId: group.headId };
       } else if (!definition) {
-        eligibility = { state: 'waiting-for-handler' };
+        eligibility = { state: 'waiting-for-handler', reason: 'missing-type' };
+      } else if (commandVersion(command) > definitionVersion(definition)) {
+        eligibility = { state: 'waiting-for-handler', reason: 'newer-version' };
+      } else if (commandVersion(command) < definitionVersion(definition)) {
+        eligibility = { state: 'waiting-for-migration' };
       } else if (useLanes && definition.lane && command.lane === undefined) {
         eligibility = { state: 'waiting-for-lane' };
       } else if (gate) {

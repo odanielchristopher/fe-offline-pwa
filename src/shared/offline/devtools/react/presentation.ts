@@ -88,6 +88,12 @@ export const STATES: Record<
     icon: 'handler',
     tone: TONES.handler,
   },
+  'waiting-for-migration': {
+    label: 'Aguardando a migração',
+    short: 'Migrando',
+    icon: 'handler',
+    tone: TONES.handler,
+  },
   backoff: {
     label: 'Nova tentativa agendada',
     short: 'Nova tentativa',
@@ -137,6 +143,7 @@ export const SEVERITY: readonly State[] = [
   'failed',
   'waiting-for-handler',
   'waiting-for-lane',
+  'waiting-for-migration',
   'backoff',
   'sending',
   'offline',
@@ -150,6 +157,7 @@ export const isProblem = (state: State) =>
   state === 'failed' ||
   state === 'waiting-for-handler' ||
   state === 'waiting-for-lane' ||
+  state === 'waiting-for-migration' ||
   state === 'backoff';
 
 export const EVENTS: Record<
@@ -170,6 +178,7 @@ export const EVENTS: Record<
   },
   failed: { label: 'Falha terminal', icon: 'failed', tone: TONES.failed.text },
   reopened: { label: 'Reaberto', icon: 'reopened', tone: 'oq:text-mint' },
+  migrated: { label: 'Migrado', icon: 'sync', tone: TONES.handler.text },
   discarded: {
     label: 'Descartado',
     icon: 'discarded',
@@ -234,9 +243,13 @@ export function reason(entry: Entry, now: number): string {
     case 'sending':
       return `${label} · tentativa ${command.attempts + 1} em curso`;
     case 'waiting-for-handler':
-      return `${command.type} não foi registrado`;
+      return eligibility.reason === 'newer-version'
+        ? `${command.type} v${command.version} é mais novo que o código`
+        : `${command.type} não foi registrado`;
     case 'waiting-for-lane':
       return `${command.type} aguarda a faixa da definição`;
+    case 'waiting-for-migration':
+      return `${command.type} v${command.version ?? 1} aguarda a migração`;
     case 'offline':
       return `${label} · aguardando a conexão`;
     case 'paused':
@@ -279,14 +292,24 @@ export function explain(
         'O transporte está executando este comando. O resultado chega como evento completed, retryScheduled ou failed.',
       ];
     case 'waiting-for-handler':
-      return [
-        'Nenhum handler registrado',
-        `Nenhuma definição foi registrada para ${command.type}. O comando continua gravado e sai quando engine.define() registrar esse tipo.`,
-      ];
+      return eligibility.reason === 'newer-version'
+        ? [
+            'Versão mais nova que o código',
+            `O comando foi gravado na versão ${command.version} de ${command.type}, mais nova que a declarada no código em execução. Isso acontece depois de voltar a uma versão anterior do app. Ele continua gravado e sai quando uma versão compatível do tipo for declarada.`,
+          ]
+        : [
+            'Nenhum handler registrado',
+            `Nenhuma definição foi registrada para ${command.type}. O comando continua gravado e sai quando engine.define() registrar esse tipo.`,
+          ];
     case 'waiting-for-lane':
       return [
         'Aguardando a faixa',
         'A definição declara uma faixa, mas ela ainda não foi atribuída a este comando gravado antes do registro.',
+      ];
+    case 'waiting-for-migration':
+      return [
+        'Aguardando a migração',
+        `O comando foi gravado na versão ${command.version ?? 1} de ${command.type}. O motor está convertendo o payload para a versão declarada antes de enviá-lo.`,
       ];
     case 'offline':
       return [
@@ -326,9 +349,13 @@ export function laneSummary(
     case 'failed':
       return `Bloqueada por #${sequence} · ${head.command.lastError?.kind ?? 'erro'}${tail}`;
     case 'waiting-for-handler':
-      return `Bloqueada: ${head.command.type} sem handler${tail}`;
+      return head.eligibility.reason === 'newer-version'
+        ? `Bloqueada: ${head.command.type} v${head.command.version} é mais novo que o código${tail}`
+        : `Bloqueada: ${head.command.type} sem handler${tail}`;
     case 'waiting-for-lane':
       return `#${sequence} aguarda a faixa${tail}`;
+    case 'waiting-for-migration':
+      return `#${sequence} aguarda a migração${tail}`;
     case 'backoff':
       return `Nova tentativa de #${sequence} ${until(head.eligibility.nextAttemptAt, now)}${tail}`;
     case 'sending':

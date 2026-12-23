@@ -4,8 +4,13 @@ import type { ConnectivityMonitor } from '../connectivity/connectivity-monitor';
 import { ListenerSet } from '../shared/listener-set';
 import type { OfflineStorage } from '../storage/offline-storage';
 
+import {
+  CommandMigrator,
+  commandVersion,
+  definitionVersion,
+} from './command-migrator';
 import { CommandRegistry, type CommandDefinition } from './command-registry';
-import type { EngineInspection } from './inspection';
+import type { EngineInspection, WaitingReason } from './inspection';
 import {
   SyncEngine,
   type SyncOptions,
@@ -41,9 +46,11 @@ export type EngineEvent =
       error: unknown;
     }
   | {
-      type: 'discarded' | 'reopened' | 'waitingForHandler' | 'handlerAvailable';
+      type: 'discarded' | 'reopened' | 'handlerAvailable';
       command: Command;
     }
+  | { type: 'waitingForHandler'; command: Command; reason: WaitingReason }
+  | { type: 'migrated'; command: Command; fromVersion: number }
   | { type: 'syncError'; error: unknown };
 
 /** Rejection delivered to a sender when its queued command is discarded. */
@@ -76,6 +83,7 @@ export class OfflineEngine {
   readonly syncMode: 'automatic' | 'manual';
 
   private readonly registry: CommandRegistry;
+  private readonly migrator = new CommandMigrator();
   private readonly missingHandler: 'wait' | 'strict';
   private readonly synchronization: SyncEngine;
   private readonly listeners = new ListenerSet<[EngineEvent]>();
@@ -90,7 +98,7 @@ export class OfflineEngine {
       generateId: options.generateId ?? generateId,
     });
     this.registry = new CommandRegistry((type) => this.onRegistered(type));
-    this.queue.refreshHandlers((type) => Boolean(this.registry.get(type)));
+    this.queue.refreshHandlers((command) => this.canHandle(command));
     this.synchronization = new SyncEngine({
       queue: this.queue,
       registry: this.registry,
@@ -150,7 +158,7 @@ export class OfflineEngine {
       .then(async () => {
         const missing = this.queue
           .list()
-          .filter(({ type }) => !this.registry.get(type));
+          .filter((command) => !this.canHandle(command));
         if (this.missingHandler === 'strict' && missing.length) {
           const types = [...new Set(missing.map(({ type }) => type))];
           throw new Error(
@@ -158,11 +166,15 @@ export class OfflineEngine {
           );
         }
         for (const command of this.queue.getSnapshot().waitingForHandler) {
-          this.emit({ type: 'waitingForHandler', command });
+          this.emit({
+            type: 'waitingForHandler',
+            command,
+            reason: this.waitingReason(command),
+          });
         }
         await this.run(async () => {
           for (const command of this.queue.list()) {
-            await this.assignRegisteredLane(command);
+            await this.upgrade(command);
           }
         });
         this.synchronization.start();
@@ -239,6 +251,7 @@ export class OfflineEngine {
           nextAttemptAt: undefined,
         });
         this.emit({ type: 'reopened', command: this.queue.get(id)! });
+        await this.upgrade(this.queue.get(id)!);
         this.synchronization.triggerAutomatic();
       }
     });
@@ -285,16 +298,20 @@ export class OfflineEngine {
     await this.restore();
     return this.run(async () => {
       const wasEmpty = this.queue.list().length === 0;
-      const lane = this.registry.get(type)?.lane;
-      const command = await this.queue.enqueue(
-        type,
-        payload,
-        lane ? (value, id) => lane(value, { commandId: id }) : undefined,
-      );
+      const definition = this.registry.get(type);
+      const lane = definition?.lane;
+      const command = await this.queue.enqueue(type, payload, {
+        version: definition ? definitionVersion(definition) : 1,
+        lane: lane ? (value, id) => lane(value, { commandId: id }) : undefined,
+      });
       // Dispatch and discard wait for this operation, including waiter registration.
       onPersisted?.(command);
-      if (!this.registry.get(type)) {
-        this.emit({ type: 'waitingForHandler', command });
+      if (!definition) {
+        this.emit({
+          type: 'waitingForHandler',
+          command,
+          reason: 'missing-type',
+        });
       }
       if (this.syncMode === 'automatic') {
         this.synchronization.triggerAutomatic();
@@ -308,28 +325,87 @@ export class OfflineEngine {
   private onRegistered(type: string): void {
     const unblocked = this.queue
       .getSnapshot()
-      .waitingForHandler.filter((command) => command.type === type);
-    this.queue.refreshHandlers((kind) => Boolean(this.registry.get(kind)));
+      .waitingForHandler.filter(
+        (command) => command.type === type && this.canHandle(command),
+      );
+    this.queue.refreshHandlers((command) => this.canHandle(command));
     if (this.restoration) {
       void this.restoration
         .then(() =>
           this.run(async () => {
             for (const command of this.queue.list()) {
               if (command.type === type) {
-                await this.assignRegisteredLane(command);
+                await this.upgrade(command);
               }
             }
-            for (const command of unblocked) {
-              this.emit({
-                type: 'handlerAvailable',
-                command: this.queue.get(command.id) ?? command,
-              });
+            for (const { id } of unblocked) {
+              const command = this.queue.get(id);
+              if (command?.status === 'pending') {
+                this.emit({ type: 'handlerAvailable', command });
+              }
             }
             this.synchronization.triggerAutomatic();
           }),
         )
         .catch((error) => this.emit({ type: 'syncError', error }));
     }
+  }
+
+  /** Whether the running code can execute the command's stored format. */
+  private canHandle(command: Command): boolean {
+    const definition = this.registry.get(command.type);
+    return (
+      definition !== undefined &&
+      commandVersion(command) <= definitionVersion(definition)
+    );
+  }
+
+  private waitingReason(command: Command): WaitingReason {
+    return this.registry.get(command.type) ? 'newer-version' : 'missing-type';
+  }
+
+  /**
+   * Brings a stored command to its declared format: migrates the payload,
+   * then assigns the lane. Runs inside the engine's operation queue.
+   */
+  private async upgrade(stored: Command): Promise<void> {
+    const definition = this.registry.get(stored.type);
+    if (!definition) return;
+    try {
+      const plan = this.migrator.plan(stored, definition);
+      if (plan.status === 'newer') return;
+      if (plan.status === 'migrated') {
+        await this.queue.rewrite(stored.id, plan);
+        const command = this.queue.get(stored.id);
+        if (command) {
+          this.emit({ type: 'migrated', command, fromVersion: plan.from });
+        }
+      }
+    } catch (error) {
+      await this.failMigration(stored, error);
+      return;
+    }
+    const command = this.queue.get(stored.id);
+    if (command) {
+      await this.assignRegisteredLane(command);
+    }
+  }
+
+  /** Keeps a command that cannot migrate as a visible terminal failure. */
+  private async failMigration(command: Command, error: unknown): Promise<void> {
+    const { name, message } =
+      error instanceof Error ? error : new Error(String(error));
+    await this.queue.update(command.id, {
+      status: 'failed',
+      lastError: { name, message, kind: 'permanent' },
+      nextAttemptAt: undefined,
+    });
+    this.takeWaiter(command.id)?.reject(error);
+    this.emit({
+      type: 'failed',
+      command: this.queue.get(command.id) ?? command,
+      error,
+    });
   }
 
   private async assignRegisteredLane(command: Command): Promise<void> {

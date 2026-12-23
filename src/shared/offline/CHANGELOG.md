@@ -9,6 +9,15 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Adicionado
 
+- Versão do payload e migração por tipo (Fase 5,
+  [ADR-0010](./docs/adr/0010-formato-e-ciclo-de-vida-do-registro.md)):
+  `version` e `migrate` em `engine.define` e em `offline` do adaptador TanStack.
+  O comando gravado ganha `version`, e o motor regrava os comandos antigos ao
+  declarar o tipo. Eventos `migrated` e `CommandMigrationError`.
+- `waitingForHandler` e a elegibilidade `waiting-for-handler` trazem `reason`
+  (`missing-type` ou `newer-version`). Nova elegibilidade breve
+  `waiting-for-migration`.
+
 - Roadmap reorganizado a partir da Fase 5: fundamentos do registro primeiro
   (versão, validade, fila por usuário, relatório e idempotência), módulo de
   campo de referência e React Native como fase em aberto.

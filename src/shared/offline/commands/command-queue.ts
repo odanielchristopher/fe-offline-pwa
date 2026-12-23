@@ -25,6 +25,13 @@ export type StoredCommands = Readonly<{
   commands: readonly Command[];
 }>;
 
+/** Format and lane of a new command. */
+export type EnqueueOptions<P> = {
+  /** Payload format version. Defaults to 1. */
+  version?: number;
+  lane?: (payload: P, id: string) => string;
+};
+
 type CommandListener = (event: CommandEvent) => void;
 const bySequence = (left: Command, right: Command) =>
   left.sequence - right.sequence;
@@ -50,7 +57,7 @@ export class CommandQueue {
     sendingIds: [],
     waitingForHandler: [],
   };
-  private hasHandler: (type: string) => boolean = () => true;
+  private canHandle: (command: Command) => boolean = () => true;
 
   constructor(storage: OfflineStorage, options: CommandQueueOptions) {
     this.storage = storage;
@@ -69,18 +76,23 @@ export class CommandQueue {
     });
   }
 
-  /** Persists a new pending command before publishing it. */
+  /**
+   * Persists a new pending command before publishing it.
+   *
+   * @remarks
+   * The command records the payload format `version`, 1 unless given.
+   */
   async enqueue<P>(
     type: string,
     payload: P,
-    resolveLane?: (payload: P, id: string) => string,
+    options: EnqueueOptions<P> = {},
   ): Promise<Command<P>> {
     const encodedPayload = serializeRecord({ payload });
 
     return this.run(async () => {
       const id = this.generateId();
       const storedPayload = JSON.parse(encodedPayload).payload as P;
-      const lane = resolveLane?.(storedPayload, id);
+      const lane = options.lane?.(storedPayload, id);
       const command: Command<P> = {
         id,
         type,
@@ -90,6 +102,7 @@ export class CommandQueue {
         attempts: 0,
         createdAt: Date.now(),
         sequence: this.nextSequence,
+        version: options.version ?? 1,
       };
       if (
         this.get(command.id) ||
@@ -191,6 +204,28 @@ export class CommandQueue {
     });
   }
 
+  /**
+   * Replaces a stored command's payload in a newer format, keeping its identity.
+   *
+   * @remarks
+   * ID, sequence, lane and attempts stay the same. Ignored when the command no
+   * longer exists or is still at or above `version`. @internal
+   */
+  rewrite(id: string, changes: { payload: unknown; version: number }) {
+    return this.run(async () => {
+      const current = this.get(id);
+      if (current && (current.version ?? 1) < changes.version) {
+        const command = {
+          ...current,
+          payload: JSON.parse(serializeRecord(changes.payload)) as unknown,
+          version: changes.version,
+        };
+        await this.storage.set(this.collection, id, command);
+        this.replace(command);
+      }
+    });
+  }
+
   /** Observes changes. Returns a function that unsubscribes the listener. */
   subscribe = (listener: CommandListener): (() => void) => {
     return this.listeners.add(listener);
@@ -218,10 +253,14 @@ export class CommandQueue {
   }
 
   /** Updates the derived view when the engine's registry changes. @internal */
-  refreshHandlers(hasHandler: (type: string) => boolean): void {
-    this.hasHandler = hasHandler;
+  refreshHandlers(canHandle: (command: Command) => boolean): void {
+    this.canHandle = canHandle;
     const waitingForHandler = this.getWaiting(this.list());
-    if (waitingForHandler.length !== this.snapshot.waitingForHandler.length) {
+    const current = this.snapshot.waitingForHandler;
+    if (
+      waitingForHandler.length !== current.length ||
+      waitingForHandler.some((command, index) => command !== current[index])
+    ) {
       this.publish(this.list(), this.snapshot.sendingIds, {
         type: 'handlersChanged',
         waitingForHandler,
@@ -266,8 +305,7 @@ export class CommandQueue {
 
   private getWaiting(commands: readonly Command[]): readonly Command[] {
     return commands.filter(
-      (command) =>
-        command.status === 'pending' && !this.hasHandler(command.type),
+      (command) => command.status === 'pending' && !this.canHandle(command),
     );
   }
 

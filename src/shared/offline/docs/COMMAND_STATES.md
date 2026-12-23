@@ -3,14 +3,20 @@
 A fila mantém a ordem de sequência. O FIFO global é o padrão. Com faixas
 habilitadas, cada cabeça controla o avanço apenas da sua faixa.
 
-| Estado               | Onde aparece  | Transição                                                                        |
-| -------------------- | ------------- | -------------------------------------------------------------------------------- |
-| Pendente (`pending`) | Armazenamento | Entra após a gravação local. Envia quando houver conexão, handler e vez na fila. |
-| Aguardando handler   | Snapshot      | Abre a possibilidade de envio quando o tipo for registrado.                      |
-| Em backoff           | Armazenamento | Continua pendente e aguarda o prazo em `nextAttemptAt`.                          |
-| Enviando             | Memória       | `sendingIds` marca os comandos do transporte em curso.                           |
-| Falhou (`failed`)    | Armazenamento | A interface pode resolver com `retry(id)` ou `discard(id)`.                      |
-| Removido             | Eventos       | Sai por confirmação, descarte ou decisão da política de falhas da aplicação.     |
+| Estado               | Onde aparece  | Transição                                                                              |
+| -------------------- | ------------- | -------------------------------------------------------------------------------------- |
+| Pendente (`pending`) | Armazenamento | Entra após a gravação local. Envia quando houver conexão, handler e vez na fila.       |
+| Aguardando handler   | Snapshot      | Abre a possibilidade de envio quando o tipo, ou uma versão compatível, for registrado. |
+| Em backoff           | Armazenamento | Continua pendente e aguarda o prazo em `nextAttemptAt`.                                |
+| Enviando             | Memória       | `sendingIds` marca os comandos do transporte em curso.                                 |
+| Falhou (`failed`)    | Armazenamento | A interface pode resolver com `retry(id)` ou `discard(id)`.                            |
+| Removido             | Eventos       | Sai por confirmação, descarte ou decisão da política de falhas da aplicação.           |
+
+Aguardando handler tem dois motivos: `missing-type`, quando o tipo não foi
+declarado, e `newer-version`, quando o comando foi gravado numa versão do
+payload mais nova que a declarada. Ao declarar o tipo, o motor migra os
+comandos de versão anterior e os regrava antes de enviá-los. Uma migração que
+falha leva o comando a `failed`, sem tentativa de envio.
 
 Rede e falhas transitórias aumentam o contador do ciclo. Ao esgotar o
 orçamento, o comando fica terminal. `retry(id)` abre outro ciclo

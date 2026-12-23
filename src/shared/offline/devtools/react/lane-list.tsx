@@ -43,7 +43,12 @@ export function LaneList({
       a.head.command.sequence - b.head.command.sequence,
   );
   const blocked = sorted.filter(({ lane }) =>
-    ['failed', 'waiting-for-handler', 'waiting-for-lane'].includes(lane.state),
+    [
+      'failed',
+      'waiting-for-handler',
+      'waiting-for-lane',
+      'waiting-for-migration',
+    ].includes(lane.state),
   ).length;
   const retrying = sorted.filter(({ lane }) => lane.state === 'backoff').length;
   let visible = sorted;

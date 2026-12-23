@@ -33,6 +33,7 @@ const HISTORY_ACTIONS: Partial<
   retryScheduled: 'retry-scheduled',
   failed: 'failed',
   reopened: 'reopened',
+  migrated: 'migrated',
   discarded: 'discarded',
 };
 

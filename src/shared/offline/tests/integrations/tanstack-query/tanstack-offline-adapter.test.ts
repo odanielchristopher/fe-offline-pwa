@@ -269,6 +269,47 @@ describe('TanStackOfflineAdapter', () => {
     expect(command.type).toBe('users.remove');
   });
 
+  it('declares the payload version and migrations with the mutation', async () => {
+    const storage = new MemoryStorage();
+    await storage.set('commands', 'old-1', {
+      id: 'old-1',
+      type: 'users.create',
+      payload: { name: 'Ana Lima' },
+      status: 'pending',
+      attempts: 0,
+      createdAt: 0,
+      sequence: 1,
+    });
+    const { adapter, engine, connectivity, queryClient } = setup(
+      undefined,
+      storage,
+    );
+    const mutationFn = vi.fn<(user: { first: string }) => Promise<string>>(
+      async () => 'saved',
+    );
+    const adapted = adapter.mutationOptions({
+      mutationKey: ['users', 'create'],
+      mutationFn,
+      offline: {
+        confirmation: 'local',
+        version: 2,
+        migrate: { 1: (old: { name: string }) => ({ first: old.name }) },
+      },
+    });
+    const command = await queryClient
+      .getMutationCache()
+      .build(queryClient, adapted)
+      .execute({ first: 'Bia' });
+    expect(command.version).toBe(2);
+
+    connectivity.set('online');
+    await engine.sync();
+    expect(mutationFn.mock.calls.map(([payload]) => payload)).toEqual([
+      { first: 'Ana Lima' },
+      { first: 'Bia' },
+    ]);
+  });
+
   it('leaves the v1 snapshot with only legacy mutations while migrated writes are durable', async () => {
     onlineManager.setOnline(false);
     const persister = createPersister();

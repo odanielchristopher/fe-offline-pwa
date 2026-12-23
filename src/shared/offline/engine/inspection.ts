@@ -1,17 +1,34 @@
 import type { Command } from '../commands/command';
 import type { ConnectivityStatus } from '../connectivity/connectivity-monitor';
 
-/** The current scheduling gate for a command. */
+/**
+ * Why a pending command cannot be handled by the code that is running.
+ *
+ * @remarks
+ * `missing-type`: no definition was declared. `newer-version`: the command was
+ * stored by newer code than the declared definition, as after a rollback.
+ */
+export type WaitingReason = 'missing-type' | 'newer-version';
+
+/**
+ * The current scheduling gate for a command.
+ *
+ * @remarks
+ * `waiting-for-lane` and `waiting-for-migration` are brief: a definition was
+ * just declared and the engine is still assigning the lane or rewriting the
+ * stored payload.
+ */
 export type CommandEligibility =
   | { state: 'queued'; blockerId: string }
   | { state: 'backoff'; nextAttemptAt: number }
+  | { state: 'waiting-for-handler'; reason: WaitingReason }
   | {
       state:
         | 'ready'
         | 'sending'
         | 'failed'
-        | 'waiting-for-handler'
         | 'waiting-for-lane'
+        | 'waiting-for-migration'
         | 'offline'
         | 'paused'
         | 'inactive';

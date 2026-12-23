@@ -29,7 +29,9 @@ const entry = (
       ? { state, blockerId: 'head' }
       : state === 'backoff'
         ? { state, nextAttemptAt: 1 }
-        : { state },
+        : state === 'waiting-for-handler'
+          ? { state, reason: 'missing-type' }
+          : { state },
 });
 
 function inspection(commands: InspectedCommand[]): EngineInspection {

@@ -217,6 +217,7 @@ describe('OfflineEngine', () => {
     expect(events).toHaveBeenCalledWith({
       type: 'waitingForHandler',
       command: first,
+      reason: 'missing-type',
     });
     expect(events).toHaveBeenCalledWith({
       type: 'handlerAvailable',

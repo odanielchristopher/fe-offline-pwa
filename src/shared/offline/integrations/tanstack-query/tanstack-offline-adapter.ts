@@ -11,6 +11,7 @@ import type { Command } from '../../commands/command';
 import type {
   CommandContext,
   CommandDefinition,
+  CommandMigrations,
 } from '../../engine/command-registry';
 import { warnInDevelopment } from '../../engine/development-warning';
 import type { OfflineEngine } from '../../engine/offline-engine';
@@ -62,6 +63,10 @@ export type OfflineMutationOptions<
     confirmation?: C;
     type?: string;
     lane?: CommandDefinition<TVariables>['lane'];
+    /** Current payload format. Defaults to 1. */
+    version?: number;
+    /** Steps from each older payload version to the next one. */
+    migrate?: CommandMigrations;
   };
 };
 
@@ -183,6 +188,8 @@ export class TanStackOfflineAdapter<C extends OfflineConfirmation = 'server'> {
         mutationKey: native.mutationKey,
         meta: native.meta,
         lane: offline?.lane,
+        version: offline?.version,
+        migrate: offline?.migrate,
         execute: (payload: TVariables, commandContext: CommandContext) =>
           mutationFn(payload, { ...context, ...commandContext }),
       };

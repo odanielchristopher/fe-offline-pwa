@@ -24,10 +24,12 @@ dos valores e declara a durabilidade para os consumidores.
 Construída com `new CommandQueue(storage, { collection?, generateId })`.
 A coleção padrão é `commands`. Cada comando tem `id`, `type`, `payload`,
 `status`, `attempts`, `createdAt`, `sequence` e os campos opcionais
-`lane`, `lastError`, `retryAttempts` e `nextAttemptAt`.
+`version`, `lane`, `lastError`, `retryAttempts` e `nextAttemptAt`. Um registro
+sem `version` está na versão 1.
 
 - `restore()` lê os registros, ordena pela sequência e prepara a próxima.
-- `enqueue(type, payload)` grava e devolve um comando pendente.
+- `enqueue(type, payload, { version?, lane? })` grava e devolve um comando
+  pendente. `version` é 1 quando omitida.
 - `inspectStored()` lê somente a coleção de comandos do adaptador, em série com
   as operações da fila. Devolve `collection`, `durability` e `commands` em ordem
   de sequência. `getDurability()` consulta a garantia declarada pelo adaptador.
@@ -48,14 +50,17 @@ de vida de um comando.
 Configure armazenamento e monitor de conectividade no construtor. O gerador
 de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
 
-- `define({ type, execute, lane? })` registra uma definição por tipo.
-  `execute(payload, { commandId })` recebe a identidade persistida.
-  `lane(payload, { commandId })` seleciona a faixa como texto.
+- `define({ type, execute, lane?, version?, migrate? })` registra uma
+  definição por tipo. `execute(payload, { commandId })` recebe a identidade
+  persistida. `lane(payload, { commandId })` seleciona a faixa como texto.
+  `version` e `migrate` estão em [Versão do payload](#versão-do-payload-e-migração).
 - `restore()` restaura o armazenamento. O padrão `missingHandler: 'wait'`
   aguarda definições futuras. Em `strict`, a restauração rejeita se faltar
   um handler. Uma definição tardia pode preencher a faixa de um registro
   antigo ou criado antes de esse handler ser conhecido.
-- `enqueue(type, payload)` confirma ao gravar. `send<R>(type, payload)`
+- `enqueue(type, payload)` confirma ao gravar e registra a versão declarada
+  do tipo. Declare o tipo antes de enfileirar: sem declaração, o comando é
+  gravado na versão 1. `send<R>(type, payload)`
   grava primeiro e aguarda o resultado remoto.
 - `sync({ target? })` envia comandos elegíveis e compartilha a Promise entre
   chamadas simultâneas. A passagem termina quando não houver trabalho pronto.
@@ -73,11 +78,47 @@ de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
   avisa sobre mudanças desse snapshot.
 - `subscribe(listener)` observa `dispatched`, `completed`, `networkError`,
   `retryScheduled`, `failed`, `reopened`, `discarded`, `waitingForHandler`,
-  `handlerAvailable` e `syncError`. `dispatched` traz `attempt`, o número da
-  tentativa que começa. `reopened` sai de `retry(id)`. Em `completed`,
-  `awaited` informa se alguém aguardava a resposta nessa sessão.
+  `handlerAvailable`, `migrated` e `syncError`. `dispatched` traz `attempt`,
+  o número da tentativa que começa. `reopened` sai de `retry(id)`. Em
+  `completed`, `awaited` informa se alguém aguardava a resposta nessa sessão.
+  `waitingForHandler` traz `reason`: `missing-type` ou `newer-version`.
+  `migrated` traz o comando regravado e `fromVersion`.
 - `dispose()` cancela os timers e inscrições. Um envio que já iniciou ainda
   pode registrar seu resultado.
+
+#### Versão do payload e migração
+
+Quando o formato do payload de um tipo muda, declare a versão atual e a
+conversão de cada versão anterior para a seguinte
+([ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md)):
+
+```ts
+engine.define({
+  type: 'users.create',
+  version: 2,
+  migrate: { 1: (old: UserV1): UserV2 => splitName(old) },
+  execute: (user: UserV2) => api.createUser(user),
+});
+```
+
+- `migrate[n]` converte da versão `n` para a `n + 1`. O motor aplica os passos
+  em cadeia. Cada passo é puro e síncrono e devolve JSON.
+- A migração acontece quando o tipo é declarado, ou na restauração se ele já
+  estiver declarado. O motor regrava o comando com o payload novo e a versão
+  atual, mantendo ID, sequência, faixa e tentativas, e emite `migrated`. Um
+  tipo carregado sob demanda migra quando o seu módulo é aberto.
+- Se um passo falta, lança erro, devolve uma Promise ou devolve algo que não é
+  JSON, o comando vira falha terminal com `lastError.name` igual a
+  `CommandMigrationError` e `kind: 'permanent'`, e o payload antigo fica
+  intacto. O evento é `failed`, e quem aguarda recebe o
+  `CommandMigrationError`. `retry(id)` roda a migração de novo; `discard(id)`
+  remove o comando. A política `onTerminalFailure` não é consultada, porque ela
+  decide sobre respostas do servidor.
+- Um comando gravado numa versão mais nova que a declarada, como depois de
+  voltar a um deploy anterior, aguarda intacto com o motivo `newer-version`.
+  Em `missingHandler: 'strict'`, ele faz a restauração rejeitar.
+- A chave de idempotência não muda: o servidor recebe o mesmo `commandId` com
+  o corpo no formato novo ([receita](./IDEMPOTENCY.md)).
 
 #### Seleção, falhas e transporte
 
@@ -116,6 +157,8 @@ O tipo do comando usa os segmentos da chave unidos por pontos. Use
 `offline.type` para chaves com objetos, arrays ou colisões de nome. O registro
 usa a função declarada, com o `queryClient`, o `meta`, a chave e
 `commandId` no contexto. `offline.lane` registra o seletor de faixa.
+`offline.version` e `offline.migrate` declaram a versão do payload e as
+migrações, como em `engine.define`.
 
 A opção `offline.confirmation` substitui o padrão da instância. Em `'server'`,
 a mutation aguarda o resultado da API. Em `'local'`, resolve com
@@ -144,6 +187,9 @@ snapshot. Com seletor, devolve o valor calculado a partir dele.
 - `engine.inspect()` retorna o modo, a ordem, a conexão real, `paused` e
   a atividade do agendador. Cada entrada de `commands` contém o comando, a
   faixa efetiva, a presença do handler e a decisão de elegibilidade.
+  `waiting-for-handler` traz `reason` (`missing-type` ou `newer-version`).
+  `waiting-for-lane` e `waiting-for-migration` são breves: o tipo acabou de
+  ser declarado e o motor ainda atribui a faixa ou regrava o payload.
   `lane: null` significa fila global em FIFO ou a faixa padrão em modo por
   faixas. `queued` fornece o ID da cabeça e `backoff` fornece o prazo.
   `lanes` resume cada faixa como `{ lane, headId, commandIds, state }`, em

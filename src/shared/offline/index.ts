@@ -69,6 +69,7 @@ export {
 export {
   CommandQueue,
   type CommandQueueOptions,
+  type EnqueueOptions,
   type StoredCommands,
 } from './commands/command-queue';
 export type {
@@ -88,7 +89,9 @@ export {
 export type {
   CommandContext,
   CommandDefinition,
+  CommandMigrations,
 } from './engine/command-registry';
+export { CommandMigrationError } from './engine/command-migrator';
 export {
   TanStackOfflineAdapter,
   type OfflineConfirmation,
@@ -116,6 +119,7 @@ export type {
   EngineInspection,
   InspectedCommand,
   InspectedLane,
+  WaitingReason,
 } from './engine/inspection';
 export { SyncPauseSource } from './engine/sync-pause-source';
 export type { RetryOptions } from './engine/retry-policy';
