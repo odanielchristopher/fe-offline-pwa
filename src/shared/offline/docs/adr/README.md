@@ -19,6 +19,7 @@ explica **por que** o código é como é, o que o código sozinho não conta.
 | [0009](./0009-toda-escrita-passa-pela-fila.md)                 | Toda escrita passa pela fila                                     | Aceita |
 | [0010](./0010-formato-e-ciclo-de-vida-do-registro.md)          | Formato e ciclo de vida do registro                              | Aceita |
 | [0011](./0011-descarte-de-tipo-aposentado-respeita-a-faixa.md) | Descarte de tipo aposentado respeita a faixa                     | Aceita |
+| [0012](./0012-comando-vencido-so-pode-ser-descartado.md)       | Comando vencido só pode ser descartado                           | Aceita |
 
 ## Quando escrever uma ADR
 

@@ -3,7 +3,9 @@
 - **Status:** Aceita
 - **Data:** 2026-12-23
 - **Alterada por:** [ADR-0011](./0011-descarte-de-tipo-aposentado-respeita-a-faixa.md),
-  no descarte de tipos aposentados.
+  no descarte de tipos aposentados, e
+  [ADR-0012](./0012-comando-vencido-so-pode-ser-descartado.md), no reenvio de
+  comandos vencidos.
 
 ## Contexto
 
