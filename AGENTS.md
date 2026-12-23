@@ -18,6 +18,7 @@ Ao trabalhar dentro de `src/shared/offline`, leia também o guia do pacote:
 | `src/shared/lib/query-client.ts`               | Configuração da biblioteca nesta aplicação                          |
 | `src/modules/Companies/`, `src/modules/Users/` | Funcionalidades que consomem a biblioteca                           |
 | `src/shared/types/tanstack-query.ts`           | `Register` do TanStack: `meta` da biblioteca + campos da aplicação  |
+| `server/`                                      | API de demonstração: proxy idempotente à frente do `json-server`    |
 | `tests/browser/`                               | Cenários Playwright de comportamento offline real                   |
 | `tests/performance/`                           | Teste de carga do snapshot no IndexedDB                             |
 | `database.json`                                | Dados do `json-server`; alterado pelo uso local, não commitar à toa |
@@ -26,7 +27,7 @@ Ao trabalhar dentro de `src/shared/offline`, leia também o guia do pacote:
 
 ```bash
 pnpm install
-pnpm start:api      # json-server na porta 3001
+pnpm start:api      # API na 3001: proxy idempotente + json-server interno
 pnpm start:dev      # Vite na porta 3000
 pnpm build && pnpm preview   # necessário para testar Service Worker e boot offline
 pnpm test           # unitários

@@ -33,7 +33,7 @@ O TanStack Query mantém o cache de leitura das duas funcionalidades.
 
 ## Como executar
 
-Requisitos: Node.js 22+ e pnpm 10+.
+Requisitos: Node.js 22.18+ (roda a API em TypeScript sem compilar) e pnpm 10+.
 
 ```bash
 pnpm install
@@ -49,9 +49,14 @@ pnpm start:api
 pnpm start:dev
 ```
 
-A aplicação abre em `http://localhost:3000` e a API (`json-server`) responde em
-`http://localhost:3001`. Para testar o Service Worker e o boot offline, use a
-build de produção:
+A aplicação abre em `http://localhost:3000` e a API responde em
+`http://localhost:3001`: um proxy pequeno (`server/api.ts`) aplica a
+[receita de idempotência](./src/shared/offline/docs/IDEMPOTENCY.md#demonstração)
+e repassa as requisições ao `json-server`, que roda numa porta interna livre.
+Se a porta 3001 estiver ocupada, a API avisa e encerra; use `API_PORT` e ajuste
+`VITE_API_URL` no `.env`.
+
+Para testar o Service Worker e o boot offline, use a build de produção:
 
 ```bash
 pnpm build && pnpm preview
