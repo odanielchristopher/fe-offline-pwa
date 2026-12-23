@@ -25,7 +25,14 @@ export class CommandMigrationError extends Error {
 export type MigrationPlan =
   | { status: 'current' }
   | { status: 'newer' }
-  | { status: 'migrated'; payload: unknown; from: number; version: number };
+  | {
+      status: 'migrated';
+      type: string;
+      payload: unknown;
+      fromType: string;
+      from: number;
+      version: number;
+    };
 
 /** Payload format of a stored command. Records without the field are version 1. */
 export const commandVersion = (command: Command): number =>
@@ -36,25 +43,35 @@ export const definitionVersion = (definition: CommandDefinition): number =>
   definition.version ?? 1;
 
 /**
- * Converts a stored payload to its type's current version.
+ * Converts a stored command to its type's current name and version.
  *
  * @remarks
- * Pure: it neither reads nor writes storage. Runs the declared steps in order
- * and throws {@link CommandMigrationError} when a step is missing, throws,
+ * Pure: it neither reads nor writes storage. A command stored under a former
+ * name takes the definition's type, and its version continues in that type's
+ * chain. Runs the declared steps in order and throws {@link CommandMigrationError} when a step is missing, throws,
  * returns a promise or returns a value that is not JSON.
  */
 export class CommandMigrator {
   plan(command: Command, definition: CommandDefinition): MigrationPlan {
     const from = commandVersion(command);
     const target = definitionVersion(definition);
-    if (from === target) return { status: 'current' };
     if (from > target) return { status: 'newer' };
+    if (from === target && command.type === definition.type) {
+      return { status: 'current' };
+    }
 
     let payload = command.payload;
     for (let version = from; version < target; version += 1) {
       payload = this.step(command, definition, version, payload);
     }
-    return { status: 'migrated', payload, from, version: target };
+    return {
+      status: 'migrated',
+      type: definition.type,
+      payload,
+      fromType: command.type,
+      from,
+      version: target,
+    };
   }
 
   private step(

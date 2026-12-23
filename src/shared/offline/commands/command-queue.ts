@@ -205,18 +205,27 @@ export class CommandQueue {
   }
 
   /**
-   * Replaces a stored command's payload in a newer format, keeping its identity.
+   * Replaces a stored command's type and payload, keeping its identity.
    *
    * @remarks
    * ID, sequence, lane and attempts stay the same. Ignored when the command no
-   * longer exists or is still at or above `version`. @internal
+   * longer exists, or already has this type and a version at or above
+   * `version`. @internal
    */
-  rewrite(id: string, changes: { payload: unknown; version: number }) {
+  rewrite(
+    id: string,
+    changes: { type: string; payload: unknown; version: number },
+  ): Promise<void> {
     return this.run(async () => {
       const current = this.get(id);
-      if (current && (current.version ?? 1) < changes.version) {
+      if (
+        current &&
+        (current.type !== changes.type ||
+          (current.version ?? 1) < changes.version)
+      ) {
         const command = {
           ...current,
+          type: changes.type,
           payload: JSON.parse(serializeRecord(changes.payload)) as unknown,
           version: changes.version,
         };

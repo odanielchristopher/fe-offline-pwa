@@ -50,10 +50,12 @@ de vida de um comando.
 Configure armazenamento e monitor de conectividade no construtor. O gerador
 de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
 
-- `define({ type, execute, lane?, version?, migrate? })` registra uma
-  definição por tipo. `execute(payload, { commandId })` recebe a identidade
+- `define({ type, execute, lane?, version?, migrate?, replaces? })` registra
+  uma definição por tipo. `execute(payload, { commandId })` recebe a identidade
   persistida. `lane(payload, { commandId })` seleciona a faixa como texto.
-  `version` e `migrate` estão em [Versão do payload](#versão-do-payload-e-migração).
+  `version`, `migrate` e `replaces` estão em
+  [Versão do payload](#versão-do-payload-e-migração) e
+  [Tipos renomeados e aposentados](#tipos-renomeados-e-aposentados).
 - `restore()` restaura o armazenamento. O padrão `missingHandler: 'wait'`
   aguarda definições futuras. Em `strict`, a restauração rejeita se faltar
   um handler. Uma definição tardia pode preencher a faixa de um registro
@@ -78,11 +80,12 @@ de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
   avisa sobre mudanças desse snapshot.
 - `subscribe(listener)` observa `dispatched`, `completed`, `networkError`,
   `retryScheduled`, `failed`, `reopened`, `discarded`, `waitingForHandler`,
-  `handlerAvailable`, `migrated` e `syncError`. `dispatched` traz `attempt`,
+  `handlerAvailable`, `migrated`, `retired` e `syncError`. `dispatched` traz `attempt`,
   o número da tentativa que começa. `reopened` sai de `retry(id)`. Em
   `completed`, `awaited` informa se alguém aguardava a resposta nessa sessão.
   `waitingForHandler` traz `reason`: `missing-type` ou `newer-version`.
-  `migrated` traz o comando regravado e `fromVersion`.
+  `migrated` traz o comando regravado, `fromType` e `fromVersion`. `retired`
+  traz o comando e a ação aplicada.
 - `dispose()` cancela os timers e inscrições. Um envio que já iniciou ainda
   pode registrar seu resultado.
 
@@ -119,6 +122,49 @@ engine.define({
   Em `missingHandler: 'strict'`, ele faz a restauração rejeitar.
 - A chave de idempotência não muda: o servidor recebe o mesmo `commandId` com
   o corpo no formato novo ([receita](./IDEMPOTENCY.md)).
+
+#### Tipos renomeados e aposentados
+
+Um tipo **renomeado** declara os nomes antigos em `replaces`. Ao declarar o
+tipo, ou na restauração se ele já estiver declarado, o motor regrava os
+comandos dos nomes antigos com o tipo novo e aplica as migrações na mesma
+gravação. O evento é `migrated`, com `fromType`. A versão de um comando antigo
+continua na cadeia do tipo novo.
+
+```ts
+engine.define({
+  type: 'users.delete',
+  replaces: ['users.remove'],
+  execute: (id: string) => api.deleteUser(id),
+});
+```
+
+- Liste todos os nomes anteriores: `replaces` não segue renomeações em
+  cadeia.
+- Um tipo declarado com o próprio nome não é substituído. Se dois tipos
+  substituem o mesmo nome, vale o primeiro. Nos dois casos há um aviso em
+  desenvolvimento.
+
+Um tipo **aposentado** não existe mais no código. Ele é declarado na
+configuração do motor, com a ação para os comandos que ainda estão gravados:
+
+```ts
+new OfflineEngine({
+  storage,
+  connectivity,
+  retiredTypes: { 'users.archive': 'discard' },
+});
+```
+
+- Na restauração, `discard` remove o comando e `fail` o mantém como falha
+  terminal com `lastError.name` igual a `CommandRetiredError`. Os dois emitem
+  `retired`. Em `strict`, esses comandos não fazem a restauração rejeitar.
+- Uma falha de tipo aposentado segura a sua faixa até ser descartada.
+  `retry(id)` rejeita, porque não existe handler para enviá-la.
+- `enqueue` e `send` rejeitam um tipo aposentado, e `define` lança erro se o
+  tipo ou um nome em `replaces` estiver aposentado.
+- As duas declarações podem sair do código quando nenhum aparelho tiver mais
+  comandos antigos.
 
 #### Seleção, falhas e transporte
 
@@ -157,8 +203,8 @@ O tipo do comando usa os segmentos da chave unidos por pontos. Use
 `offline.type` para chaves com objetos, arrays ou colisões de nome. O registro
 usa a função declarada, com o `queryClient`, o `meta`, a chave e
 `commandId` no contexto. `offline.lane` registra o seletor de faixa.
-`offline.version` e `offline.migrate` declaram a versão do payload e as
-migrações, como em `engine.define`.
+`offline.version`, `offline.migrate` e `offline.replaces` declaram a versão do
+payload, as migrações e os nomes anteriores, como em `engine.define`.
 
 A opção `offline.confirmation` substitui o padrão da instância. Em `'server'`,
 a mutation aguarda o resultado da API. Em `'local'`, resolve com

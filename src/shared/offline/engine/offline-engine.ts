@@ -34,7 +34,15 @@ export type OfflineEngineOptions = {
   isNetworkError?: (error: unknown) => boolean;
   /** Defaults to crypto.randomUUID, with a time and counter fallback. */
   generateId?: () => string;
+  /**
+   * Types removed from the code and what to do with their stored commands at
+   * restoration: remove them, or keep them as terminal failures.
+   */
+  retiredTypes?: Readonly<Record<string, RetiredAction>>;
 };
+
+/** What restoration does with a stored command of a retired type. */
+export type RetiredAction = 'discard' | 'fail';
 
 /** Notifications for dispatch, outcomes and handler availability. */
 export type EngineEvent =
@@ -50,7 +58,13 @@ export type EngineEvent =
       command: Command;
     }
   | { type: 'waitingForHandler'; command: Command; reason: WaitingReason }
-  | { type: 'migrated'; command: Command; fromVersion: number }
+  | {
+      type: 'migrated';
+      command: Command;
+      fromType: string;
+      fromVersion: number;
+    }
+  | { type: 'retired'; command: Command; action: RetiredAction }
   | { type: 'syncError'; error: unknown };
 
 /** Rejection delivered to a sender when its queued command is discarded. */
@@ -60,6 +74,17 @@ export class CommandDiscardedError extends Error {
   constructor(commandId: string) {
     super(`Offline command "${commandId}" was discarded.`);
     this.name = 'CommandDiscardedError';
+    this.commandId = commandId;
+  }
+}
+
+/** Terminal failure recorded for a stored command of a retired type. */
+export class CommandRetiredError extends Error {
+  readonly commandId: string;
+
+  constructor(commandId: string, type: string) {
+    super(`Offline command "${commandId}" has the retired type "${type}".`);
+    this.name = 'CommandRetiredError';
     this.commandId = commandId;
   }
 }
@@ -85,6 +110,7 @@ export class OfflineEngine {
   private readonly registry: CommandRegistry;
   private readonly migrator = new CommandMigrator();
   private readonly missingHandler: 'wait' | 'strict';
+  private readonly retiredTypes: Readonly<Record<string, RetiredAction>>;
   private readonly synchronization: SyncEngine;
   private readonly listeners = new ListenerSet<[EngineEvent]>();
   private readonly waiters = new Map<string, Waiter>();
@@ -93,11 +119,21 @@ export class OfflineEngine {
 
   constructor(options: OfflineEngineOptions) {
     this.missingHandler = options.missingHandler ?? 'wait';
+    this.retiredTypes = { ...options.retiredTypes };
+    for (const [type, action] of Object.entries(this.retiredTypes)) {
+      if (action !== 'discard' && action !== 'fail') {
+        throw new RangeError(
+          `Retired offline command type "${type}" needs the action "discard" or "fail".`,
+        );
+      }
+    }
     this.syncMode = options.sync?.mode ?? 'automatic';
     this.queue = new CommandQueue(options.storage, {
       generateId: options.generateId ?? generateId,
     });
-    this.registry = new CommandRegistry((type) => this.onRegistered(type));
+    this.registry = new CommandRegistry((type) => this.onRegistered(type), {
+      retiredTypes: Object.keys(this.retiredTypes),
+    });
     this.queue.refreshHandlers((command) => this.canHandle(command));
     this.synchronization = new SyncEngine({
       queue: this.queue,
@@ -149,16 +185,26 @@ export class OfflineEngine {
    * Loads persistent commands once per engine and starts automatic sync if online.
    *
    * @remarks
-   * Strict mode rejects when any restored command has no registered handler.
+   * Commands of retired types are discarded or failed first. Strict mode
+   * rejects when any other restored command has no registered handler.
    * Declare the missing type and call restore again to recover.
    */
   restore(): Promise<void> {
     this.restoration ??= this.queue
       .restore()
       .then(async () => {
+        await this.run(async () => {
+          for (const command of this.queue.list()) {
+            await this.retire(command);
+          }
+        });
         const missing = this.queue
           .list()
-          .filter((command) => !this.canHandle(command));
+          .filter(
+            (command) =>
+              !this.registry.isRetired(command.type) &&
+              !this.canHandle(command),
+          );
         if (this.missingHandler === 'strict' && missing.length) {
           const types = [...new Set(missing.map(({ type }) => type))];
           throw new Error(
@@ -243,7 +289,13 @@ export class OfflineEngine {
   async retry(id: string): Promise<void> {
     await this.restore();
     await this.run(async () => {
-      if (this.queue.get(id)?.status === 'failed') {
+      const failed = this.queue.get(id);
+      if (failed && this.registry.isRetired(failed.type)) {
+        throw new Error(
+          `Offline command "${id}" has the retired type "${failed.type}" and can only be discarded.`,
+        );
+      }
+      if (failed?.status === 'failed') {
         await this.queue.update(id, {
           status: 'pending',
           lastError: undefined,
@@ -295,6 +347,9 @@ export class OfflineEngine {
     payload: P,
     onPersisted?: (command: Command<P>) => void,
   ): Promise<Command<P>> {
+    if (this.registry.isRetired(type)) {
+      throw new Error(`Offline command type "${type}" is retired.`);
+    }
     await this.restore();
     return this.run(async () => {
       const wasEmpty = this.queue.list().length === 0;
@@ -326,7 +381,9 @@ export class OfflineEngine {
     const unblocked = this.queue
       .getSnapshot()
       .waitingForHandler.filter(
-        (command) => command.type === type && this.canHandle(command),
+        (command) =>
+          this.registry.resolve(command.type)?.type === type &&
+          this.canHandle(command),
       );
     this.queue.refreshHandlers((command) => this.canHandle(command));
     if (this.restoration) {
@@ -334,7 +391,7 @@ export class OfflineEngine {
         .then(() =>
           this.run(async () => {
             for (const command of this.queue.list()) {
-              if (command.type === type) {
+              if (this.registry.resolve(command.type)?.type === type) {
                 await this.upgrade(command);
               }
             }
@@ -353,7 +410,7 @@ export class OfflineEngine {
 
   /** Whether the running code can execute the command's stored format. */
   private canHandle(command: Command): boolean {
-    const definition = this.registry.get(command.type);
+    const definition = this.registry.resolve(command.type);
     return (
       definition !== undefined &&
       commandVersion(command) <= definitionVersion(definition)
@@ -361,15 +418,42 @@ export class OfflineEngine {
   }
 
   private waitingReason(command: Command): WaitingReason {
-    return this.registry.get(command.type) ? 'newer-version' : 'missing-type';
+    return this.registry.resolve(command.type)
+      ? 'newer-version'
+      : 'missing-type';
+  }
+
+  /** Applies the configured action to a restored command of a retired type. */
+  private async retire(command: Command): Promise<void> {
+    const action = this.retiredTypes[command.type];
+    if (action === 'discard') {
+      await this.queue.remove(command.id);
+      this.emit({ type: 'retired', command, action });
+    } else if (action === 'fail') {
+      const { name, message } = new CommandRetiredError(
+        command.id,
+        command.type,
+      );
+      await this.queue.update(command.id, {
+        status: 'failed',
+        lastError: { name, message, kind: 'permanent' },
+        nextAttemptAt: undefined,
+      });
+      this.emit({
+        type: 'retired',
+        command: this.queue.get(command.id) ?? command,
+        action,
+      });
+    }
   }
 
   /**
-   * Brings a stored command to its declared format: migrates the payload,
-   * then assigns the lane. Runs inside the engine's operation queue.
+   * Brings a stored command to its declared format: renames a former type,
+   * migrates the payload, then assigns the lane. Runs inside the engine's
+   * operation queue.
    */
   private async upgrade(stored: Command): Promise<void> {
-    const definition = this.registry.get(stored.type);
+    const definition = this.registry.resolve(stored.type);
     if (!definition) return;
     try {
       const plan = this.migrator.plan(stored, definition);
@@ -378,7 +462,12 @@ export class OfflineEngine {
         await this.queue.rewrite(stored.id, plan);
         const command = this.queue.get(stored.id);
         if (command) {
-          this.emit({ type: 'migrated', command, fromVersion: plan.from });
+          this.emit({
+            type: 'migrated',
+            command,
+            fromType: plan.fromType,
+            fromVersion: plan.from,
+          });
         }
       }
     } catch (error) {

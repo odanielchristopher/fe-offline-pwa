@@ -52,6 +52,8 @@ describe('CommandMigrator', () => {
       migrator.plan(stored(), definition({ version: 3, migrate })),
     ).toEqual({
       status: 'migrated',
+      type: 'users.create',
+      fromType: 'users.create',
       from: 1,
       version: 3,
       payload: { first: 'Ana', last: 'Lima', active: true },
@@ -63,10 +65,34 @@ describe('CommandMigrator', () => {
       ),
     ).toEqual({
       status: 'migrated',
+      type: 'users.create',
+      fromType: 'users.create',
       from: 2,
       version: 3,
       payload: { first: 'A', last: 'B', active: true },
     });
+  });
+
+  it('renames a former type, with or without payload steps', () => {
+    expect(
+      migrator.plan(
+        stored({ type: 'users.add' }),
+        definition({ replaces: ['users.add'] }),
+      ),
+    ).toEqual({
+      status: 'migrated',
+      type: 'users.create',
+      fromType: 'users.add',
+      from: 1,
+      version: 1,
+      payload: { name: 'Ana Lima' },
+    });
+    expect(
+      migrator.plan(
+        stored({ type: 'users.add', version: 3 }),
+        definition({ version: 2, replaces: ['users.add'] }),
+      ),
+    ).toEqual({ status: 'newer' });
   });
 
   it('leaves current records alone and reports newer ones', () => {

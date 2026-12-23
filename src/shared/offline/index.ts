@@ -82,9 +82,11 @@ export type {
 } from './commands/command';
 export {
   CommandDiscardedError,
+  CommandRetiredError,
   OfflineEngine,
   type EngineEvent,
   type OfflineEngineOptions,
+  type RetiredAction,
 } from './engine/offline-engine';
 export type {
   CommandContext,

@@ -16,7 +16,12 @@ Aguardando handler tem dois motivos: `missing-type`, quando o tipo não foi
 declarado, e `newer-version`, quando o comando foi gravado numa versão do
 payload mais nova que a declarada. Ao declarar o tipo, o motor migra os
 comandos de versão anterior e os regrava antes de enviá-los. Uma migração que
-falha leva o comando a `failed`, sem tentativa de envio.
+falha leva o comando a `failed`, sem tentativa de envio. Um tipo que declara
+`replaces` também regrava os comandos dos nomes antigos com o seu tipo.
+
+Na restauração, os comandos de tipos aposentados (`retiredTypes`) são
+removidos ou vão para `failed`, conforme a ação configurada, antes de qualquer
+outra decisão.
 
 Rede e falhas transitórias aumentam o contador do ciclo. Ao esgotar o
 orçamento, o comando fica terminal. `retry(id)` abre outro ciclo

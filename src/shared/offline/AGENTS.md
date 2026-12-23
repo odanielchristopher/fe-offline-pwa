@@ -55,7 +55,7 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `engine/offline-engine.ts`          | Fachada: chamadores, eventos, registro, retry e descarte              |
 | `engine/sync-engine.ts`             | Orquestra uma passagem: selecionar, despachar, liquidar               |
 | `engine/eligibility-evaluator.ts`   | Elegibilidade de cada comando, para envio e para inspeção             |
-| `engine/command-migrator.ts`        | Converte o payload gravado até a versão declarada, sem gravar         |
+| `engine/command-migrator.ts`        | Converte o comando gravado até o nome e a versão declarados           |
 | `engine/sync-scheduler.ts`          | Gatilhos: fila, conexão, pausa, intervalo e fim do backoff            |
 | `engine/transport-dispatcher.ts`    | Chama o transporte e exige um resultado por ID                        |
 | `engine/retry-policy.ts`            | Classifica erros e decide entre backoff e falha terminal              |

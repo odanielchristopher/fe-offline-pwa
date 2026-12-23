@@ -179,6 +179,11 @@ export const EVENTS: Record<
   failed: { label: 'Falha terminal', icon: 'failed', tone: TONES.failed.text },
   reopened: { label: 'Reaberto', icon: 'reopened', tone: 'oq:text-mint' },
   migrated: { label: 'Migrado', icon: 'sync', tone: TONES.handler.text },
+  retired: {
+    label: 'Tipo aposentado',
+    icon: 'discarded',
+    tone: TONES.queued.text,
+  },
   discarded: {
     label: 'Descartado',
     icon: 'discarded',

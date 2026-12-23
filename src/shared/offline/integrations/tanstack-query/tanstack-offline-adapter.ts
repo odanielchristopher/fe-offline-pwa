@@ -67,6 +67,8 @@ export type OfflineMutationOptions<
     version?: number;
     /** Steps from each older payload version to the next one. */
     migrate?: CommandMigrations;
+    /** Former type names whose stored commands become this type. */
+    replaces?: readonly string[];
   };
 };
 
@@ -190,6 +192,7 @@ export class TanStackOfflineAdapter<C extends OfflineConfirmation = 'server'> {
         lane: offline?.lane,
         version: offline?.version,
         migrate: offline?.migrate,
+        replaces: offline?.replaces,
         execute: (payload: TVariables, commandContext: CommandContext) =>
           mutationFn(payload, { ...context, ...commandContext }),
       };

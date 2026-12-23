@@ -16,7 +16,7 @@ export type WaitingReason = 'missing-type' | 'newer-version';
  * @remarks
  * `waiting-for-lane` and `waiting-for-migration` are brief: a definition was
  * just declared and the engine is still assigning the lane or rewriting the
- * stored payload.
+ * stored type or payload.
  */
 export type CommandEligibility =
   | { state: 'queued'; blockerId: string }

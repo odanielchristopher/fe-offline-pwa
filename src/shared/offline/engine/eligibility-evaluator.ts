@@ -77,7 +77,7 @@ export class EligibilityEvaluator {
         lanes.set(lane, { headId: command.id, ids: [command.id] });
       }
 
-      const definition = this.registry.get(command.type);
+      const definition = this.registry.resolve(command.type);
       let eligibility: CommandEligibility;
       if (queue.sendingIds.includes(command.id)) {
         eligibility = { state: 'sending' };
@@ -89,7 +89,10 @@ export class EligibilityEvaluator {
         eligibility = { state: 'waiting-for-handler', reason: 'missing-type' };
       } else if (commandVersion(command) > definitionVersion(definition)) {
         eligibility = { state: 'waiting-for-handler', reason: 'newer-version' };
-      } else if (commandVersion(command) < definitionVersion(definition)) {
+      } else if (
+        command.type !== definition.type ||
+        commandVersion(command) < definitionVersion(definition)
+      ) {
         eligibility = { state: 'waiting-for-migration' };
       } else if (useLanes && definition.lane && command.lane === undefined) {
         eligibility = { state: 'waiting-for-lane' };

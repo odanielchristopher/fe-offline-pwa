@@ -12,6 +12,7 @@ export type InspectionEvent = Readonly<{
     | 'failed'
     | 'reopened'
     | 'migrated'
+    | 'retired'
     | 'discarded';
   commandId: string;
   commandSequence: number;

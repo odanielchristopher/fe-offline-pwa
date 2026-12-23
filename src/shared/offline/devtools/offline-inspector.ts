@@ -34,6 +34,7 @@ const HISTORY_ACTIONS: Partial<
   failed: 'failed',
   reopened: 'reopened',
   migrated: 'migrated',
+  retired: 'retired',
   discarded: 'discarded',
 };
 

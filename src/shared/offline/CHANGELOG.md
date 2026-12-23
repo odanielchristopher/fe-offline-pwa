@@ -14,6 +14,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   `version` e `migrate` em `engine.define` e em `offline` do adaptador TanStack.
   O comando gravado ganha `version`, e o motor regrava os comandos antigos ao
   declarar o tipo. Eventos `migrated` e `CommandMigrationError`.
+- Tipos renomeados e aposentados (Fase 5): `replaces` na declaração regrava
+  comandos de nomes antigos; `retiredTypes` no motor descarta ou falha os
+  comandos de tipos removidos na restauração, com o evento `retired` e
+  `CommandRetiredError`. `migrated` passa a trazer `fromType`.
 - `waitingForHandler` e a elegibilidade `waiting-for-handler` trazem `reason`
   (`missing-type` ou `newer-version`). Nova elegibilidade breve
   `waiting-for-migration`.

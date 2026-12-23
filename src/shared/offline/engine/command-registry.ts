@@ -23,24 +23,49 @@ export type CommandDefinition<P = unknown, R = unknown> = {
   version?: number;
   /** Steps from each older version to the next one. */
   migrate?: CommandMigrations;
+  /** Former names of this type. Their stored commands are rewritten as this type. */
+  replaces?: readonly string[];
   lane?: (payload: P, context: CommandContext) => string;
   execute: (payload: P, context: CommandContext) => R | Promise<R>;
 };
 
-/** Holds the first declaration of each type and reports new registrations. */
+/**
+ * Holds the first declaration of each type and reports new registrations.
+ *
+ * @remarks
+ * Resolves former names declared in `replaces` to the type that replaced
+ * them. A retired type can be neither declared nor replaced.
+ */
 export class CommandRegistry {
   private readonly definitions = new Map<string, CommandDefinition>();
+  private readonly replacements = new Map<string, string>();
+  private readonly retired: ReadonlySet<string>;
   private readonly onRegistered: (type: string) => void;
 
-  constructor(onRegistered: (type: string) => void) {
+  constructor(
+    onRegistered: (type: string) => void,
+    options: { retiredTypes?: Iterable<string> } = {},
+  ) {
     this.onRegistered = onRegistered;
+    this.retired = new Set(options.retiredTypes);
   }
 
   define<P, R>(definition: CommandDefinition<P, R>): void {
+    const { type } = definition;
     const version = positiveInteger(
       definition.version ?? 1,
-      `Version of offline command type "${definition.type}"`,
+      `Version of offline command type "${type}"`,
     );
+    for (const name of [type, ...(definition.replaces ?? [])]) {
+      if (this.retired.has(name)) {
+        throw new Error(
+          `Offline command type "${name}" is retired and cannot be declared or replaced.`,
+        );
+      }
+    }
+    if (definition.replaces?.includes(type)) {
+      throw new Error(`Offline command type "${type}" cannot replace itself.`);
+    }
     const existing = this.get(definition.type);
     if (existing) {
       if (existing.execute !== definition.execute) {
@@ -59,11 +84,48 @@ export class CommandRegistry {
         `Offline command type "${definition.type}" has no migration from version ${missing.join(', ')}. Commands stored in those versions will fail.`,
       );
     }
-    this.definitions.set(definition.type, definition as CommandDefinition);
-    this.onRegistered(definition.type);
+    if (this.replacements.has(type)) {
+      warnInDevelopment(
+        `Offline command type "${type}" is declared, so it no longer resolves to "${this.replacements.get(type)}".`,
+      );
+    }
+    for (const former of definition.replaces ?? []) {
+      const owner = this.definitions.has(former)
+        ? former
+        : this.replacements.get(former);
+      if (owner) {
+        warnInDevelopment(
+          `Offline command type "${former}" already resolves to "${owner}"; "${type}" does not replace it.`,
+        );
+      } else {
+        this.replacements.set(former, type);
+      }
+    }
+    this.definitions.set(type, definition as CommandDefinition);
+    this.onRegistered(type);
   }
 
+  /** The definition declared with exactly this type. */
   get(type: string): CommandDefinition | undefined {
     return this.definitions.get(type);
+  }
+
+  /**
+   * The definition that handles a stored type: its own, or the one that
+   * replaced it.
+   */
+  resolve(type: string): CommandDefinition | undefined {
+    const replacement = this.replacements.get(type);
+    return (
+      this.definitions.get(type) ??
+      (replacement === undefined
+        ? undefined
+        : this.definitions.get(replacement))
+    );
+  }
+
+  /** Whether the engine was configured to retire this type. */
+  isRetired(type: string): boolean {
+    return this.retired.has(type);
   }
 }

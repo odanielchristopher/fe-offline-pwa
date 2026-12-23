@@ -310,6 +310,35 @@ describe('TanStackOfflineAdapter', () => {
     ]);
   });
 
+  it('declares former type names with the mutation', async () => {
+    const storage = new MemoryStorage();
+    await storage.set('commands', 'old-1', {
+      id: 'old-1',
+      type: 'users.remove',
+      payload: 'user-1',
+      status: 'pending',
+      attempts: 0,
+      createdAt: 0,
+      sequence: 1,
+    });
+    const { adapter, engine, connectivity } = setup(undefined, storage);
+    const mutationFn = vi.fn<(id: string) => Promise<string>>(
+      async () => 'deleted',
+    );
+    adapter.mutationOptions({
+      mutationKey: ['users', 'delete'],
+      mutationFn,
+      offline: { replaces: ['users.remove'] },
+    });
+
+    connectivity.set('online');
+    await engine.sync();
+    expect(mutationFn).toHaveBeenCalledExactlyOnceWith(
+      'user-1',
+      expect.objectContaining({ commandId: 'old-1' }),
+    );
+  });
+
   it('leaves the v1 snapshot with only legacy mutations while migrated writes are durable', async () => {
     onlineManager.setOnline(false);
     const persister = createPersister();
