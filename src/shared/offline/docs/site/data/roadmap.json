@@ -1,6 +1,6 @@
 {
   "current": 5,
-  "summary": "Motor offline genérico para aplicações web: registra escritas feitas sem conexão, mostra o que está pendente, envia quando possível e mantém os dados já obtidos.",
+  "summary": "Motor offline genérico para aplicações web, do CRUD simples à aplicação de campo: registra escritas feitas sem conexão, mostra o que está pendente, envia quando possível e mantém os dados já obtidos.",
   "phases": [
     {
       "id": 0,
@@ -119,71 +119,134 @@
     },
     {
       "id": 5,
-      "name": "Dependências e IDs temporários",
+      "name": "Fundamentos do registro",
       "status": "planned",
-      "problem": "Um comando pode depender de outro, e IDs criados offline precisam virar os do servidor.",
+      "problem": "O comando gravado não tem versão, validade nem dono, e o servidor não tem uma receita para não aplicar duas vezes o mesmo comando.",
       "items": [
-        "Comandos declaram dependências",
-        "IdMapper troca IDs temporários nos comandos seguintes"
+        "Versão do payload e migrações por tipo",
+        "Validade opcional, com ação declarada e evento",
+        "Fila separada por usuário e limpeza durável",
+        "sync() devolve o relatório da passagem",
+        "Receita de idempotência no servidor, demonstrada com Playwright",
+        "Núcleo compila sem os tipos do DOM; gerador de IDs explícito",
+        "Nasce o módulo de campo: Vistorias"
       ]
     },
     {
       "id": 6,
-      "name": "Projeções otimistas",
+      "name": "Assunto, edição e compactação",
       "status": "planned",
-      "problem": "Itens criados offline não aparecem nas listas antes do envio.",
+      "problem": "A aplicação não consegue perguntar se um registro tem pendências, nem corrigir um comando antes do envio.",
       "items": [
-        "Handler descreve o efeito do comando pendente",
-        "Adaptador de leitura aplica a projeção",
-        "Dado do servidor substitui a projeção"
+        "Assunto declarado no tipo; faixa derivada dele",
+        "Consultar e descartar por assunto",
+        "Editar o payload de um comando não enviado",
+        "Compactação opcional por tipo"
       ]
     },
     {
       "id": 7,
-      "name": "Pré-carga de dados",
+      "name": "Dependências e IDs temporários",
       "status": "planned",
-      "problem": "Offline só existe o que o usuário já visitou.",
+      "problem": "Um comando pode depender de outro, e IDs criados offline precisam virar os do servidor.",
       "items": [
-        "Download paginado e retomável",
-        "Estimativa de espaço e validade"
+        "Comandos declaram dependências, apoiados no assunto",
+        "IdMapper troca IDs temporários nos comandos seguintes"
       ]
     },
     {
       "id": 8,
+      "name": "Leitura e projeções otimistas",
+      "status": "planned",
+      "problem": "A leitura é a v1 por padrão, com snapshot de custo linear, e itens criados offline não aparecem nas listas.",
+      "items": [
+        "Definir o papel da v1 na leitura",
+        "Handler descreve o efeito do comando pendente",
+        "Adaptador de leitura aplica a projeção"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Lote completo e grupos",
+      "status": "planned",
+      "problem": "O lote leva no máximo uma cabeça por faixa, e alguns servidores julgam juntos comandos que nasceram juntos.",
+      "items": [
+        "Vários comandos de uma faixa no mesmo lote, em ordem",
+        "Grupos enviados juntos",
+        "ADR sobre falha parcial no lote"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "Empacotamento prévio e campo de referência",
+      "status": "planned",
+      "problem": "O pacote só é consumido de dentro deste repositório, e o perfil de campo ainda não tem um exemplo completo.",
+      "items": [
+        "Build ESM e .d.ts, consumível por outro repositório",
+        "Módulo de campo cobre as Fases 5 a 9"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "Anexos",
+      "status": "planned",
+      "problem": "Arquivos e fotos não cabem no payload dos comandos.",
+      "items": [
+        "Porta BlobStore, sem supor o Blob do navegador",
+        "Envio em duas fases, com o mesmo ID"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "Pré-carga de dados",
+      "status": "planned",
+      "problem": "Offline só existe o que o usuário já visitou.",
+      "items": [
+        "Registro dos pacotes baixados",
+        "Download paginado e retomável, espaço e validade",
+        "\"Está disponível offline?\" e busca nos dados baixados"
+      ]
+    },
+    {
+      "id": 13,
       "name": "Conflitos",
       "status": "planned",
       "problem": "Cliente e servidor podem ter mudado o mesmo dado.",
       "items": ["ConflictPolicy: servidor vence, cliente vence ou manual"]
     },
     {
-      "id": 9,
-      "name": "Anexos",
-      "status": "planned",
-      "problem": "Arquivos e fotos não cabem no payload dos comandos.",
-      "items": ["Porta BlobStore", "Envio em duas fases"]
-    },
-    {
-      "id": 10,
+      "id": 14,
       "name": "Coordenação entre abas",
       "status": "planned",
       "problem": "Duas abas sincronizando ao mesmo tempo duplicam envios.",
-      "items": ["Uma aba sincroniza por vez (Web Locks ou BroadcastChannel)"]
+      "items": ["Uma aba sincroniza por vez, por uma porta portátil"]
     },
     {
-      "id": 11,
+      "id": 15,
       "name": "Publicação",
       "status": "planned",
       "problem": "O pacote ainda vive dentro da aplicação de demonstração.",
       "items": [
         "Núcleo, adaptadores e integrações em pacotes",
-        "Build ESM e .d.ts",
-        "Destino da v1"
+        "Peer dependencies, SemVer e licença",
+        "Sem import.meta.env.DEV",
+        "Validação pela adoção de um projeto real"
+      ]
+    },
+    {
+      "id": 16,
+      "name": "React Native",
+      "status": "open",
+      "problem": "Depende de um projeto que precise dela.",
+      "items": [
+        "Adaptadores de armazenamento, conectividade e ciclo de vida do app",
+        "Adaptadores TanStack e React reaproveitados",
+        "Inspeção pela API; o painel continua web"
       ]
     }
   ],
   "questions": [
-    "Nome do pacote e se a evolução continua neste repositório (Fase 11).",
-    "A v1 será removida ou distribuída como adaptador legado (Fase 11)?",
-    "Como versionar e migrar payloads e tipos de comando gravados."
+    "Nome do pacote e se a evolução continua neste repositório (Fase 15).",
+    "A v1 vira o adaptador de leitura, adaptador legado ou é removida (Fase 8)?"
   ]
 }

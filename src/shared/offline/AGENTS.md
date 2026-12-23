@@ -145,4 +145,5 @@ navegador com `pnpm exec playwright install chromium`.
 - [Arquitetura e fluxos](./docs/ARCHITECTURE.md);
 - [Estados do comando](./docs/COMMAND_STATES.md);
 - [Limitações](./docs/LIMITATIONS.md);
+- [Idempotência no servidor](./docs/IDEMPOTENCY.md);
 - [Estratégia de testes](./docs/TESTING.md).

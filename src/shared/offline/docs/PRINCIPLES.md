@@ -107,16 +107,28 @@ construtor e hooks como adaptadores finos (ver
 Comportamento offline é afirmado com testes, incluindo cenários de navegador
 reais. Custos, como o de gravação, são medidos antes de virar argumento.
 
+### 10. Simples por padrão
+
+O pacote serve tanto a um CRUD simples quanto a uma aplicação de campo, e o
+caso simples não paga pela complexidade do outro.
+
+- Toda capacidade nova é uma estratégia opcional, desligada por padrão.
+- A **receita mínima** (armazenamento, declaração de um tipo e o adaptador da
+  biblioteca usada) é fixada por um teste e não cresce entre as fases.
+- Uma opção só existe se a aplicação de referência precisa dela. Duas opções
+  que expressam a mesma escolha viram uma só.
+
 ## Decisões de direção
 
 Escolhas que orientam o desenho das próximas fases:
 
-| Tema              | Decisão                                                                                                                                                   |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unidade da fila   | **Comando semântico:** um tipo estável e o payload da operação (por exemplo, as variáveis de uma mutation). Nunca uma requisição HTTP crua.               |
-| Envio ao servidor | **Endpoints da própria aplicação**, um comando por chamada, sem exigir nada do backend. Envio em lote é uma estratégia opcional, adicionada depois.       |
-| Leitura offline   | **Respostas já obtidas + projeção da fila sobre elas.** Pré-carga explícita de conjuntos de dados vem em uma fase posterior, sobre o mesmo armazenamento. |
-| Plataforma        | **Web primeiro, núcleo portátil:** APIs do navegador só entram por portas, deixando outras plataformas possíveis depois.                                  |
+| Tema               | Decisão                                                                                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unidade da fila    | **Comando semântico:** um tipo estável e o payload da operação (por exemplo, as variáveis de uma mutation). Nunca uma requisição HTTP crua.                                                      |
+| Envio ao servidor  | **Endpoints da própria aplicação**, um comando por chamada, sem exigir nada do backend. Envio em lote é uma estratégia opcional, adicionada depois.                                              |
+| Leitura offline    | **Respostas já obtidas + projeção da fila sobre elas.** Pré-carga explícita de conjuntos de dados vem em uma fase posterior, sobre o mesmo armazenamento.                                        |
+| Caminho da escrita | **Toda escrita passa pela fila**, mesmo online, e sai pelo mesmo motor ([ADR-0009](./adr/0009-toda-escrita-passa-pela-fila.md)).                                                                 |
+| Plataforma         | **Web primeiro, núcleo portátil:** APIs do navegador só entram por portas. A partir da Fase 5, o núcleo compila sem os tipos do DOM, e React Native fica possível por adaptadores de plataforma. |
 
 ## Lições de soluções anteriores
 

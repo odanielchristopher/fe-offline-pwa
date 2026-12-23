@@ -20,6 +20,30 @@ offline construídas em sistemas reais tendem a ficar acopladas ao próprio
 domínio. O objetivo é reunir o que é genérico desse tipo de solução em um
 pacote que reduza o tempo de construção do próximo sistema offline.
 
+## Dois perfis de uso
+
+O pacote serve a dois perfis, e nenhum deles paga pelo outro:
+
+- **Simples:** um CRUD que precisa aceitar escritas sem conexão. Usa a fila,
+  o envio padrão e os adaptadores prontos, com a configuração mínima.
+- **Campo:** uma aplicação usada sem rede por longos períodos, com pacotes de
+  dados baixados, anexos, aparelhos compartilhados e lotes que o servidor julga
+  em conjunto.
+
+Toda capacidade nova entra como estratégia opcional, desligada por padrão. A
+**receita mínima** de um CRUD simples é fixada por teste e não muda entre as
+fases (ver [princípio 10](./PRINCIPLES.md#10-simples-por-padrão)).
+
+## Demonstração como referência
+
+A demonstração exercita os dois perfis. Usuários representa o perfil simples.
+A partir da Fase 5, um **módulo de campo**, Vistorias, cresce junto com o pacote: cada fase
+acrescenta a ele o caso que exercita, em vez de construí-lo inteiro no fim. O
+módulo usa um domínio genérico e serve de prova de que o perfil de campo cabe
+na API sem regras de domínio no pacote.
+
+A validação final, antes da publicação, é a adoção por um projeto real.
+
 ## Como ler as fases
 
 | Status          | Significado                                         |
@@ -114,69 +138,155 @@ e `reopened` em vez de o inspetor deduzi-los. O painel ganhou a visão por
 faixas, a trilha com começo e fim, layouts para tablet e celular e estilo
 próprio ([ADR-0008](./adr/0008-estilo-do-devtools-com-tailwind-isolado.md)).
 
-### Fase 5 — Dependências e IDs temporários ⏳
+### Ordem a partir da Fase 5
 
-- Comandos declaram de quais outros dependem;
+O que muda o formato do comando gravado vem primeiro. Depois que o pacote
+estiver em aparelhos de usuários, cada mudança desse formato exige migrar
+dados que estão nos dispositivos. As fases seguintes acrescentam capacidades
+sobre um registro já estável.
+
+### Fase 5 — Fundamentos do registro ⏳
+
+**Problema:** o comando gravado não tem versão, validade nem dono, e o servidor
+não tem uma receita para não aplicar duas vezes o mesmo comando.
+
+- **Versão e migração:** cada tipo declara a versão do payload e as migrações
+  das versões anteriores, aplicadas na restauração. Comandos órfãos seguem a
+  [ADR-0004](./adr/0004-comandos-sem-handler.md);
+- **validade:** idade máxima opcional, global ou por tipo, com ação declarada
+  (descartar ou reter com aviso) e um evento observável;
+- **fila por usuário:** o armazenamento é separado por um identificador do
+  dono, e uma limpeza durável apaga fila e dados ligados a ele;
+- **relatório da passagem:** `sync()` devolve o resumo do que foi enviado, do
+  que falhou e de como cada falha foi classificada;
+- **idempotência:** a [receita do servidor](./IDEMPOTENCY.md) documentada e
+  demonstrada. A demonstração ganha um servidor pequeno à frente do
+  json-server (que não aceita middlewares) e um cenário Playwright que derruba
+  a resposta de propósito e mostra que o reenvio não duplica;
+- **portabilidade verificada:** o núcleo compila sem os tipos do DOM, e o
+  gerador de IDs é uma escolha explícita: o padrão atual cai para data e
+  contador quando `crypto.randomUUID` não existe, e esse ID não é único entre
+  aparelhos;
+- o módulo de campo, **Vistorias** (locais, itens de checklist e fotos), nasce
+  com a fila separada por usuário.
+
+### Fase 6 — Assunto, edição e compactação ⏳
+
+**Problema:** a aplicação não consegue perguntar se um registro tem
+pendências, nem corrigir um comando antes do envio, e cada edição do mesmo
+registro vira um comando.
+
+- O tipo declara o **assunto** do comando (a entidade que ele altera). A faixa
+  pode ser derivada do assunto, sem uma segunda declaração;
+- consultar e descartar comandos por assunto;
+- editar o payload de um comando ainda não enviado. Um comando que já teve
+  tentativa recebe um novo ID, para a idempotência continuar correta;
+- compactação opcional por tipo: substituir, combinar com uma função da
+  aplicação ou manter todos (padrão).
+
+### Fase 7 — Dependências e IDs temporários ⏳
+
+- Comandos declaram de quais outros dependem, apoiados no assunto;
 - `IdMapper` troca IDs temporários pelos do servidor nos comandos seguintes;
 - dispensável, em boa parte, se a API aceitar IDs gerados no cliente.
 
-### Fase 6 — Projeções otimistas ⏳
+### Fase 8 — Leitura e projeções otimistas ⏳
 
-- O handler descreve o efeito de um comando pendente sobre os dados lidos;
+**Problema:** a camada de leitura é hoje a v1 por padrão, e o seu snapshot
+único tem custo linear de gravação. Projeções e pré-carga dependem de uma
+leitura definida.
+
+- Definir o papel da v1 na leitura (resolve a pergunta em aberto sobre o
+  destino da v1);
+- o handler descreve o efeito de um comando pendente sobre os dados lidos;
 - o adaptador de leitura aplica a projeção: itens criados ou alterados offline
   aparecem nas listas antes do envio;
 - regra: a projeção nunca reimplementa regras do servidor; após a sincronização,
   o dado do servidor substitui a projeção.
 
-### Fase 7 — Pré-carga de dados ⏳
+### Fase 9 — Lote completo e grupos ⏳
+
+**Problema:** o lote leva no máximo uma cabeça por faixa, e alguns servidores
+precisam julgar juntos comandos que nasceram juntos.
+
+- Opção de enviar vários comandos de uma faixa no mesmo lote, em ordem;
+- grupos: comandos enfileirados juntos são enviados juntos;
+- ADR sobre falha parcial: o que acontece com os comandos seguintes de uma
+  faixa quando um item do lote falha.
+
+### Fase 10 — Empacotamento prévio e campo de referência ⏳
+
+- Build ESM com `.d.ts`, consumível por outro repositório sem publicação;
+- o módulo de campo cobre fila por usuário, assunto, dependências, projeções e
+  lote, e vira o exemplo de configuração do perfil de campo.
+
+### Fase 11 — Anexos ⏳
+
+Vem antes da pré-carga porque pacotes de dados também baixam arquivos.
+
+- Porta `BlobStore` para arquivos e fotos, separados do payload dos comandos.
+  O contrato não supõe `Blob` do navegador, para caber em outras plataformas;
+- envio em duas fases: comando primeiro, arquivo depois, com o mesmo ID.
+
+### Fase 12 — Pré-carga de dados ⏳
 
 - Baixar, enquanto há conexão, os conjuntos de dados que o usuário precisará
   offline (a v1 só tem o que já foi visitado);
-- download paginado e retomável, estimativa de espaço e validade dos dados.
+- registro dos pacotes baixados, download paginado e retomável, estimativa de
+  espaço e validade dos dados;
+- consultas para a aplicação: "este item está disponível offline?" e filtro
+  ou busca sobre os dados baixados.
 
-### Fase 8 — Conflitos ⏳
+### Fase 13 — Conflitos ⏳
 
 - Estratégia `ConflictPolicy`: servidor vence, cliente vence ou resolução
   manual pela interface; a regra de domínio é da aplicação.
 
-### Fase 9 — Anexos ⏳
+### Fase 14 — Coordenação entre abas ⏳
 
-- Porta `BlobStore` para arquivos e fotos, separados do payload dos comandos;
-- envio em duas fases: comando primeiro, arquivo depois.
+- Apenas uma aba sincroniza por vez (Web Locks ou BroadcastChannel), por meio
+  de uma porta que outras plataformas podem implementar sem efeito.
 
-### Fase 10 — Coordenação entre abas ⏳
-
-- Apenas uma aba sincroniza por vez (Web Locks ou BroadcastChannel).
-
-### Fase 11 — Publicação ⏳
+### Fase 15 — Publicação ⏳
 
 - Separar núcleo, adaptadores de plataforma e de integração em pacotes;
-- build ESM, declarações `.d.ts` e _peer dependencies_;
-- remover a v1 (ou mantê-la como adaptador legado) e `import.meta.env.DEV`;
-- publicação como biblioteca independente.
+- _peer dependencies_, versionamento semântico, licença e política de suporte;
+- remover `import.meta.env.DEV` e, conforme a Fase 8, a v1;
+- publicação como biblioteca independente, validada pela adoção de um projeto
+  real.
+
+### Fase 16 — React Native ❔
+
+Depende de um projeto que precise dela.
+
+- Adaptadores de plataforma: armazenamento (SQLite ou equivalente),
+  conectividade e ciclo de vida do app (sincronizar ao voltar ao primeiro
+  plano);
+- os adaptadores TanStack e React existentes valem também no React Native;
+- o painel do DevTools é web; no React Native, a API de inspeção continua
+  disponível para uma ferramenta própria.
 
 ## Decisões tomadas
 
 Registradas em [PRINCIPLES.md](./PRINCIPLES.md#decisões-de-direção) e nas ADRs:
 
 - a fila guarda **comandos semânticos**, não requisições HTTP;
+- **toda escrita passa pela fila**, mesmo online
+  ([ADR-0009](./adr/0009-toda-escrita-passa-pela-fila.md));
 - o envio padrão usa os **endpoints da própria aplicação**; lote é opcional;
 - a leitura offline usa **respostas já obtidas e projeções**; pré-carga vem
   depois;
-- **web primeiro, com núcleo portátil**.
+- **web primeiro, com núcleo portátil** verificado a partir da Fase 5;
+- **simples por padrão:** o perfil de campo não muda a receita mínima.
 
 ## Perguntas em aberto
 
 Resolva cada pergunta quando o trabalho correspondente exigir uma decisão.
 
-1. **Nome e distribuição (Fase 11):** nome do pacote e se a evolução continua
+1. **Nome e distribuição (Fase 15):** nome do pacote e se a evolução continua
    neste repositório ou em um monorepo próprio.
-2. **Destino da v1 (Fase 11):** a API v1 será removida ou distribuída como
-   adaptador legado?
-3. **Formato do payload e comandos órfãos:** como versionar e migrar
-   payloads e tipos gravados quando uma operação muda, é renomeada ou removida.
-   Ponto de partida na [ADR-0004](./adr/0004-comandos-sem-handler.md): avisos
-   em desenvolvimento, idade máxima configurável e migração de tipos.
+2. **Destino da v1 (Fase 8):** a v1 vira o adaptador de leitura, é distribuída
+   como adaptador legado ou é removida?
 
 ## Como trabalhar em uma fase
 
@@ -185,7 +295,9 @@ Resolva cada pergunta quando o trabalho correspondente exigir uma decisão.
 2. atualize o status da fase neste arquivo;
 3. implemente com testes unitários; cenários de navegador quando houver
    comportamento offline real;
-4. atualize [API](./API.md), [Arquitetura](./ARCHITECTURE.md),
+4. confirme que a receita mínima continua igual e acrescente ao módulo de
+   campo o caso que a fase exercita;
+5. atualize [API](./API.md), [Arquitetura](./ARCHITECTURE.md),
    [Limitações](./LIMITATIONS.md), o [glossário](./GLOSSARY.md) e o
    [CHANGELOG](../CHANGELOG.md);
-5. marque a fase como concluída só com tudo isso entregue.
+6. marque a fase como concluída só com tudo isso entregue.

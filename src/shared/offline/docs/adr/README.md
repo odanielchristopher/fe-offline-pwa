@@ -16,6 +16,7 @@ explica **por que** o código é como é, o que o código sozinho não conta.
 | [0006](./0006-sincronizacao-por-faixas.md)                | Sincronização com FIFO global ou por faixa                       | Aceita |
 | [0007](./0007-inspecao-do-motor.md)                       | Inspeção do motor e DevTools                                     | Aceita |
 | [0008](./0008-estilo-do-devtools-com-tailwind-isolado.md) | Estilo do DevTools com Tailwind isolado                          | Aceita |
+| [0009](./0009-toda-escrita-passa-pela-fila.md)            | Toda escrita passa pela fila                                     | Aceita |
 
 ## Quando escrever uma ADR
 

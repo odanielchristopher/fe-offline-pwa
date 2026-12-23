@@ -3,11 +3,19 @@
 Mudanças relevantes do pacote `src/shared/offline`. Formato inspirado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as versões
 seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
-(Fase 11 do [roadmap](./docs/ROADMAP.md)).
+(Fase 15 do [roadmap](./docs/ROADMAP.md)).
 
 ## [Não publicado]
 
 ### Adicionado
+
+- Roadmap reorganizado a partir da Fase 5: fundamentos do registro primeiro
+  (versão, validade, fila por usuário, relatório e idempotência), módulo de
+  campo de referência e React Native como fase em aberto.
+- [ADR-0009](./docs/adr/0009-toda-escrita-passa-pela-fila.md): toda escrita
+  passa pela fila, mesmo online.
+- Princípio 10, "Simples por padrão", e a
+  [receita de idempotência no servidor](./docs/IDEMPOTENCY.md).
 
 - Fase 4 com API de inspeção, leitura direta de comandos persistidos e DevTools
   com histórico, avisos, reenvio, descarte e pausa de envios. O painel da PWA

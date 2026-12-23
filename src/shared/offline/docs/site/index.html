@@ -165,7 +165,7 @@
       /* roadmap */
       .rail {
         display: grid;
-        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-template-columns: repeat(9, minmax(0, 1fr));
         gap: 6px;
         margin-bottom: 18px;
       }
@@ -786,6 +786,7 @@
           done: ['Concluída', 'var(--mint)'],
           doing: ['Em andamento', 'var(--amber)'],
           planned: ['Planejada', '#5D6778'],
+          open: ['Em aberto', 'var(--blue)'],
         };
         const VIEWS = ['roadmap', 'classes', 'fluxos', 'api', 'principios'];
         const state = {
