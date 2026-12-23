@@ -487,6 +487,36 @@ describe('OfflineEngine expiry', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
+  it('does not retry a failure that outlived its validity (ADR-0013)', async () => {
+    vi.useFakeTimers({ now: 0 });
+    const { engine } = setup({
+      expiry: { maxAgeMs: 1_000, action: 'discard' },
+      classifyError: () => 'validation',
+    });
+    const execute = vi.fn(async () => {
+      throw new Error('rejected');
+    });
+    engine.define({ type: 'users.create', execute });
+    const command = await engine.enqueue('users.create', 'x');
+    await engine.sync();
+    expect(engine.queue.get(command.id)?.lastError?.kind).toBe('validation');
+    expect(engine.canRetry(command.id)).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    // Failed commands do not expire, so it is still there as it was.
+    expect(engine.queue.get(command.id)).toMatchObject({
+      status: 'failed',
+      lastError: { kind: 'validation' },
+    });
+    expect(engine.canRetry(command.id)).toBe(false);
+    await expect(engine.retry(command.id)).rejects.toThrow(
+      'older than its validity',
+    );
+    expect(engine.queue.get(command.id)?.status).toBe('failed');
+    await engine.discard(command.id);
+    expect(engine.queue.list()).toEqual([]);
+  });
+
   it('expires before a pass and never during a send', async () => {
     vi.useFakeTimers({ now: 0 });
     const { engine } = setup({

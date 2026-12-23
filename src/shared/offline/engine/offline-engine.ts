@@ -406,16 +406,29 @@ export class OfflineEngine {
   }
 
   /**
-   * Whether `retry(id)` accepts the command: it failed, and neither its type
-   * is retired nor it expired. Those can only be discarded.
+   * Whether `retry(id)` accepts the command: it failed, its type is not
+   * retired, and it neither expired nor outlived its validity while failed
+   * (ADR-0012, ADR-0013). Those can only be discarded.
    */
   canRetry(id: string): boolean {
     const command = this.queue.get(id);
     return (
-      command?.status === 'failed' &&
-      !this.registry.isRetired(command.type) &&
-      command.lastError?.kind !== 'expired'
+      command?.status === 'failed' && this.retryRefusal(command) === undefined
     );
+  }
+
+  /** Why a failed command cannot be retried, or `undefined` when it can. */
+  private retryRefusal(command: Command): string | undefined {
+    if (this.registry.isRetired(command.type)) {
+      return `has the retired type "${command.type}"`;
+    }
+    if (command.lastError?.kind === 'expired') {
+      return 'has expired';
+    }
+    if (this.expiry.isPastDeadline(command, Date.now())) {
+      return 'is older than its validity';
+    }
+    return undefined;
   }
 
   /**
@@ -426,27 +439,22 @@ export class OfflineEngine {
     await this.restore();
     await this.run(async () => {
       const failed = this.queue.get(id);
-      if (failed && this.registry.isRetired(failed.type)) {
+      if (failed?.status !== 'failed') return;
+      const refusal = this.retryRefusal(failed);
+      if (refusal) {
         throw new Error(
-          `Offline command "${id}" has the retired type "${failed.type}" and can only be discarded.`,
+          `Offline command "${id}" ${refusal} and can only be discarded.`,
         );
       }
-      if (failed?.lastError?.kind === 'expired') {
-        throw new Error(
-          `Offline command "${id}" has expired and can only be discarded.`,
-        );
-      }
-      if (failed?.status === 'failed') {
-        await this.queue.update(id, {
-          status: 'pending',
-          lastError: undefined,
-          retryAttempts: 0,
-          nextAttemptAt: undefined,
-        });
-        this.emit({ type: 'reopened', command: this.queue.get(id)! });
-        await this.upgrade(this.queue.get(id)!);
-        this.synchronization.triggerAutomatic();
-      }
+      await this.queue.update(id, {
+        status: 'pending',
+        lastError: undefined,
+        retryAttempts: 0,
+        nextAttemptAt: undefined,
+      });
+      this.emit({ type: 'reopened', command: this.queue.get(id)! });
+      await this.upgrade(this.queue.get(id)!);
+      this.synchronization.triggerAutomatic();
     });
   }
 

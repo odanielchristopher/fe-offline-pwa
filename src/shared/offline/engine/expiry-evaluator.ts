@@ -103,6 +103,15 @@ export class ExpiryEvaluator {
     return { expired, nextDeadline };
   }
 
+  /**
+   * Whether the command's age already reached its validity, whatever its
+   * status. A failure this old is not retried (ADR-0013).
+   */
+  isPastDeadline(command: Command, now: number): boolean {
+    const policy = this.policyFor(command);
+    return policy !== undefined && command.createdAt + policy.maxAgeMs <= now;
+  }
+
   private policyFor(command: Command): ExpiryPolicy | undefined {
     return this.registry.resolve(command.type)?.expiry ?? this.global;
   }
