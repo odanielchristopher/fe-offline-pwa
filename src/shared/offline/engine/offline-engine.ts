@@ -1,6 +1,7 @@
 import type { Command } from '../commands/command';
 import { CommandQueue, type StoredCommands } from '../commands/command-queue';
 import { ListenerSet } from '../shared/listener-set';
+import { SerialOperations } from '../shared/serial-operations';
 import { defaultIdGenerator } from '../shared/uuid';
 
 import {
@@ -20,13 +21,9 @@ import {
 import { ExpiryEvaluator } from './expiry-evaluator';
 import type { EngineInspection, WaitingReason } from './inspection';
 import { OwnerScope } from './owner-scope';
+import { PendingCallers } from './pending-callers';
 import { SyncEngine, type SyncSnapshot } from './sync-engine';
 import type { SyncReport } from './sync-report';
-
-type Waiter = {
-  resolve: (value: unknown) => void;
-  reject: (error: unknown) => void;
-};
 
 /** Persists semantic writes and exposes the synchronization lifecycle. */
 export class OfflineEngine {
@@ -44,9 +41,9 @@ export class OfflineEngine {
   private ownerTransition: Promise<unknown> = Promise.resolve();
   private switching = false;
   private readonly listeners = new ListenerSet<[EngineEvent]>();
-  private readonly waiters = new Map<string, Waiter>();
+  private readonly callers = new PendingCallers();
   private restoration?: Promise<void>;
-  private operations: Promise<unknown> = Promise.resolve();
+  private readonly operations = new SerialOperations();
 
   constructor(options: OfflineEngineOptions) {
     this.missingHandler = options.missingHandler ?? 'wait';
@@ -90,24 +87,17 @@ export class OfflineEngine {
         isActive: () =>
           !this.owner || (this.owner.current !== null && !this.switching),
         run: (operation) => this.run(operation),
-        isAwaited: (id) => this.waiters.has(id),
-        missing: (id) =>
-          this.takeWaiter(id)?.reject(new CommandDiscardedError(id)),
+        isAwaited: (id) => this.callers.has(id),
+        missing: (id) => this.callers.reject(id, new CommandDiscardedError(id)),
         expire: () => this.run(() => this.expireDue()),
         dispatched: (command, attempt) =>
           this.emit({ type: 'dispatched', command, attempt }),
         completed: (command, result) => {
-          const waiter = this.takeWaiter(command.id);
-          waiter?.resolve(result);
-          this.emit({
-            type: 'completed',
-            command,
-            result,
-            awaited: Boolean(waiter),
-          });
+          const awaited = this.callers.resolve(command.id, result);
+          this.emit({ type: 'completed', command, result, awaited });
         },
         failed: (command, error) => {
-          this.takeWaiter(command.id)?.reject(error);
+          this.callers.reject(command.id, error);
           this.emit({ type: 'failed', command, error });
         },
         deferred: (command, error) => {
@@ -208,9 +198,7 @@ export class OfflineEngine {
           }
           await scope.remember(owner);
         }
-        for (const id of [...this.waiters.keys()]) {
-          this.takeWaiter(id)?.reject(new CommandOwnerChangedError(id));
-        }
+        this.callers.rejectAll((id) => new CommandOwnerChangedError(id));
         await this.queue.useCollection(
           owner === null ? null : OwnerScope.collection(owner),
         );
@@ -251,8 +239,8 @@ export class OfflineEngine {
   send<R = unknown>(type: string, payload: unknown): Promise<R> {
     return new Promise<R>((resolve, reject) => {
       void this.enqueueCommand(type, payload, (command) => {
-        this.waiters.set(command.id, {
-          resolve: resolve as Waiter['resolve'],
+        this.callers.add(command.id, {
+          resolve: resolve as (value: unknown) => void,
           reject,
         });
       }).catch(reject);
@@ -366,7 +354,7 @@ export class OfflineEngine {
         throw new Error(`Offline command "${id}" is already sending.`);
       }
       await this.queue.remove(id);
-      this.takeWaiter(id)?.reject(new CommandDiscardedError(id));
+      this.callers.reject(id, new CommandDiscardedError(id));
       this.emit({ type: 'discarded', command });
       this.synchronization.triggerAutomatic();
     });
@@ -516,7 +504,7 @@ export class OfflineEngine {
       OwnerScope.collection(owner),
     );
     for (const { id } of commands) {
-      this.takeWaiter(id)?.reject(new CommandDiscardedError(id));
+      this.callers.reject(id, new CommandDiscardedError(id));
     }
     await scope.clearStores(owner);
     this.emit({ type: 'ownerCleared', owner, commands });
@@ -597,7 +585,7 @@ export class OfflineEngine {
           nextAttemptAt: undefined,
         });
       }
-      this.takeWaiter(command.id)?.reject(error);
+      this.callers.reject(command.id, error);
       this.emit({
         type: 'expired',
         command: this.queue.get(command.id) ?? command,
@@ -672,7 +660,7 @@ export class OfflineEngine {
       lastError: { name, message, kind: 'permanent' },
       nextAttemptAt: undefined,
     });
-    this.takeWaiter(command.id)?.reject(error);
+    this.callers.reject(command.id, error);
     this.emit({
       type: 'failed',
       command: this.queue.get(command.id) ?? command,
@@ -690,16 +678,8 @@ export class OfflineEngine {
     }
   }
 
-  private takeWaiter(id: string): Waiter | undefined {
-    const waiter = this.waiters.get(id);
-    this.waiters.delete(id);
-    return waiter;
-  }
-
   private run<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.operations.then(operation);
-    this.operations = result.catch(() => undefined);
-    return result;
+    return this.operations.run(operation);
   }
 
   private emit(event: EngineEvent): void {
