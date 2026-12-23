@@ -234,4 +234,78 @@ describe('OfflineEngine owner', () => {
     expect(engine.queue.list().map(({ payload }) => payload)).toEqual(['of-b']);
     await expect(engine.clearOwner('')).rejects.toThrow(TypeError);
   });
+
+  it("migrates the new owner's commands even when strict mode rejects", async () => {
+    const storage = new MemoryStorage();
+    const base = {
+      status: 'pending' as const,
+      attempts: 0,
+      createdAt: 1,
+      version: 1,
+    };
+    await storage.set('commands:a', 'm1', {
+      ...base,
+      id: 'm1',
+      type: 'rename',
+      payload: { name: 'Ana Lima' },
+      sequence: 1,
+    });
+    await storage.set('commands:a', 'u1', {
+      ...base,
+      id: 'u1',
+      type: 'unknown',
+      payload: {},
+      sequence: 2,
+    });
+    const { engine, connectivity } = setup({
+      storage,
+      missingHandler: 'strict',
+    });
+    const execute = vi.fn();
+    engine.define({
+      type: 'rename',
+      version: 2,
+      migrate: { 1: (old: { name: string }) => ({ first: old.name }) },
+      execute,
+    });
+
+    await expect(engine.setOwner('a')).rejects.toThrow('unknown');
+
+    expect(engine.getOwner()).toBe('a');
+    expect(engine.queue.get('m1')).toMatchObject({
+      version: 2,
+      payload: { first: 'Ana Lima' },
+    });
+    connectivity.set('online');
+    await engine.sync();
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      { first: 'Ana Lima' },
+      { commandId: 'm1' },
+    );
+  });
+
+  it('resumes automatic sync when an owner change fails', async () => {
+    const onChange = vi.fn(() => {
+      // Connection returns while the engine is switching, then the person
+      // dismisses the question.
+      context.connectivity.set('online');
+      throw new Error('dismissed');
+    });
+    const context = setup({
+      sync: { mode: 'automatic' },
+      owner: { onChange },
+    });
+    const { engine, execute } = context;
+    await engine.setOwner('a');
+    await engine.enqueue('save', 'of-a');
+
+    await expect(engine.setOwner('b')).rejects.toThrow('dismissed');
+
+    expect(engine.getOwner()).toBe('a');
+    await vi.waitFor(() =>
+      expect(execute).toHaveBeenCalledExactlyOnceWith('of-a', {
+        commandId: expect.any(String),
+      }),
+    );
+  });
 });

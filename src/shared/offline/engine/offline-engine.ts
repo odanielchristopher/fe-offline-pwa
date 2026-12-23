@@ -272,6 +272,8 @@ export class OfflineEngine {
    * and clearing that owner's data. Senders still waiting for a result reject
    * with {@link CommandOwnerChangedError}. Then the queue loads the new
    * owner's commands, which are migrated and expired as on restoration.
+   * Writes wait until the change ends. In strict mode a missing handler
+   * rejects after the change, with the other commands already prepared.
    */
   setOwner(owner: string | null): Promise<void> {
     return this.inOwnerTransition(async (scope) => {
@@ -281,41 +283,53 @@ export class OfflineEngine {
       this.switching = true;
       this.synchronization.refresh();
       try {
-        await this.synchronization.idle();
-        await this.run(async () => {
-          const previous = scope.current;
-          if (owner !== null) {
-            const last = await scope.last();
-            if (last !== undefined && last !== owner) {
-              const pendingCount = await this.queue.countStored(
-                OwnerScope.collection(last),
-              );
-              const action = await scope.decide({
-                previous: last,
-                next: owner,
-                pendingCount,
-              });
-              if (action === 'clear') await this.eraseOwner(scope, last);
-            }
-            await scope.remember(owner);
-          }
-          for (const id of [...this.waiters.keys()]) {
-            this.takeWaiter(id)?.reject(new CommandOwnerChangedError(id));
-          }
-          await this.queue.useCollection(
-            owner === null ? null : OwnerScope.collection(owner),
-          );
-          scope.current = owner;
-          this.emit({ type: 'ownerChanged', owner, previous });
-        });
+        await this.switchOwner(scope, owner);
+        await this.prepareLoaded();
       } finally {
-        this.switching = false;
-        this.synchronization.refresh();
+        // Triggers that fired during the switch found the engine inactive.
+        this.synchronization.checkExpiry();
+        this.synchronization.triggerAutomatic();
       }
-      await this.prepareLoaded();
-      this.synchronization.checkExpiry();
-      this.synchronization.triggerAutomatic();
     });
+  }
+
+  /** Waits for the current send and moves the queue to `owner`'s collection. */
+  private async switchOwner(
+    scope: OwnerScope,
+    owner: string | null,
+  ): Promise<void> {
+    try {
+      await this.synchronization.idle();
+      await this.run(async () => {
+        const previous = scope.current;
+        if (owner !== null) {
+          const last = await scope.last();
+          if (last !== undefined && last !== owner) {
+            const pendingCount = await this.queue.countStored(
+              OwnerScope.collection(last),
+            );
+            const action = await scope.decide({
+              previous: last,
+              next: owner,
+              pendingCount,
+            });
+            if (action === 'clear') await this.eraseOwner(scope, last);
+          }
+          await scope.remember(owner);
+        }
+        for (const id of [...this.waiters.keys()]) {
+          this.takeWaiter(id)?.reject(new CommandOwnerChangedError(id));
+        }
+        await this.queue.useCollection(
+          owner === null ? null : OwnerScope.collection(owner),
+        );
+        scope.current = owner;
+        this.emit({ type: 'ownerChanged', owner, previous });
+      });
+    } finally {
+      this.switching = false;
+      this.synchronization.refresh();
+    }
   }
 
   /**
@@ -544,11 +558,16 @@ export class OfflineEngine {
   }
 
   /**
-   * Retires, expires, checks and upgrades the commands the queue just loaded,
+   * Upgrades, retires, expires and checks the commands the queue just loaded,
    * on restoration or after an owner change.
    */
   private async prepareLoaded(): Promise<void> {
     await this.run(async () => {
+      // Upgrading first gives declared commands their lanes, which the
+      // retired and expired discards check.
+      for (const command of this.queue.list()) {
+        await this.upgrade(command);
+      }
       // From the tail, so a run of retired commands at the end of a lane
       // is discarded whole.
       for (const command of [...this.queue.list()].reverse()) {
@@ -556,6 +575,15 @@ export class OfflineEngine {
       }
       await this.expireDue();
     });
+    for (const command of this.queue.getSnapshot().waitingForHandler) {
+      this.emit({
+        type: 'waitingForHandler',
+        command,
+        reason: this.waitingReason(command),
+      });
+    }
+    // Strict mode rejects last, so the commands that can run are ready even
+    // when it does.
     const missing = this.queue
       .list()
       .filter(
@@ -566,18 +594,6 @@ export class OfflineEngine {
       const types = [...new Set(missing.map(({ type }) => type))];
       throw new Error(`Offline command handlers missing: ${types.join(', ')}.`);
     }
-    for (const command of this.queue.getSnapshot().waitingForHandler) {
-      this.emit({
-        type: 'waitingForHandler',
-        command,
-        reason: this.waitingReason(command),
-      });
-    }
-    await this.run(async () => {
-      for (const command of this.queue.list()) {
-        await this.upgrade(command);
-      }
-    });
   }
 
   /** Serializes owner changes and clears, which need the `owner` option. */
@@ -695,7 +711,11 @@ export class OfflineEngine {
     };
   }
 
-  /** Whether a later command shares the command's effective lane. */
+  /**
+   * Whether a later command shares the command's effective lane. A later
+   * command that still waits for its handler has no lane yet and may join any,
+   * so it counts as a follower.
+   */
   private hasFollowers(command: Command): boolean {
     const lane = (entry: Command) =>
       this.order === 'lanes' ? (entry.lane ?? null) : null;
@@ -703,7 +723,11 @@ export class OfflineEngine {
       .list()
       .some(
         (entry) =>
-          entry.sequence > command.sequence && lane(entry) === lane(command),
+          entry.sequence > command.sequence &&
+          (lane(entry) === lane(command) ||
+            (this.order === 'lanes' &&
+              entry.lane === undefined &&
+              !this.canHandle(entry))),
       );
   }
 

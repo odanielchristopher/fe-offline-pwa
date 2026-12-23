@@ -386,6 +386,32 @@ describe('OfflineEngine renamed and retired types', () => {
     await engine.sync();
     expect(execute).toHaveBeenCalledExactlyOnceWith('c1', { commandId: 'c1' });
   });
+  it('keeps a retired command when a later one may still join its lane', async () => {
+    const storage = new MemoryStorage();
+    await storage.set('commands', 'r1', {
+      ...legacy('r1', 1, 'r1'),
+      type: 'users.archive',
+      lane: 'a',
+    });
+    // Written before its type was declared: its lane is not known yet.
+    await storage.set('commands', 'u1', {
+      ...legacy('u1', 2, 'u1'),
+      type: 'users.import',
+    });
+    const { engine } = setup({
+      storage,
+      sync: { mode: 'manual', order: 'lanes' },
+      retiredTypes: { 'users.archive': 'discard' },
+    });
+
+    await engine.restore();
+
+    expect(engine.queue.list().map(({ id, status }) => [id, status])).toEqual([
+      ['r1', 'failed'],
+      ['u1', 'pending'],
+    ]);
+  });
+
   it('rejects new commands of a retired type and an invalid action', async () => {
     const { engine } = setup({ retiredTypes: { 'users.archive': 'discard' } });
     await expect(engine.enqueue('users.archive', {})).rejects.toThrow(
