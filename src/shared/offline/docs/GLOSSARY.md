@@ -53,6 +53,7 @@ coluna **Onde** indica a v1 ou a fase que introduz o conceito no
 | **Conflito**                  | Quando o dado no servidor mudou desde que o comando foi criado e os dois não podem ser combinados automaticamente.                                                                                    | Fase 13      |
 | **Assunto**                   | Entidade que um comando altera (ex.: o usuário 42). Permite consultar e descartar pendências de um registro e derivar a faixa.                                                                        | Fase 6       |
 | **Compactação**               | Juntar comandos ainda não enviados do mesmo assunto em um só, por uma regra declarada no tipo.                                                                                                        | Fase 6       |
+| **Dono da fila**              | Usuário a quem a fila pertence. Cada dono tem a sua coleção de comandos, e só o atual é visto e enviado.                                                                                              | Fase 5       |
 | **Validade**                  | Idade máxima de um comando na fila, com a ação a tomar quando ela vence.                                                                                                                              | Fase 5       |
 | **Receita mínima**            | Menor configuração de um CRUD simples, fixada por teste e mantida entre as fases.                                                                                                                     | Princípio 10 |
 

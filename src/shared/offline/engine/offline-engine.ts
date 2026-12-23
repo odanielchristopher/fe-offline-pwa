@@ -16,6 +16,7 @@ import {
   type ExpiryPolicy,
 } from './expiry-evaluator';
 import type { EngineInspection, WaitingReason } from './inspection';
+import { OwnerScope, type OwnerOptions } from './owner-scope';
 import {
   SyncEngine,
   type SyncOptions,
@@ -53,6 +54,11 @@ export type OfflineEngineOptions = {
    * overrides it.
    */
   expiry?: ExpiryPolicy;
+  /**
+   * Gives the queue one owner at a time. Without it, there is a single queue.
+   * With it, nothing is stored or sent until `setOwner` names one.
+   */
+  owner?: OwnerOptions;
 };
 
 /** What restoration does with a stored command of a retired type. */
@@ -80,6 +86,8 @@ export type EngineEvent =
     }
   | { type: 'retired'; command: Command; action: RetiredAction }
   | { type: 'expired'; command: Command; action: ExpiryPolicy['action'] }
+  | { type: 'ownerChanged'; owner: string | null; previous: string | null }
+  | { type: 'ownerCleared'; owner: string; commands: readonly Command[] }
   | { type: 'syncError'; error: unknown };
 
 /** Rejection delivered to a sender when its queued command is discarded. */
@@ -100,6 +108,19 @@ export class CommandRetiredError extends Error {
   constructor(commandId: string, type: string) {
     super(`Offline command "${commandId}" has the retired type "${type}".`);
     this.name = 'CommandRetiredError';
+    this.commandId = commandId;
+  }
+}
+
+/** Rejection for a sender whose command belongs to an owner who left. */
+export class CommandOwnerChangedError extends Error {
+  readonly commandId: string;
+
+  constructor(commandId: string) {
+    super(
+      `Offline command "${commandId}" belongs to an owner who is no longer current.`,
+    );
+    this.name = 'CommandOwnerChangedError';
     this.commandId = commandId;
   }
 }
@@ -129,6 +150,9 @@ export class OfflineEngine {
   private readonly order: 'fifo' | 'lanes';
   private readonly expiry: ExpiryEvaluator;
   private readonly synchronization: SyncEngine;
+  private readonly owner?: OwnerScope;
+  private ownerTransition: Promise<unknown> = Promise.resolve();
+  private switching = false;
   private readonly listeners = new ListenerSet<[EngineEvent]>();
   private readonly waiters = new Map<string, Waiter>();
   private restoration?: Promise<void>;
@@ -146,8 +170,13 @@ export class OfflineEngine {
       }
     }
     this.syncMode = options.sync?.mode ?? 'automatic';
+    this.owner = options.owner
+      ? new OwnerScope(options.storage, options.owner)
+      : undefined;
     this.queue = new CommandQueue(options.storage, {
       generateId: options.generateId ?? generateId,
+      // With an owner, no collection is open until setOwner names one.
+      ...(this.owner ? { collection: null } : {}),
     });
     this.registry = new CommandRegistry((type) => this.onRegistered(type), {
       retiredTypes: Object.keys(this.retiredTypes),
@@ -168,6 +197,8 @@ export class OfflineEngine {
       onTerminalFailure: options.onTerminalFailure,
       lifecycle: {
         restore: () => this.restore(),
+        isActive: () =>
+          !this.owner || (this.owner.current !== null && !this.switching),
         run: (operation) => this.run(operation),
         isAwaited: (id) => this.waiters.has(id),
         missing: (id) =>
@@ -217,39 +248,7 @@ export class OfflineEngine {
     this.restoration ??= this.queue
       .restore()
       .then(async () => {
-        await this.run(async () => {
-          // From the tail, so a run of retired commands at the end of a lane
-          // is discarded whole.
-          for (const command of [...this.queue.list()].reverse()) {
-            await this.retire(command);
-          }
-          await this.expireDue();
-        });
-        const missing = this.queue
-          .list()
-          .filter(
-            (command) =>
-              !this.registry.isRetired(command.type) &&
-              !this.canHandle(command),
-          );
-        if (this.missingHandler === 'strict' && missing.length) {
-          const types = [...new Set(missing.map(({ type }) => type))];
-          throw new Error(
-            `Offline command handlers missing: ${types.join(', ')}.`,
-          );
-        }
-        for (const command of this.queue.getSnapshot().waitingForHandler) {
-          this.emit({
-            type: 'waitingForHandler',
-            command,
-            reason: this.waitingReason(command),
-          });
-        }
-        await this.run(async () => {
-          for (const command of this.queue.list()) {
-            await this.upgrade(command);
-          }
-        });
+        await this.prepareLoaded();
         this.synchronization.start();
       })
       .catch((error: unknown) => {
@@ -257,6 +256,85 @@ export class OfflineEngine {
         throw error;
       });
     return this.restoration;
+  }
+
+  /** The current owner: `null` when none, `undefined` without the `owner` option. */
+  getOwner(): string | null | undefined {
+    return this.owner ? this.owner.current : undefined;
+  }
+
+  /**
+   * Makes `owner` the owner of the queue, or leaves it with none.
+   *
+   * @remarks
+   * Stops new sends and waits for the current one. When `owner` differs from
+   * the last owner stored on this device, `onChange` decides between keeping
+   * and clearing that owner's data. Senders still waiting for a result reject
+   * with {@link CommandOwnerChangedError}. Then the queue loads the new
+   * owner's commands, which are migrated and expired as on restoration.
+   */
+  setOwner(owner: string | null): Promise<void> {
+    return this.inOwnerTransition(async (scope) => {
+      if (owner !== null) OwnerScope.validate(owner);
+      await this.restore();
+      if (owner === scope.current) return;
+      this.switching = true;
+      this.synchronization.refresh();
+      try {
+        await this.synchronization.idle();
+        await this.run(async () => {
+          const previous = scope.current;
+          if (owner !== null) {
+            const last = await scope.last();
+            if (last !== undefined && last !== owner) {
+              const pendingCount = await this.queue.countStored(
+                OwnerScope.collection(last),
+              );
+              const action = await scope.decide({
+                previous: last,
+                next: owner,
+                pendingCount,
+              });
+              if (action === 'clear') await this.eraseOwner(scope, last);
+            }
+            await scope.remember(owner);
+          }
+          for (const id of [...this.waiters.keys()]) {
+            this.takeWaiter(id)?.reject(new CommandOwnerChangedError(id));
+          }
+          await this.queue.useCollection(
+            owner === null ? null : OwnerScope.collection(owner),
+          );
+          scope.current = owner;
+          this.emit({ type: 'ownerChanged', owner, previous });
+        });
+      } finally {
+        this.switching = false;
+        this.synchronization.refresh();
+      }
+      await this.prepareLoaded();
+      this.synchronization.checkExpiry();
+      this.synchronization.triggerAutomatic();
+    });
+  }
+
+  /**
+   * Erases an owner's commands and the data of every `owner.stores` entry.
+   *
+   * @remarks
+   * For the current owner, sends in progress are abandoned: their results are
+   * ignored, but a request that already reached the server may still be
+   * applied there. Senders waiting for a result reject with
+   * {@link CommandDiscardedError}. The owner stays current, with an empty
+   * queue. Ask the person before calling it: pending writes are lost.
+   */
+  clearOwner(owner: string): Promise<void> {
+    return this.inOwnerTransition(async (scope) => {
+      OwnerScope.validate(owner);
+      await this.restore();
+      await this.run(() => this.eraseOwner(scope, owner));
+      this.synchronization.checkExpiry();
+    });
   }
 
   /** Resolves as soon as the command is durably enqueued. */
@@ -296,7 +374,10 @@ export class OfflineEngine {
 
   /** Evaluates the current command queue using the dispatch scheduler. */
   inspect(): EngineInspection {
-    return this.synchronization.inspect();
+    const inspection = this.synchronization.inspect();
+    return this.owner
+      ? { ...inspection, owner: this.owner.current }
+      : inspection;
   }
 
   /** Observes changes to the inputs and decisions exposed by inspect(). */
@@ -396,7 +477,13 @@ export class OfflineEngine {
       throw new Error(`Offline command type "${type}" is retired.`);
     }
     await this.restore();
+    await this.ownerTransition;
     return this.run(async () => {
+      if (this.owner && this.owner.current === null) {
+        throw new Error(
+          'The offline engine has no owner; call setOwner first.',
+        );
+      }
       const wasEmpty = this.queue.list().length === 0;
       const definition = this.registry.get(type);
       const lane = definition?.lane;
@@ -453,6 +540,70 @@ export class OfflineEngine {
         )
         .catch((error) => this.emit({ type: 'syncError', error }));
     }
+  }
+
+  /**
+   * Retires, expires, checks and upgrades the commands the queue just loaded,
+   * on restoration or after an owner change.
+   */
+  private async prepareLoaded(): Promise<void> {
+    await this.run(async () => {
+      // From the tail, so a run of retired commands at the end of a lane
+      // is discarded whole.
+      for (const command of [...this.queue.list()].reverse()) {
+        await this.retire(command);
+      }
+      await this.expireDue();
+    });
+    const missing = this.queue
+      .list()
+      .filter(
+        (command) =>
+          !this.registry.isRetired(command.type) && !this.canHandle(command),
+      );
+    if (this.missingHandler === 'strict' && missing.length) {
+      const types = [...new Set(missing.map(({ type }) => type))];
+      throw new Error(`Offline command handlers missing: ${types.join(', ')}.`);
+    }
+    for (const command of this.queue.getSnapshot().waitingForHandler) {
+      this.emit({
+        type: 'waitingForHandler',
+        command,
+        reason: this.waitingReason(command),
+      });
+    }
+    await this.run(async () => {
+      for (const command of this.queue.list()) {
+        await this.upgrade(command);
+      }
+    });
+  }
+
+  /** Serializes owner changes and clears, which need the `owner` option. */
+  private inOwnerTransition(
+    operation: (scope: OwnerScope) => Promise<void>,
+  ): Promise<void> {
+    const scope = this.owner;
+    if (!scope) {
+      return Promise.reject(
+        new Error('The offline engine was created without the owner option.'),
+      );
+    }
+    const result = this.ownerTransition.then(() => operation(scope));
+    this.ownerTransition = result.catch(() => undefined);
+    return result;
+  }
+
+  /** Deletes an owner's commands and other stores. Runs in the operation queue. */
+  private async eraseOwner(scope: OwnerScope, owner: string): Promise<void> {
+    const commands = await this.queue.clearCollection(
+      OwnerScope.collection(owner),
+    );
+    for (const { id } of commands) {
+      this.takeWaiter(id)?.reject(new CommandDiscardedError(id));
+    }
+    await scope.clearStores(owner);
+    this.emit({ type: 'ownerCleared', owner, commands });
   }
 
   /** Whether the running code can execute the command's stored format. */

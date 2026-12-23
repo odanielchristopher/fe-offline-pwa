@@ -22,7 +22,8 @@ dos valores e declara a durabilidade para os consumidores.
 ### `CommandQueue`
 
 Construída com `new CommandQueue(storage, { collection?, generateId })`.
-A coleção padrão é `commands`. Cada comando tem `id`, `type`, `payload`,
+A coleção padrão é `commands`; com `collection: null`, a fila começa sem
+coleção e `enqueue` rejeita. Cada comando tem `id`, `type`, `payload`,
 `status`, `attempts`, `createdAt`, `sequence` e os campos opcionais
 `version`, `lane`, `lastError`, `retryAttempts` e `nextAttemptAt`. Um registro
 sem `version` está na versão 1.
@@ -72,6 +73,8 @@ de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
 - `retry(id)` reabre um comando com falha e reinicia o orçamento de retry.
   Conserva o ID e o contador total de tentativas. Em modo manual, chame
   `sync()` para enviar.
+- `getOwner()`, `setOwner(owner | null)` e `clearOwner(owner)` estão em
+  [Dono da fila](#dono-da-fila).
 - `canRetry(id)` informa se `retry(id)` aceita o comando: ele falhou, e não
   venceu nem tem tipo aposentado. Use-o para decidir se a interface mostra a
   ação de reenviar.
@@ -84,12 +87,14 @@ de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
   avisa sobre mudanças desse snapshot.
 - `subscribe(listener)` observa `dispatched`, `completed`, `networkError`,
   `retryScheduled`, `failed`, `reopened`, `discarded`, `waitingForHandler`,
-  `handlerAvailable`, `migrated`, `retired`, `expired` e `syncError`. `dispatched` traz `attempt`,
+  `handlerAvailable`, `migrated`, `retired`, `expired`, `ownerChanged`,
+  `ownerCleared` e `syncError`. `dispatched` traz `attempt`,
   o número da tentativa que começa. `reopened` sai de `retry(id)`. Em
   `completed`, `awaited` informa se alguém aguardava a resposta nessa sessão.
   `waitingForHandler` traz `reason`: `missing-type` ou `newer-version`.
   `migrated` traz o comando regravado, `fromType` e `fromVersion`. `retired`
-  traz o comando e a ação aplicada. `expired` também.
+  traz o comando e a ação aplicada. `expired` também. `ownerChanged` traz
+  `owner` e `previous`; `ownerCleared`, o dono e os comandos apagados.
 - `dispose()` cancela os timers e inscrições. Um envio que já iniciou ainda
   pode registrar seu resultado.
 
@@ -210,6 +215,55 @@ engine.define({
 - Um comando vencido só pode ser descartado: `retry(id)` rejeita
   ([ADR-0012](./adr/0012-comando-vencido-so-pode-ser-descartado.md)).
 
+#### Dono da fila
+
+Sem a opção `owner`, há uma fila única, como antes. Com ela, a fila pertence a
+um usuário por vez, e a aplicação escolhe o que acontece na troca
+([ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md#dono-da-fila)):
+
+```ts
+const engine = new OfflineEngine({
+  storage,
+  connectivity,
+  owner: { onChange: 'keep' }, // ou 'clear', ou (change) => 'keep' | 'clear'
+});
+
+await engine.setOwner(user.id); // no login
+await engine.setOwner(null); // no logout
+```
+
+- `onChange` não tem padrão:
+  - `keep`: os comandos do dono anterior ficam no aparelho, numa coleção
+    separada, e só saem quando ele voltar. Quem tem acesso às ferramentas do
+    navegador ainda consegue lê-los.
+  - `clear`: os comandos do dono anterior e os dados de cada
+    `owner.stores` são apagados antes de o novo dono começar. Pendências não
+    enviadas são perdidas.
+  - A função recebe `{ previous, next, pendingCount }` e pode devolver uma
+    Promise, por exemplo depois de uma confirmação na interface.
+- **Troca** é um `setOwner(id)` com um ID diferente do último dono gravado no
+  aparelho. Sair e entrar com o mesmo usuário, mesmo depois de recarregar a
+  página, não é troca.
+- Sem dono definido, o motor fica inativo: `enqueue` e `send` rejeitam e nada
+  é enviado. `getOwner()` devolve `null` (e `undefined` sem a opção).
+- `setOwner` para de iniciar envios, espera o envio em curso terminar e então
+  troca. Quem ainda aguarda um `send()` do dono que saiu recebe
+  `CommandOwnerChangedError`; com `keep`, o comando continua gravado. Os
+  comandos do novo dono passam pela mesma preparação da restauração:
+  aposentados, validade e migração.
+- Cada dono tem a sua coleção, `commands:` seguido do ID codificado. A fila, os
+  hooks e o DevTools só veem o dono atual. `inspect().owner` informa qual é.
+- `clearOwner(id)` apaga os comandos daquele dono e chama `clear(id)` em cada
+  `owner.stores`. Com o dono atual, os envios em curso são abandonados: o
+  resultado é ignorado quando chegar, mas uma requisição que já chegou ao
+  servidor pode ser aplicada lá. Quem aguarda recebe `CommandDiscardedError`,
+  e o dono continua o mesmo, com a fila vazia. Confirme com a pessoa antes de
+  chamar.
+- `OwnerScopedStore` é a porta para dados guardados por dono: uma classe com
+  `clear(owner)`. O cache de leitura passa a implementá-la na Fase 8; até lá,
+  limpe-o na aplicação, por exemplo com `queryClient.clear()` na troca.
+- Criptografia dos dados no aparelho está fora do escopo.
+
 #### Seleção, falhas e transporte
 
 - `sync.order` aceita `fifo` (padrão) e `lanes`. Em `lanes`, o motor
@@ -278,6 +332,7 @@ snapshot. Com seletor, devolve o valor calculado a partir dele.
 - `engine.inspect()` retorna o modo, a ordem, a conexão real, `paused` e
   a atividade do agendador. Cada entrada de `commands` contém o comando, a
   faixa efetiva, a presença do handler e a decisão de elegibilidade.
+  Com a opção `owner`, `owner` traz o dono atual ou `null`.
   `waiting-for-handler` traz `reason` (`missing-type` ou `newer-version`).
   `waiting-for-lane` e `waiting-for-migration` são breves: o tipo acabou de
   ser declarado e o motor ainda atribui a faixa ou regrava o payload.

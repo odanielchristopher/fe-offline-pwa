@@ -25,6 +25,12 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   prazo do próximo vencimento. Novo tipo de falha `expired`, evento `expired`,
   `CommandExpiredError` e `engine.canRetry(id)`. Um comando vencido só pode ser
   descartado ([ADR-0012](./docs/adr/0012-comando-vencido-so-pode-ser-descartado.md)).
+- Dono da fila (Fase 5): opção `owner: { onChange, stores? }`, `setOwner`,
+  `getOwner` e `clearOwner`. Cada dono tem a sua coleção, e a troca mantém ou
+  apaga os dados do dono anterior, sem padrão. Porta `OwnerScopedStore`,
+  eventos `ownerChanged` e `ownerCleared`, `CommandOwnerChangedError` e o dono
+  em `inspect().owner` e no DevTools. Um resultado que chega depois de o
+  comando ser apagado é ignorado.
 - `waitingForHandler` e a elegibilidade `waiting-for-handler` trazem `reason`
   (`missing-type` ou `newer-version`). Nova elegibilidade breve
   `waiting-for-migration`.

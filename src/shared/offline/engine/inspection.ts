@@ -65,4 +65,6 @@ export type EngineInspection = Readonly<{
   isSyncing: boolean;
   commands: readonly InspectedCommand[];
   lanes: readonly InspectedLane[];
+  /** Current owner, `null` when none. Absent without the `owner` option. */
+  owner?: string | null;
 }>;

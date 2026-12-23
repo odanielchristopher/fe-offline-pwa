@@ -27,6 +27,20 @@ descarte encerra um `send()` pendente e só é possível antes de iniciar o envi
 A confirmação local devolve o comando e exige uma projeção separada caso a
 aplicação queira mostrar seus efeitos na leitura. A Fase 8 trata projeções.
 
+### Dono da fila e dados no aparelho
+
+Com `keep`, os comandos de um dono que saiu continuam no aparelho, numa coleção
+separada. O motor nunca os mostra nem os envia com outro dono, mas quem tem
+acesso às ferramentas do navegador consegue lê-los. Os dados não são
+criptografados: no navegador, a chave ficaria no mesmo JavaScript que os lê.
+
+Até a Fase 8, o cache de leitura não é separado por dono. Os dados lidos pelo
+usuário anterior continuam no cache depois da troca, mesmo com `clear`. Limpe o
+cache na aplicação ao trocar de dono.
+
+`clearOwner` do dono atual abandona os envios em curso, mas não desfaz uma
+requisição que já chegou ao servidor.
+
 ### Validade pelo relógio do aparelho
 
 A idade de um comando conta a partir de `createdAt`, gravado com o relógio do

@@ -203,6 +203,8 @@ leitura definida.
 - o handler descreve o efeito de um comando pendente sobre os dados lidos;
 - o adaptador de leitura aplica a projeção: itens criados ou alterados offline
   aparecem nas listas antes do envio;
+- o cache de leitura separa os dados por dono e implementa `OwnerScopedStore`
+  (ADR-0010);
 - regra: a projeção nunca reimplementa regras do servidor; após a sincronização,
   o dado do servidor substitui a projeção.
 

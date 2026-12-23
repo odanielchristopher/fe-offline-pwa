@@ -50,6 +50,16 @@ export function StatusHeader({
           <span className="oq:rounded-full oq:border oq:border-line-strong oq:px-2.5 oq:py-0.5 oq:text-xs oq:text-soft">
             {inspection.order === 'fifo' ? 'FIFO global' : 'FIFO por faixa'}
           </span>
+          {inspection.owner !== undefined && (
+            <span
+              title="Dono da fila: só os comandos dele aparecem e são enviados"
+              className="oq:max-w-40 oq:truncate oq:rounded-full oq:border oq:border-line-strong oq:px-2.5 oq:py-0.5 oq:text-xs oq:text-soft"
+            >
+              {inspection.owner === null
+                ? 'Sem dono'
+                : `Dono: ${inspection.owner}`}
+            </span>
+          )}
         </div>
         <button
           type="button"

@@ -49,6 +49,8 @@ export type TerminalFailure = Readonly<{
 
 type SyncLifecycle = {
   restore: () => Promise<void>;
+  /** False while the engine has no owner or is changing owners. */
+  isActive: () => boolean;
   run: <T>(operation: () => Promise<T>) => Promise<T>;
   isAwaited: (id: string) => boolean;
   missing: (id: string) => void;
@@ -213,6 +215,13 @@ export class SyncEngine {
     return this.active;
   }
 
+  /** Resolves when no pass is running. A new pass may start afterwards. */
+  async idle(): Promise<void> {
+    while (this.active) {
+      await this.active.catch(() => undefined);
+    }
+  }
+
   dispose(): void {
     this.disposed = true;
     this.scheduler.dispose();
@@ -248,7 +257,9 @@ export class SyncEngine {
   private gate(): DispatchGate | undefined {
     if (!this.deps.connectivity.isOnline()) return { state: 'offline' };
     if (this.isPaused()) return { state: 'paused' };
-    if (!this.started || this.disposed) return { state: 'inactive' };
+    if (!this.started || this.disposed || !this.deps.lifecycle.isActive()) {
+      return { state: 'inactive' };
+    }
   }
 
   private input() {
@@ -259,7 +270,8 @@ export class SyncEngine {
     };
   }
 
-  private refresh(): void {
+  /** Recomputes readiness after an input the scheduler does not observe changed. */
+  refresh(): void {
     const input = this.input();
     const { ready, nextAttemptAt } = this.eligibility.readyHeads(input);
     const next: SyncSnapshot = {
@@ -294,6 +306,11 @@ export class SyncEngine {
         const outcomes = await this.dispatcher.send(items);
         await this.deps.lifecycle.run(async () => {
           for (const [index, item] of items.entries()) {
+            // A command cleared while it was being sent is abandoned.
+            if (!this.deps.queue.get(item.command.id)) {
+              this.deps.lifecycle.missing(item.command.id);
+              continue;
+            }
             await this.settle(item.command, outcomes[index]);
           }
         });

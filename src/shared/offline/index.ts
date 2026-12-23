@@ -83,6 +83,7 @@ export type {
 export {
   CommandDiscardedError,
   CommandRetiredError,
+  CommandOwnerChangedError,
   OfflineEngine,
   type EngineEvent,
   type OfflineEngineOptions,
@@ -94,6 +95,12 @@ export type {
   CommandMigrations,
 } from './engine/command-registry';
 export { CommandMigrationError } from './engine/command-migrator';
+export {
+  OwnerScopedStore,
+  type OwnerChange,
+  type OwnerChangeAction,
+  type OwnerOptions,
+} from './engine/owner-scope';
 export {
   CommandExpiredError,
   type ExpiryPolicy,

@@ -14,13 +14,14 @@ import type {
 
 /** Collection and identifier generator used to store commands. */
 export type CommandQueueOptions = {
-  collection?: string;
+  /** Defaults to `commands`. `null` starts with no collection: nothing is stored. */
+  collection?: string | null;
   generateId: () => string;
 };
 
 /** A detached read of the queue's own storage collection. */
 export type StoredCommands = Readonly<{
-  collection: string;
+  collection: string | null;
   durability: StorageDurability;
   commands: readonly Command[];
 }>;
@@ -45,7 +46,7 @@ const bySequence = (left: Command, right: Command) =>
  */
 export class CommandQueue {
   private readonly storage: OfflineStorage;
-  private readonly collection: string;
+  private collection: string | null;
   private readonly generateId: () => string;
   private readonly listeners = new ListenerSet<[CommandEvent]>((error) =>
     this.reportListenerError(error),
@@ -61,18 +62,51 @@ export class CommandQueue {
 
   constructor(storage: OfflineStorage, options: CommandQueueOptions) {
     this.storage = storage;
-    this.collection = options.collection ?? 'commands';
+    this.collection =
+      options.collection === undefined ? 'commands' : options.collection;
     this.generateId = options.generateId;
   }
 
   /** Loads durable commands and resumes sequence allocation above the last item. */
   restore(): Promise<void> {
+    return this.run(() => this.load());
+  }
+
+  /**
+   * Switches to another collection and loads it, as a restoration.
+   *
+   * @remarks
+   * With `null`, the queue is empty and `enqueue` rejects. The caller makes
+   * sure nothing is being sent. @internal
+   */
+  useCollection(collection: string | null): Promise<void> {
     return this.run(async () => {
-      const commands = (await this.storage.list<Command>(this.collection)).sort(
-        bySequence,
-      );
-      this.nextSequence = (commands.at(-1)?.sequence ?? 0) + 1;
-      this.publish(commands, [], { type: 'restored', commands });
+      this.collection = collection;
+      await this.load();
+    });
+  }
+
+  /** Counts the records stored in a collection. @internal */
+  countStored(collection: string): Promise<number> {
+    return this.run(
+      async () => (await this.storage.list<Command>(collection)).length,
+    );
+  }
+
+  /**
+   * Deletes every record of a collection. When it is the current one, the
+   * queue becomes empty. @internal
+   */
+  clearCollection(collection: string): Promise<readonly Command[]> {
+    return this.run(async () => {
+      const commands = await this.storage.list<Command>(collection);
+      for (const { id } of commands) {
+        await this.storage.delete(collection, id);
+      }
+      if (collection === this.collection) {
+        this.publish([], [], { type: 'restored', commands: [] });
+      }
+      return commands;
     });
   }
 
@@ -90,6 +124,7 @@ export class CommandQueue {
     const encodedPayload = serializeRecord({ payload });
 
     return this.run(async () => {
+      const collection = this.current();
       const id = this.generateId();
       const storedPayload = JSON.parse(encodedPayload).payload as P;
       const lane = options.lane?.(storedPayload, id);
@@ -106,11 +141,11 @@ export class CommandQueue {
       };
       if (
         this.get(command.id) ||
-        (await this.storage.get(this.collection, command.id)) !== undefined
+        (await this.storage.get(collection, command.id)) !== undefined
       ) {
         throw new Error(`Duplicate offline command id "${command.id}".`);
       }
-      await this.storage.set(this.collection, command.id, command);
+      await this.storage.set(collection, command.id, command);
       this.nextSequence += 1;
       this.publish([...this.list(), command], this.snapshot.sendingIds, {
         type: 'enqueued',
@@ -125,9 +160,12 @@ export class CommandQueue {
     return this.run(async () => ({
       collection: this.collection,
       durability: this.storage.durability,
-      commands: (await this.storage.list<Command>(this.collection)).sort(
-        bySequence,
-      ),
+      commands:
+        this.collection === null
+          ? []
+          : (await this.storage.list<Command>(this.collection)).sort(
+              bySequence,
+            ),
     }));
   }
 
@@ -160,7 +198,7 @@ export class CommandQueue {
       if (command.nextAttemptAt === undefined) {
         delete command.nextAttemptAt;
       }
-      await this.storage.set(this.collection, id, command);
+      await this.storage.set(this.current(), id, command);
       this.replace(command);
     });
   }
@@ -170,7 +208,7 @@ export class CommandQueue {
     return this.run(async () => {
       const command = this.get(id);
       if (command) {
-        await this.storage.delete(this.collection, id);
+        await this.storage.delete(this.current(), id);
         this.removeFromSnapshot(command);
       }
     });
@@ -198,7 +236,7 @@ export class CommandQueue {
       const current = this.get(id);
       if (current && current.lane === undefined) {
         const command = { ...current, lane };
-        await this.storage.set(this.collection, id, command);
+        await this.storage.set(this.current(), id, command);
         this.replace(command);
       }
     });
@@ -229,7 +267,7 @@ export class CommandQueue {
           payload: JSON.parse(serializeRecord(changes.payload)) as unknown,
           version: changes.version,
         };
-        await this.storage.set(this.collection, id, command);
+        await this.storage.set(this.current(), id, command);
         this.replace(command);
       }
     });
@@ -246,7 +284,10 @@ export class CommandQueue {
   /** Re-reads a record before dispatch and reflects changes made in storage. @internal */
   refresh(id: string): Promise<Command | undefined> {
     return this.run(async () => {
-      const stored = await this.storage.get<Command>(this.collection, id);
+      const stored =
+        this.collection === null
+          ? undefined
+          : await this.storage.get<Command>(this.collection, id);
       const current = this.get(id);
       if (current && !stored) {
         this.removeFromSnapshot(current);
@@ -283,6 +324,23 @@ export class CommandQueue {
    */
   protected reportListenerError(error: unknown): void {
     rethrowAsync(error);
+  }
+
+  /** The collection of the records in the snapshot, which needs one. */
+  private current(): string {
+    if (this.collection === null) {
+      throw new Error('The offline command queue has no collection.');
+    }
+    return this.collection;
+  }
+
+  private async load(): Promise<void> {
+    const commands =
+      this.collection === null
+        ? []
+        : (await this.storage.list<Command>(this.collection)).sort(bySequence);
+    this.nextSequence = (commands.at(-1)?.sequence ?? 0) + 1;
+    this.publish(commands, [], { type: 'restored', commands });
   }
 
   private run<T>(operation: () => Promise<T>): Promise<T> {
