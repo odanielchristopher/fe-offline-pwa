@@ -127,8 +127,8 @@ export class OfflineInspector {
   }
 
   /** Runs a synchronization pass, the same as the application's own sync. */
-  sync(): Promise<void> {
-    return this.engine.sync();
+  async sync(): Promise<void> {
+    await this.engine.sync();
   }
 
   /** Delegates durable removal to the engine, including its in-flight guard. */

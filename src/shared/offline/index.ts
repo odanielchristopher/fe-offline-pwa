@@ -114,6 +114,7 @@ export {
 } from './integrations/tanstack-query/tanstack-offline-adapter';
 export { useCommands } from './integrations/react/use-commands';
 
+export type { SyncReport } from './engine/sync-report';
 export type {
   SyncOptions,
   SyncSnapshot,

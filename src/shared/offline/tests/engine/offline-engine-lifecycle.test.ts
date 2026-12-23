@@ -176,9 +176,10 @@ describe('OfflineEngine payload versions', () => {
     await engine.sync();
     expect(execute).not.toHaveBeenCalled();
     expect(engine.queue.get('old-1')?.status).toBe('failed');
-    expect(events.map(({ type }) => type).slice(-2)).toEqual([
+    expect(events.map(({ type }) => type).slice(-3)).toEqual([
       'reopened',
       'failed',
+      'syncCompleted',
     ]);
 
     await engine.discard('old-1');

@@ -62,6 +62,12 @@ describe('OfflineEngine', () => {
         result: 'SECOND',
         awaited: true,
       }),
+      {
+        type: 'syncCompleted',
+        report: expect.objectContaining({
+          completed: ['command-1', 'command-2'],
+        }),
+      },
     ]);
     expect(await storage.list('commands')).toEqual([]);
   });

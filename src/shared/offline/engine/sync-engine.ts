@@ -11,6 +11,7 @@ import {
 import type { EngineInspection } from './inspection';
 import { RetryPolicy, type RetryOptions } from './retry-policy';
 import type { SyncPauseSource } from './sync-pause-source';
+import { SyncReportBuilder, type SyncReport } from './sync-report';
 import { SyncScheduler } from './sync-scheduler';
 import type { SyncDispatch, SyncTransport } from './sync-transport';
 import {
@@ -54,8 +55,13 @@ type SyncLifecycle = {
   run: <T>(operation: () => Promise<T>) => Promise<T>;
   isAwaited: (id: string) => boolean;
   missing: (id: string) => void;
-  /** Expires due commands; reports how many and the next deadline. */
-  expire: () => Promise<{ expired: number; nextDeadline: number | null }>;
+  /** Expires due commands; reports which ones and the next deadline. */
+  expire: () => Promise<{
+    expired: readonly string[];
+    nextDeadline: number | null;
+  }>;
+  /** Delivers the report of a pass that finished. */
+  passCompleted: (report: SyncReport) => void;
   dispatched: (command: Command, attempt: number) => void;
   completed: (command: Command, result: unknown) => void;
   failed: (command: Command, error: unknown) => void;
@@ -96,7 +102,8 @@ export class SyncEngine {
     nextAttemptAt: null,
     canDispatch: false,
   };
-  private active?: Promise<void>;
+  private active?: Promise<SyncReport>;
+  private report?: SyncReportBuilder;
   private target?: string;
   private requested = false;
   private started = false;
@@ -153,7 +160,7 @@ export class SyncEngine {
         if (this.disposed) return;
         this.scheduler.scheduleExpiry(nextDeadline);
         // A discarded head may free the commands behind it.
-        if (expired) this.triggerAutomatic();
+        if (expired.length) this.triggerAutomatic();
       })
       .catch(this.deps.lifecycle.syncError);
   }
@@ -181,10 +188,12 @@ export class SyncEngine {
    * @remarks
    * With a target, only that command is sent, and only if it is a ready head.
    * A request without a target widens a running targeted pass to the queue.
+   * Every request joined to a pass resolves with the same report.
    */
-  requestSync(target?: string): Promise<void> {
+  requestSync(target?: string): Promise<SyncReport> {
     if (this.disposed) {
-      return Promise.resolve();
+      const now = Date.now();
+      return Promise.resolve(new SyncReportBuilder(now).build(now));
     }
     if (this.active) {
       if (target === undefined) {
@@ -197,9 +206,12 @@ export class SyncEngine {
     }
     this.target = target;
     this.active = Promise.resolve().then(async () => {
+      const report = new SyncReportBuilder(Date.now());
+      this.report = report;
       try {
         await this.deps.lifecycle.restore();
-        const { nextDeadline } = await this.deps.lifecycle.expire();
+        const { expired, nextDeadline } = await this.deps.lifecycle.expire();
+        report.expired(expired);
         if (!this.disposed) this.scheduler.scheduleExpiry(nextDeadline);
         do {
           this.requested = false;
@@ -207,9 +219,13 @@ export class SyncEngine {
         } while (this.requested && !this.disposed);
       } finally {
         this.active = undefined;
+        this.report = undefined;
         this.target = undefined;
         this.refresh();
       }
+      const built = report.build(Date.now());
+      this.deps.lifecycle.passCompleted(built);
+      return built;
     });
     this.refresh();
     return this.active;
@@ -356,6 +372,7 @@ export class SyncEngine {
     const { queue, lifecycle, onTerminalFailure } = this.deps;
     if (outcome.status === 'success') {
       await queue.remove(command.id);
+      this.report?.completed(command.id);
       lifecycle.completed(command, outcome.result);
       return;
     }
@@ -372,6 +389,7 @@ export class SyncEngine {
         lastError,
         nextAttemptAt,
       });
+      this.report?.retryScheduled(command.id);
       lifecycle.deferred({ ...attempted, nextAttemptAt }, error);
       return;
     }
@@ -399,6 +417,7 @@ export class SyncEngine {
         nextAttemptAt: undefined,
       });
     }
+    this.report?.failed(command.id, kind);
     lifecycle.failed(failed, error);
   }
 }

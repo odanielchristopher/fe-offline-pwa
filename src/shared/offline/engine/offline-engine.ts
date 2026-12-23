@@ -23,6 +23,7 @@ import {
   type SyncSnapshot,
   type TerminalFailure,
 } from './sync-engine';
+import type { SyncReport } from './sync-report';
 
 /** Storage, connectivity and policies used by an engine. */
 export type OfflineEngineOptions = {
@@ -88,6 +89,7 @@ export type EngineEvent =
   | { type: 'expired'; command: Command; action: ExpiryPolicy['action'] }
   | { type: 'ownerChanged'; owner: string | null; previous: string | null }
   | { type: 'ownerCleared'; owner: string; commands: readonly Command[] }
+  | { type: 'syncCompleted'; report: SyncReport }
   | { type: 'syncError'; error: unknown };
 
 /** Rejection delivered to a sender when its queued command is discarded. */
@@ -226,6 +228,7 @@ export class OfflineEngine {
           }
           this.emit({ type: 'retryScheduled', command, error });
         },
+        passCompleted: (report) => this.emit({ type: 'syncCompleted', report }),
         syncError: (error) => this.emit({ type: 'syncError', error }),
       },
     });
@@ -355,13 +358,14 @@ export class OfflineEngine {
   }
 
   /**
-   * Sends eligible commands. Concurrent calls share the current pass.
+   * Sends eligible commands. Concurrent calls share the current pass and
+   * resolve with its report, also delivered by the `syncCompleted` event.
    *
    * @remarks
    * With `target`, sends only that command, and only if it is the ready head
    * of its lane. Followers and other lanes wait for a later pass.
    */
-  sync(options: { target?: string } = {}): Promise<void> {
+  sync(options: { target?: string } = {}): Promise<SyncReport> {
     return this.synchronization.requestSync(options.target);
   }
 
@@ -658,7 +662,7 @@ export class OfflineEngine {
    * the next deadline. Runs inside the engine's operation queue.
    */
   private async expireDue(): Promise<{
-    expired: number;
+    expired: readonly string[];
     nextDeadline: number | null;
   }> {
     const { expired, nextDeadline } = this.expiry.evaluate(
@@ -688,7 +692,10 @@ export class OfflineEngine {
         action,
       });
     }
-    return { expired: expired.length, nextDeadline };
+    return {
+      expired: expired.map(({ command }) => command.id),
+      nextDeadline,
+    };
   }
 
   /** Whether a later command shares the command's effective lane. */

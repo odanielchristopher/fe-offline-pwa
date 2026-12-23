@@ -67,7 +67,8 @@ de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
   gravado na versão 1. `send<R>(type, payload)`
   grava primeiro e aguarda o resultado remoto.
 - `sync({ target? })` envia comandos elegíveis e compartilha a Promise entre
-  chamadas simultâneas. A passagem termina quando não houver trabalho pronto.
+  chamadas simultâneas. A passagem termina quando não houver trabalho pronto,
+  e a Promise resolve com o [relatório](#relatório-da-passagem).
   Com `target`, envia só esse comando, e só se ele for a cabeça pronta da
   faixa. Os seguintes esperam a próxima passagem.
 - `retry(id)` reabre um comando com falha e reinicia o orçamento de retry.
@@ -88,13 +89,14 @@ de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
 - `subscribe(listener)` observa `dispatched`, `completed`, `networkError`,
   `retryScheduled`, `failed`, `reopened`, `discarded`, `waitingForHandler`,
   `handlerAvailable`, `migrated`, `retired`, `expired`, `ownerChanged`,
-  `ownerCleared` e `syncError`. `dispatched` traz `attempt`,
+  `ownerCleared`, `syncCompleted` e `syncError`. `dispatched` traz `attempt`,
   o número da tentativa que começa. `reopened` sai de `retry(id)`. Em
   `completed`, `awaited` informa se alguém aguardava a resposta nessa sessão.
   `waitingForHandler` traz `reason`: `missing-type` ou `newer-version`.
   `migrated` traz o comando regravado, `fromType` e `fromVersion`. `retired`
   traz o comando e a ação aplicada. `expired` também. `ownerChanged` traz
   `owner` e `previous`; `ownerCleared`, o dono e os comandos apagados.
+  `syncCompleted` traz o `report` de cada passagem.
 - `dispose()` cancela os timers e inscrições. Um envio que já iniciou ainda
   pode registrar seu resultado.
 
@@ -263,6 +265,29 @@ await engine.setOwner(null); // no logout
   `clear(owner)`. O cache de leitura passa a implementá-la na Fase 8; até lá,
   limpe-o na aplicação, por exemplo com `queryClient.clear()` na troca.
 - Criptografia dos dados no aparelho está fora do escopo.
+
+#### Relatório da passagem
+
+Uma passagem é uma execução do envio, do início até não restar trabalho
+pronto. `sync()` resolve com o relatório dela, e o evento `syncCompleted` o
+entrega em toda passagem, inclusive no modo automático, em que ninguém chama
+`sync()`:
+
+```ts
+const report = await engine.sync();
+// {
+//   startedAt, finishedAt,
+//   completed: ['id-1'],            // aceitos e removidos da fila
+//   retryScheduled: ['id-2'],       // nova tentativa agendada
+//   failed: { validation: ['id-3'] }, // falhas terminais, por tipo
+//   expired: ['id-4'],              // vencidos no início da passagem
+// }
+```
+
+- Chamadas simultâneas recebem o mesmo relatório.
+- Vencimentos fora de uma passagem, pelo prazo do próximo vencimento, não
+  entram em relatório: eles aparecem no evento `expired`.
+- Mostrar ou não o relatório, e como, é decisão da aplicação.
 
 #### Seleção, falhas e transporte
 

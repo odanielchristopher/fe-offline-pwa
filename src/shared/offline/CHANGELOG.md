@@ -31,6 +31,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   eventos `ownerChanged` e `ownerCleared`, `CommandOwnerChangedError` e o dono
   em `inspect().owner` e no DevTools. Um resultado que chega depois de o
   comando ser apagado é ignorado.
+- Relatório da passagem (Fase 5): `sync()` resolve com um `SyncReport` (início,
+  fim e IDs concluídos, com nova tentativa, com falha por tipo e vencidos), e o
+  evento `syncCompleted` o entrega em toda passagem.
 - `waitingForHandler` e a elegibilidade `waiting-for-handler` trazem `reason`
   (`missing-type` ou `newer-version`). Nova elegibilidade breve
   `waiting-for-migration`.

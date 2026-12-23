@@ -54,6 +54,7 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `commands/`                         | Fila FIFO, estados e snapshots de comandos                            |
 | `engine/offline-engine.ts`          | Fachada: chamadores, eventos, registro, retry e descarte              |
 | `engine/sync-engine.ts`             | Orquestra uma passagem: selecionar, despachar, liquidar               |
+| `engine/sync-report.ts`             | Relatório de uma passagem, montado enquanto ela roda                  |
 | `engine/eligibility-evaluator.ts`   | Elegibilidade de cada comando, para envio e para inspeção             |
 | `engine/command-migrator.ts`        | Converte o comando gravado até o nome e a versão declarados           |
 | `engine/expiry-evaluator.ts`        | Decide quais comandos venceram e se são descartados ou falham         |
