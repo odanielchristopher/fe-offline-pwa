@@ -80,31 +80,31 @@ export type {
   QueueSnapshot,
   FailureKind,
 } from './commands/command';
+export { OfflineEngine } from './engine/offline-engine';
+export type {
+  OfflineEngineOptions,
+  RetiredAction,
+} from './engine/engine-options';
+export type { EngineEvent } from './engine/engine-events';
 export {
   CommandDiscardedError,
-  CommandRetiredError,
+  CommandExpiredError,
+  CommandMigrationError,
   CommandOwnerChangedError,
-  OfflineEngine,
-  type EngineEvent,
-  type OfflineEngineOptions,
-  type RetiredAction,
-} from './engine/offline-engine';
+  CommandRetiredError,
+} from './engine/errors';
 export type {
   CommandContext,
   CommandDefinition,
   CommandMigrations,
 } from './engine/command-registry';
-export { CommandMigrationError } from './engine/command-migrator';
 export {
   OwnerScopedStore,
   type OwnerChange,
   type OwnerChangeAction,
   type OwnerOptions,
 } from './engine/owner-scope';
-export {
-  CommandExpiredError,
-  type ExpiryPolicy,
-} from './engine/expiry-evaluator';
+export type { ExpiryPolicy } from './engine/expiry-evaluator';
 export {
   TanStackOfflineAdapter,
   type OfflineConfirmation,

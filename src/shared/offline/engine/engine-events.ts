@@ -1,0 +1,33 @@
+import type { Command } from '../commands/command';
+
+import type { RetiredAction } from './engine-options';
+import type { ExpiryPolicy } from './expiry-evaluator';
+import type { WaitingReason } from './inspection';
+import type { SyncReport } from './sync-report';
+
+/** Notifications for dispatch, outcomes and handler availability. */
+export type EngineEvent =
+  | { type: 'dispatched'; command: Command; attempt: number }
+  | { type: 'completed'; command: Command; result: unknown; awaited: boolean }
+  | {
+      type: 'networkError' | 'retryScheduled' | 'failed';
+      command: Command;
+      error: unknown;
+    }
+  | {
+      type: 'discarded' | 'reopened' | 'handlerAvailable';
+      command: Command;
+    }
+  | { type: 'waitingForHandler'; command: Command; reason: WaitingReason }
+  | {
+      type: 'migrated';
+      command: Command;
+      fromType: string;
+      fromVersion: number;
+    }
+  | { type: 'retired'; command: Command; action: RetiredAction }
+  | { type: 'expired'; command: Command; action: ExpiryPolicy['action'] }
+  | { type: 'ownerChanged'; owner: string | null; previous: string | null }
+  | { type: 'ownerCleared'; owner: string; commands: readonly Command[] }
+  | { type: 'syncCompleted'; report: SyncReport }
+  | { type: 'syncError'; error: unknown };

@@ -2,24 +2,7 @@ import type { Command } from '../commands/command';
 import { serializeRecord } from '../storage/offline-storage';
 
 import type { CommandDefinition } from './command-registry';
-
-/** Rejection recorded when a stored payload cannot reach the current version. */
-export class CommandMigrationError extends Error {
-  readonly commandId: string;
-  readonly fromVersion: number;
-
-  constructor(
-    commandId: string,
-    fromVersion: number,
-    message: string,
-    options?: { cause?: unknown },
-  ) {
-    super(message, options);
-    this.name = 'CommandMigrationError';
-    this.commandId = commandId;
-    this.fromVersion = fromVersion;
-  }
-}
+import { CommandMigrationError } from './errors';
 
 /** How a stored command compares with its type's declaration. */
 export type MigrationPlan =

@@ -23,17 +23,6 @@ export type ExpiryEvaluation = Readonly<{
   nextDeadline: number | null;
 }>;
 
-/** Rejection for a command that outlived its validity. */
-export class CommandExpiredError extends Error {
-  readonly commandId: string;
-
-  constructor(commandId: string, type: string) {
-    super(`Offline command "${commandId}" of type "${type}" has expired.`);
-    this.name = 'CommandExpiredError';
-    this.commandId = commandId;
-  }
-}
-
 /** Validates a policy given in the engine options or in a definition. */
 export function validateExpiry(policy: ExpiryPolicy, label: string): void {
   positiveInteger(policy.maxAgeMs, `${label} maxAgeMs`);

@@ -1,6 +1,7 @@
 import type { StoredCommands } from '../commands/command-queue';
+import type { EngineEvent } from '../engine/engine-events';
 import type { EngineInspection } from '../engine/inspection';
-import type { EngineEvent, OfflineEngine } from '../engine/offline-engine';
+import type { OfflineEngine } from '../engine/offline-engine';
 import { ListenerSet } from '../shared/listener-set';
 import { timerDelay } from '../shared/timers';
 import type { StorageDurability } from '../storage/offline-storage';

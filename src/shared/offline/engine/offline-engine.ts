@@ -1,9 +1,7 @@
-import type { Command, FailureKind } from '../commands/command';
+import type { Command } from '../commands/command';
 import { CommandQueue, type StoredCommands } from '../commands/command-queue';
-import type { ConnectivityMonitor } from '../connectivity/connectivity-monitor';
 import { ListenerSet } from '../shared/listener-set';
 import { defaultIdGenerator } from '../shared/uuid';
-import type { OfflineStorage } from '../storage/offline-storage';
 
 import {
   CommandMigrator,
@@ -11,126 +9,19 @@ import {
   definitionVersion,
 } from './command-migrator';
 import { CommandRegistry, type CommandDefinition } from './command-registry';
+import type { EngineEvent } from './engine-events';
+import type { OfflineEngineOptions, RetiredAction } from './engine-options';
 import {
+  CommandDiscardedError,
   CommandExpiredError,
-  ExpiryEvaluator,
-  type ExpiryPolicy,
-} from './expiry-evaluator';
+  CommandOwnerChangedError,
+  CommandRetiredError,
+} from './errors';
+import { ExpiryEvaluator } from './expiry-evaluator';
 import type { EngineInspection, WaitingReason } from './inspection';
-import { OwnerScope, type OwnerOptions } from './owner-scope';
-import {
-  SyncEngine,
-  type SyncOptions,
-  type SyncSnapshot,
-  type TerminalFailure,
-} from './sync-engine';
+import { OwnerScope } from './owner-scope';
+import { SyncEngine, type SyncSnapshot } from './sync-engine';
 import type { SyncReport } from './sync-report';
-
-/** Storage, connectivity and policies used by an engine. */
-export type OfflineEngineOptions = {
-  storage: OfflineStorage;
-  connectivity: ConnectivityMonitor;
-  /** Defaults to waiting for a definition. Strict mode rejects restoration. */
-  missingHandler?: 'wait' | 'strict';
-  /** Defaults to automatic synchronization. */
-  sync?: SyncOptions;
-  /** Classifies an unsuccessful send using the application's protocol. */
-  classifyError?: (error: unknown, command: Command) => FailureKind;
-  /** Chooses whether to keep a terminal failure in the queue. Defaults to retain. */
-  onTerminalFailure?: (failure: TerminalFailure) => 'retain' | 'remove';
-  /** Classifies transport failures while the monitor still reports online. */
-  isNetworkError?: (error: unknown) => boolean;
-  /**
-   * Creates command IDs, which must be unique across devices. Defaults to
-   * `crypto.randomUUID()`, then a UUID from `crypto.getRandomValues()`;
-   * without either, construction throws and asks for this option.
-   */
-  generateId?: () => string;
-  /**
-   * Types removed from the code and what to do with their stored commands at
-   * restoration: remove them, or keep them as terminal failures.
-   *
-   * @remarks
-   * `discard` removes a command only when nothing follows it in its lane;
-   * otherwise it fails, and the lane waits for a decision (ADR-0011).
-   */
-  retiredTypes?: Readonly<Record<string, RetiredAction>>;
-  /**
-   * Validity of pending commands. Off by default; a type's own `expiry`
-   * overrides it.
-   */
-  expiry?: ExpiryPolicy;
-  /**
-   * Gives the queue one owner at a time. Without it, there is a single queue.
-   * With it, nothing is stored or sent until `setOwner` names one.
-   */
-  owner?: OwnerOptions;
-};
-
-/** What restoration does with a stored command of a retired type. */
-export type RetiredAction = 'discard' | 'fail';
-
-/** Notifications for dispatch, outcomes and handler availability. */
-export type EngineEvent =
-  | { type: 'dispatched'; command: Command; attempt: number }
-  | { type: 'completed'; command: Command; result: unknown; awaited: boolean }
-  | {
-      type: 'networkError' | 'retryScheduled' | 'failed';
-      command: Command;
-      error: unknown;
-    }
-  | {
-      type: 'discarded' | 'reopened' | 'handlerAvailable';
-      command: Command;
-    }
-  | { type: 'waitingForHandler'; command: Command; reason: WaitingReason }
-  | {
-      type: 'migrated';
-      command: Command;
-      fromType: string;
-      fromVersion: number;
-    }
-  | { type: 'retired'; command: Command; action: RetiredAction }
-  | { type: 'expired'; command: Command; action: ExpiryPolicy['action'] }
-  | { type: 'ownerChanged'; owner: string | null; previous: string | null }
-  | { type: 'ownerCleared'; owner: string; commands: readonly Command[] }
-  | { type: 'syncCompleted'; report: SyncReport }
-  | { type: 'syncError'; error: unknown };
-
-/** Rejection delivered to a sender when its queued command is discarded. */
-export class CommandDiscardedError extends Error {
-  readonly commandId: string;
-
-  constructor(commandId: string) {
-    super(`Offline command "${commandId}" was discarded.`);
-    this.name = 'CommandDiscardedError';
-    this.commandId = commandId;
-  }
-}
-
-/** Terminal failure recorded for a stored command of a retired type. */
-export class CommandRetiredError extends Error {
-  readonly commandId: string;
-
-  constructor(commandId: string, type: string) {
-    super(`Offline command "${commandId}" has the retired type "${type}".`);
-    this.name = 'CommandRetiredError';
-    this.commandId = commandId;
-  }
-}
-
-/** Rejection for a sender whose command belongs to an owner who left. */
-export class CommandOwnerChangedError extends Error {
-  readonly commandId: string;
-
-  constructor(commandId: string) {
-    super(
-      `Offline command "${commandId}" belongs to an owner who is no longer current.`,
-    );
-    this.name = 'CommandOwnerChangedError';
-    this.commandId = commandId;
-  }
-}
 
 type Waiter = {
   resolve: (value: unknown) => void;

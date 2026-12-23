@@ -1,14 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Command } from '../../commands/command';
-import {
-  CommandMigrationError,
-  CommandMigrator,
-} from '../../engine/command-migrator';
+import { CommandMigrator } from '../../engine/command-migrator';
 import {
   CommandRegistry,
   type CommandDefinition,
 } from '../../engine/command-registry';
+import { CommandMigrationError } from '../../engine/errors';
 
 afterEach(() => {
   vi.unstubAllEnvs();
