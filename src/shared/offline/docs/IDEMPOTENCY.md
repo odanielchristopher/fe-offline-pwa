@@ -1,0 +1,96 @@
+# Idempotência no servidor
+
+O motor entrega cada comando **pelo menos uma vez**
+([limitações](./LIMITATIONS.md#entrega-pelo-menos-uma-vez)). Este documento
+explica por que isso pode duplicar uma escrita e como o servidor evita a
+duplicação usando o ID que o pacote já fornece.
+
+## O problema
+
+1. O motor envia "criar usuário Ana".
+2. O servidor grava a Ana.
+3. A conexão cai antes de a resposta chegar ao aparelho.
+4. Para o motor, o envio falhou por rede; ele tenta de novo.
+5. Sem proteção, o servidor grava uma segunda Ana.
+
+O aparelho não tem como saber se o passo 2 aconteceu. Só o servidor sabe, e
+por isso a proteção fica nele. Como toda escrita passa pela fila
+([ADR-0009](./adr/0009-toda-escrita-passa-pela-fila.md)), isso vale também
+para escritas feitas online.
+
+## O lado do cliente
+
+Cada comando tem um `id` persistido, igual em todas as tentativas. O handler
+o recebe no contexto e o envia como chave de idempotência:
+
+```ts
+tanStackOfflineAdapter.mutationOptions({
+  mutationKey: ['users', 'create'],
+  mutationFn: async (payload: UserPayload, { commandId }) => {
+    const response = await httpClient.post('/users', payload, {
+      headers: { 'Idempotency-Key': commandId },
+    });
+    return response.data;
+  },
+});
+```
+
+O ID precisa ser único entre todos os aparelhos. O padrão é
+`crypto.randomUUID()`. Em ambientes sem essa API, passe um gerador próprio de
+UUID ao motor: o fallback atual, baseado em data e contador, não garante
+unicidade entre aparelhos.
+
+## O lado do servidor
+
+Para cada requisição com a chave:
+
+1. **Procure a chave**, no escopo do usuário autenticado e da operação.
+2. **Se já existe um resultado guardado**, devolva o mesmo status e o mesmo
+   corpo, sem executar nada.
+3. **Se a chave está em processamento** (outra tentativa ainda em curso),
+   responda `409` com um corpo que o cliente classifique como falha
+   transitória; o motor tenta de novo com backoff.
+4. **Se a chave é nova**, registre-a como "em processamento" com uma restrição
+   de unicidade, para que duas tentativas simultâneas não passem as duas.
+   Execute a escrita e guarde o status e o corpo da resposta **na mesma
+   transação** da escrita.
+
+Esboço, independente de framework:
+
+```ts
+async function handleIdempotent(key, scope, execute) {
+  const stored = await keys.find(scope, key);
+  if (stored?.state === 'done') return stored.response;
+  if (stored?.state === 'running') return conflict('in-progress');
+
+  return transaction(async (tx) => {
+    await keys.insertRunning(tx, scope, key); // unique (scope, key)
+    const response = await execute(tx);
+    await keys.markDone(tx, scope, key, response);
+    return response;
+  });
+}
+```
+
+### Regras que costumam ser esquecidas
+
+- **Guarde só resultados definitivos.** Sucesso e erros de validação são
+  guardados. Erros temporários (5xx) não: a próxima tentativa deve executar de
+  novo.
+- **Mesma chave, corpo diferente** indica um bug no cliente. Responda `422`.
+  O pacote troca o ID quando um comando que já teve tentativa é editado
+  (Fase 6), então a chave sempre corresponde a um único conteúdo.
+- **Guarde a chave por mais tempo do que um comando pode viver** na fila.
+  Com uma validade de comandos configurada (Fase 5), use pelo menos esse prazo.
+- **Efeitos fora do banco**, como e-mails e chamadas a outros serviços, não
+  são desfeitos pela transação. Dispare-os depois do commit, a partir do
+  resultado guardado.
+- **Em lote**, cada item carrega a sua chave e o seu resultado é guardado
+  separadamente. Repetir o lote repete só os itens sem resultado.
+
+## Demonstração
+
+A Fase 5 do [roadmap](./ROADMAP.md) acrescenta à demonstração um servidor
+pequeno à frente do json-server, com esta receita, e um cenário Playwright que
+derruba a resposta depois de a escrita ser aplicada e confirma que o reenvio
+não cria um segundo registro.
