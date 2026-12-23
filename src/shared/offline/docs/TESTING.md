@@ -51,6 +51,17 @@ O Playwright inicia API, build e preview. O cenário valida:
 Local: `tests/browser/offline-users.spec.ts`: criação, edição, restauração e
 exclusão de usuários pela fila manual.
 
+Local: `tests/browser/offline-users-idempotency.spec.ts`: o servidor grava o
+usuário, a resposta se perde, e a nova tentativa com a mesma chave recebe o
+resultado guardado, sem segundo registro.
+
+Local: `tests/browser/offline-inspections.spec.ts`: o módulo de campo. Entrada
+pela tela do técnico, vistoria criada, respondida e concluída offline, reload,
+troca de técnico com "Guardar para depois" e com "Apagar alterações", e envio
+na ordem da faixa.
+
+Os demais cenários entram já com um técnico (`tests/support/technician.ts`).
+
 Local: `tests/browser/offline-api-unreachable.spec.ts`: com a rede do navegador
 ativa e a API inacessível,
 

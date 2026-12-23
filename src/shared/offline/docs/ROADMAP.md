@@ -169,7 +169,7 @@ Decisões na [ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md).
   gerador de IDs é uma escolha explícita: `crypto.randomUUID`, um UUID v4 a
   partir de `crypto.getRandomValues` ou, sem eles, `generateId` obrigatório;
 - o módulo de campo, **Vistorias** (locais, itens de checklist e fotos), nasce
-  com a fila separada por usuário.
+  com a fila separada por usuário (feito, sem fotos: anexos são a Fase 11).
 
 ### Fase 6 — Assunto, edição e compactação ⏳
 

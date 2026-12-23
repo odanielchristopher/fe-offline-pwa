@@ -16,9 +16,9 @@ problemas de aplicações que precisam funcionar sem conexão:
 - **Sincronização:** retomar a fila automaticamente ou sob comando explícito, e
   permitir descartar operações pendentes autorizadas.
 
-Usuários usa um motor com fila de comandos, armazenamento por item e
-confirmação local ou no servidor. Empresas usa as mutations pausadas da v1.
-O TanStack Query mantém o cache de leitura das duas funcionalidades.
+Usuários e Vistorias usam um motor com fila de comandos, armazenamento por
+item e confirmação local ou no servidor. Empresas usa as mutations pausadas da
+v1. O TanStack Query mantém o cache de leitura das três funcionalidades.
 
 ## Sumário
 
@@ -289,8 +289,11 @@ class MyPersister extends OfflinePersister {
 
 ## A aplicação de demonstração
 
-A PWA de cadastro usa o pacote em duas funcionalidades independentes, sem
-alterar os arquivos internos de `src/shared/offline`:
+A PWA usa o pacote em três funcionalidades independentes, sem alterar os
+arquivos internos de `src/shared/offline`. Antes de tudo, o app pede um
+técnico (login simulado, sem senha): a fila de comandos pertence a quem está
+conectado, e a troca de técnico pergunta o que fazer com as escritas do
+anterior.
 
 - **Empresas** (`/empresas`): listagem persistida; criação, edição e exclusão
   offline; uma exclusão pendente bloqueia a edição e oferece "Cancelar
@@ -298,9 +301,13 @@ alterar os arquivos internos de `src/shared/offline`:
 - **Usuários** (`/usuarios`): criação e edição aguardam a API. A exclusão
   confirma a gravação na fila de comandos e pode ser cancelada antes do envio.
   As decisões da integração estão em
-  [`src/modules/Users/OFFLINE.md`](./src/modules/Users/OFFLINE.md).
+  [`src/modules/Users/OFFLINE.md`](./src/modules/Users/OFFLINE.md);
+- **Vistorias** (`/vistorias`): o módulo de campo. O técnico começa a vistoria
+  de um local, responde o checklist e a conclui sem esperar o servidor. As
+  decisões estão em
+  [`src/modules/Inspections/OFFLINE.md`](./src/modules/Inspections/OFFLINE.md).
 
-O cabeçalho reúne as pendências dos dois fluxos e o botão **Sincronizar**
+O cabeçalho reúne as pendências dos fluxos e o botão **Sincronizar**
 aciona ambos. A configuração concreta fica em
 [`src/shared/lib/query-client.ts`](./src/shared/lib/query-client.ts), incluindo
 a política de invalidação por entidade (`meta.invalidates` / `meta.entities`),

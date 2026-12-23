@@ -38,6 +38,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   a API da PWA passa por um proxy que aplica a receita, Usuários envia
   `Idempotency-Key` e um cenário Playwright derruba a resposta e confirma que
   o reenvio não duplica o registro.
+- Módulo de campo Vistorias na demonstração (Fase 5): login simulado de
+  técnico como dono da fila, modal de troca com pendências, reinício do cache
+  de leitura na troca e escritas com confirmação local numa faixa por vistoria.
 - `waitingForHandler` e a elegibilidade `waiting-for-handler` trazem `reason`
   (`missing-type` ou `newer-version`). Nova elegibilidade breve
   `waiting-for-migration`.

@@ -4,8 +4,9 @@ Repositório com a biblioteca **Offline Query** (`src/shared/offline`) e uma PWA
 de demonstração (cadastro de empresas e usuários) que a consome. Visão geral e
 exemplos de uso no [README](./README.md).
 
-Usuários usa o motor de comandos. Empresas continua com a fila v1, e o
-TanStack mantém o cache de leitura das duas funcionalidades.
+Usuários e Vistorias usam o motor de comandos, com a fila do técnico
+conectado (login simulado). Empresas continua com a fila v1, e o TanStack
+mantém o cache de leitura das três funcionalidades.
 
 Ao trabalhar dentro de `src/shared/offline`, leia também o guia do pacote:
 [`src/shared/offline/AGENTS.md`](./src/shared/offline/AGENTS.md).
@@ -17,6 +18,9 @@ Ao trabalhar dentro de `src/shared/offline`, leia também o guia do pacote:
 | `src/shared/offline/`                          | A biblioteca, com testes e documentação próprios                    |
 | `src/shared/lib/query-client.ts`               | Configuração da biblioteca nesta aplicação                          |
 | `src/modules/Companies/`, `src/modules/Users/` | Funcionalidades que consomem a biblioteca                           |
+| `src/modules/Inspections/`                     | Vistorias, o módulo de campo da demonstração                        |
+| `src/modules/Technicians/`                     | Login simulado do técnico, dono da fila de comandos                 |
+| `src/shared/lib/technician-session.ts`         | Sessão do técnico: liga a entrada e a troca ao `setOwner`           |
 | `src/shared/types/tanstack-query.ts`           | `Register` do TanStack: `meta` da biblioteca + campos da aplicação  |
 | `server/`                                      | API de demonstração: proxy idempotente à frente do `json-server`    |
 | `tests/browser/`                               | Cenários Playwright de comportamento offline real                   |
