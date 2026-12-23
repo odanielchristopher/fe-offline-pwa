@@ -154,7 +154,7 @@
         },
         {
           "label": "Relatório da passagem",
-          "status": "todo"
+          "status": "done"
         },
         {
           "label": "Gerador de UUID e núcleo sem DOM",
