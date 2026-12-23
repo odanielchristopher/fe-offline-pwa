@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Command } from '../../commands/command';
-import { RetryPolicy } from '../../engine/retry-policy';
-import { FakeNetwork } from '../connectivity/fake-network';
+import type { Command } from '../../../commands/command';
+import { RetryPolicy } from '../../../engine/sync/retry-policy';
+import { FakeNetwork } from '../../connectivity/fake-network';
 
 const command: Command = {
   id: 'c1',

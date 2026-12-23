@@ -1,6 +1,5 @@
-import type { Command } from '../commands/command';
-
-import type { CommandDefinition } from './command-registry';
+import type { Command } from '../../commands/command';
+import type { CommandDefinition } from '../command-registry';
 
 /** A selected command and its registered handler. */
 export type SyncDispatch = Readonly<{

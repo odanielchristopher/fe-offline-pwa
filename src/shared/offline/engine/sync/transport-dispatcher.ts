@@ -1,5 +1,5 @@
-import type { FailureKind } from '../commands/command';
-import { positiveInteger } from '../shared/positive-integer';
+import type { FailureKind } from '../../commands/command';
+import { positiveInteger } from '../../shared/positive-integer';
 
 import {
   SingleCommandTransport,

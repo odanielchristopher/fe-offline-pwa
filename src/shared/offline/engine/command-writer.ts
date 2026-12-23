@@ -6,7 +6,7 @@ import type { EngineEvent } from './engine-events';
 import { definitionVersion } from './lifecycle/command-migrator';
 import type { OwnerTransitions } from './owner/owner-transitions';
 import type { PendingCallers } from './pending-callers';
-import type { SyncEngine } from './sync-engine';
+import type { SyncEngine } from './sync/sync-engine';
 
 /** What a command writer reads, changes and reports to. */
 export type CommandWriterOptions = Readonly<{

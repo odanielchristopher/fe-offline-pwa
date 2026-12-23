@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Command } from '../../commands/command';
+import type { Command } from '../../../commands/command';
 import {
   BatchSyncTransport,
   type SyncResult,
-} from '../../engine/sync-transport';
-import { TransportDispatcher } from '../../engine/transport-dispatcher';
+} from '../../../engine/sync/sync-transport';
+import { TransportDispatcher } from '../../../engine/sync/transport-dispatcher';
 
 const item = (id: string) => ({
   command: {

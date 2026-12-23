@@ -3,7 +3,7 @@ import type { Command } from '../commands/command';
 import type { RetiredAction } from './engine-options';
 import type { WaitingReason } from './inspection';
 import type { ExpiryPolicy } from './lifecycle/expiry-evaluator';
-import type { SyncReport } from './sync-report';
+import type { SyncReport } from './sync/sync-report';
 
 /** Notifications for dispatch, outcomes and handler availability. */
 export type EngineEvent =

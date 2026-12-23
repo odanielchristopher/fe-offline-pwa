@@ -1,7 +1,7 @@
-import type { CommandQueue } from '../commands/command-queue';
-import type { ConnectivityMonitor } from '../connectivity/connectivity-monitor';
-import { positiveInteger } from '../shared/positive-integer';
-import { timerDelay } from '../shared/timers';
+import type { CommandQueue } from '../../commands/command-queue';
+import type { ConnectivityMonitor } from '../../connectivity/connectivity-monitor';
+import { positiveInteger } from '../../shared/positive-integer';
+import { timerDelay } from '../../shared/timers';
 
 import type { SyncPauseSource } from './sync-pause-source';
 

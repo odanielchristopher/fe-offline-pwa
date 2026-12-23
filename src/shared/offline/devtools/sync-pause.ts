@@ -1,4 +1,4 @@
-import { SyncPauseSource } from '../engine/sync-pause-source';
+import { SyncPauseSource } from '../engine/sync/sync-pause-source';
 import { ListenerSet } from '../shared/listener-set';
 
 /** In-memory pause switch for new dispatches from one command engine. */

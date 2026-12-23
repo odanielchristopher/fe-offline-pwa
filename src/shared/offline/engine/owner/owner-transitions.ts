@@ -3,7 +3,7 @@ import { SerialOperations } from '../../shared/serial-operations';
 import type { EngineEvent } from '../engine-events';
 import { CommandDiscardedError, CommandOwnerChangedError } from '../errors';
 import type { PendingCallers } from '../pending-callers';
-import type { SyncEngine } from '../sync-engine';
+import type { SyncEngine } from '../sync/sync-engine';
 
 import { OwnerScope } from './owner-scope';
 

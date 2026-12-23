@@ -1,6 +1,10 @@
-import type { Command, CommandError, FailureKind } from '../commands/command';
-import type { ConnectivityMonitor } from '../connectivity/connectivity-monitor';
-import { positiveInteger } from '../shared/positive-integer';
+import type {
+  Command,
+  CommandError,
+  FailureKind,
+} from '../../commands/command';
+import type { ConnectivityMonitor } from '../../connectivity/connectivity-monitor';
+import { positiveInteger } from '../../shared/positive-integer';
 
 /** Retry limits. Delays double from the initial value up to the maximum. */
 export type RetryOptions = {

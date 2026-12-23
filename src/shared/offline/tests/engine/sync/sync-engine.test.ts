@@ -8,8 +8,8 @@ import {
   type CommandContext,
   type OfflineEngineOptions,
   type SyncResult,
-} from '../../index';
-import { FakeNetwork } from '../connectivity/fake-network';
+} from '../../../index';
+import { FakeNetwork } from '../../connectivity/fake-network';
 
 const engines: OfflineEngine[] = [];
 afterEach(() => {

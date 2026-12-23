@@ -6,8 +6,8 @@ import {
   type EngineEvent,
   type FailureKind,
   type OfflineEngineOptions,
-} from '../../index';
-import { FakeNetwork } from '../connectivity/fake-network';
+} from '../../../index';
+import { FakeNetwork } from '../../connectivity/fake-network';
 
 const engines: OfflineEngine[] = [];
 afterEach(() => {

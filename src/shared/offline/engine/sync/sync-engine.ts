@@ -1,14 +1,14 @@
-import type { Command, FailureKind } from '../commands/command';
-import type { CommandQueue } from '../commands/command-queue';
-import type { ConnectivityMonitor } from '../connectivity/connectivity-monitor';
-import { ListenerSet } from '../shared/listener-set';
+import type { Command, FailureKind } from '../../commands/command';
+import type { CommandQueue } from '../../commands/command-queue';
+import type { ConnectivityMonitor } from '../../connectivity/connectivity-monitor';
+import { ListenerSet } from '../../shared/listener-set';
+import type { CommandRegistry } from '../command-registry';
+import type { EngineInspection } from '../inspection';
 
-import type { CommandRegistry } from './command-registry';
 import {
   EligibilityEvaluator,
   type DispatchGate,
 } from './eligibility-evaluator';
-import type { EngineInspection } from './inspection';
 import { RetryPolicy, type RetryOptions } from './retry-policy';
 import type { SyncPauseSource } from './sync-pause-source';
 import { SyncReportBuilder, type SyncReport } from './sync-report';

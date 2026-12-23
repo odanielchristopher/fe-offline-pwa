@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Command } from '../../commands/command';
-import { CommandRegistry } from '../../engine/command-registry';
-import { EligibilityEvaluator } from '../../engine/eligibility-evaluator';
+import type { Command } from '../../../commands/command';
+import { CommandRegistry } from '../../../engine/command-registry';
+import { EligibilityEvaluator } from '../../../engine/sync/eligibility-evaluator';
 
 let sequence = 0;
 function command(patch: Partial<Command> = {}): Command {

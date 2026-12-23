@@ -1,6 +1,7 @@
-import type { EngineEvent } from './engine-events';
-import { CommandDiscardedError } from './errors';
-import type { PendingCallers } from './pending-callers';
+import type { EngineEvent } from '../engine-events';
+import { CommandDiscardedError } from '../errors';
+import type { PendingCallers } from '../pending-callers';
+
 import type { SyncLifecycle } from './sync-engine';
 
 /** The sync engine callbacks that report what happened to each command. */

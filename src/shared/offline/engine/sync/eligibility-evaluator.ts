@@ -1,15 +1,14 @@
-import type { Command, QueueSnapshot } from '../commands/command';
-
-import type { CommandRegistry } from './command-registry';
+import type { Command, QueueSnapshot } from '../../commands/command';
+import type { CommandRegistry } from '../command-registry';
 import type {
   CommandEligibility,
   InspectedCommand,
   InspectedLane,
-} from './inspection';
+} from '../inspection';
 import {
   commandVersion,
   definitionVersion,
-} from './lifecycle/command-migrator';
+} from '../lifecycle/command-migrator';
 
 /** Engine-wide condition that stops every dispatch, if any. */
 export type DispatchGate = { state: 'offline' | 'paused' | 'inactive' };

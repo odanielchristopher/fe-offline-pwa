@@ -1,4 +1,4 @@
-import type { FailureKind } from '../commands/command';
+import type { FailureKind } from '../../commands/command';
 
 /**
  * The outcome of one synchronization pass: from its start until no ready work

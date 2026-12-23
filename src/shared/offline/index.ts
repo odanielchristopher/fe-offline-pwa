@@ -114,19 +114,19 @@ export {
 } from './integrations/tanstack-query/tanstack-offline-adapter';
 export { useCommands } from './integrations/react/use-commands';
 
-export type { SyncReport } from './engine/sync-report';
+export type { SyncReport } from './engine/sync/sync-report';
 export type {
   SyncOptions,
   SyncSnapshot,
   TerminalFailure,
-} from './engine/sync-engine';
+} from './engine/sync/sync-engine';
 export {
   BatchSyncTransport,
   SingleCommandTransport,
   SyncTransport,
   type SyncDispatch,
   type SyncResult,
-} from './engine/sync-transport';
+} from './engine/sync/sync-transport';
 
 export type {
   CommandEligibility,
@@ -135,5 +135,5 @@ export type {
   InspectedLane,
   WaitingReason,
 } from './engine/inspection';
-export { SyncPauseSource } from './engine/sync-pause-source';
-export type { RetryOptions } from './engine/retry-policy';
+export { SyncPauseSource } from './engine/sync/sync-pause-source';
+export type { RetryOptions } from './engine/sync/retry-policy';
