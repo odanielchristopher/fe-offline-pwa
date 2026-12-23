@@ -1,8 +1,7 @@
-import type { Command } from '../commands/command';
-import { serializeRecord } from '../storage/offline-storage';
-
-import type { CommandDefinition } from './command-registry';
-import { CommandMigrationError } from './errors';
+import type { Command } from '../../commands/command';
+import { serializeRecord } from '../../storage/offline-storage';
+import type { CommandDefinition } from '../command-registry';
+import { CommandMigrationError } from '../errors';
 
 /** How a stored command compares with its type's declaration. */
 export type MigrationPlan =

@@ -4,22 +4,16 @@ import { ListenerSet } from '../shared/listener-set';
 import { SerialOperations } from '../shared/serial-operations';
 import { defaultIdGenerator } from '../shared/uuid';
 
-import {
-  CommandMigrator,
-  commandVersion,
-  definitionVersion,
-} from './command-migrator';
 import { CommandRegistry, type CommandDefinition } from './command-registry';
 import type { EngineEvent } from './engine-events';
-import type { OfflineEngineOptions, RetiredAction } from './engine-options';
-import {
-  CommandDiscardedError,
-  CommandExpiredError,
-  CommandOwnerChangedError,
-  CommandRetiredError,
-} from './errors';
-import { ExpiryEvaluator } from './expiry-evaluator';
-import type { EngineInspection, WaitingReason } from './inspection';
+import type { OfflineEngineOptions } from './engine-options';
+import { CommandDiscardedError, CommandOwnerChangedError } from './errors';
+import type { EngineInspection } from './inspection';
+import { definitionVersion } from './lifecycle/command-migrator';
+import { CommandUpgrader } from './lifecycle/command-upgrader';
+import { ExpiryEvaluator } from './lifecycle/expiry-evaluator';
+import { RecordLifecycle } from './lifecycle/record-lifecycle';
+import { RetiredTypes } from './lifecycle/retired-types';
 import { OwnerScope } from './owner-scope';
 import { PendingCallers } from './pending-callers';
 import { SyncEngine, type SyncSnapshot } from './sync-engine';
@@ -31,11 +25,8 @@ export class OfflineEngine {
   readonly syncMode: 'automatic' | 'manual';
 
   private readonly registry: CommandRegistry;
-  private readonly migrator = new CommandMigrator();
-  private readonly missingHandler: 'wait' | 'strict';
-  private readonly retiredTypes: Readonly<Record<string, RetiredAction>>;
-  private readonly order: 'fifo' | 'lanes';
-  private readonly expiry: ExpiryEvaluator;
+  private readonly upgrader: CommandUpgrader;
+  private readonly lifecycle: RecordLifecycle;
   private readonly synchronization: SyncEngine;
   private readonly owner?: OwnerScope;
   private ownerTransition: Promise<unknown> = Promise.resolve();
@@ -46,16 +37,8 @@ export class OfflineEngine {
   private readonly operations = new SerialOperations();
 
   constructor(options: OfflineEngineOptions) {
-    this.missingHandler = options.missingHandler ?? 'wait';
-    this.order = options.sync?.order ?? 'fifo';
-    this.retiredTypes = { ...options.retiredTypes };
-    for (const [type, action] of Object.entries(this.retiredTypes)) {
-      if (action !== 'discard' && action !== 'fail') {
-        throw new RangeError(
-          `Retired offline command type "${type}" needs the action "discard" or "fail".`,
-        );
-      }
-    }
+    const order = options.sync?.order ?? 'fifo';
+    const retiredTypes = new RetiredTypes(options.retiredTypes);
     this.syncMode = options.sync?.mode ?? 'automatic';
     this.owner = options.owner
       ? new OwnerScope(options.storage, options.owner)
@@ -66,14 +49,27 @@ export class OfflineEngine {
       ...(this.owner ? { collection: null } : {}),
     });
     this.registry = new CommandRegistry((type) => this.onRegistered(type), {
-      retiredTypes: Object.keys(this.retiredTypes),
+      retiredTypes: retiredTypes.types,
     });
-    this.expiry = new ExpiryEvaluator(
-      this.registry,
-      options.expiry,
-      this.order,
-    );
-    this.queue.refreshHandlers((command) => this.canHandle(command));
+    const emit = (event: EngineEvent) => this.emit(event);
+    this.upgrader = new CommandUpgrader({
+      queue: this.queue,
+      registry: this.registry,
+      callers: this.callers,
+      emit,
+    });
+    this.lifecycle = new RecordLifecycle({
+      queue: this.queue,
+      registry: this.registry,
+      upgrader: this.upgrader,
+      retiredTypes,
+      expiry: new ExpiryEvaluator(this.registry, options.expiry, order),
+      order,
+      missingHandler: options.missingHandler ?? 'wait',
+      callers: this.callers,
+      emit,
+    });
+    this.queue.refreshHandlers((command) => this.lifecycle.canHandle(command));
     this.synchronization = new SyncEngine({
       queue: this.queue,
       registry: this.registry,
@@ -89,7 +85,7 @@ export class OfflineEngine {
         run: (operation) => this.run(operation),
         isAwaited: (id) => this.callers.has(id),
         missing: (id) => this.callers.reject(id, new CommandDiscardedError(id)),
-        expire: () => this.run(() => this.expireDue()),
+        expire: () => this.run(() => this.lifecycle.expireDue()),
         dispatched: (command, attempt) =>
           this.emit({ type: 'dispatched', command, attempt }),
         completed: (command, result) => {
@@ -292,22 +288,9 @@ export class OfflineEngine {
   canRetry(id: string): boolean {
     const command = this.queue.get(id);
     return (
-      command?.status === 'failed' && this.retryRefusal(command) === undefined
+      command?.status === 'failed' &&
+      this.lifecycle.retryRefusal(command) === undefined
     );
-  }
-
-  /** Why a failed command cannot be retried, or `undefined` when it can. */
-  private retryRefusal(command: Command): string | undefined {
-    if (this.registry.isRetired(command.type)) {
-      return `has the retired type "${command.type}"`;
-    }
-    if (command.lastError?.kind === 'expired') {
-      return 'has expired';
-    }
-    if (this.expiry.isPastDeadline(command, Date.now())) {
-      return 'is older than its validity';
-    }
-    return undefined;
   }
 
   /**
@@ -319,7 +302,7 @@ export class OfflineEngine {
     await this.run(async () => {
       const failed = this.queue.get(id);
       if (failed?.status !== 'failed') return;
-      const refusal = this.retryRefusal(failed);
+      const refusal = this.lifecycle.retryRefusal(failed);
       if (refusal) {
         throw new Error(
           `Offline command "${id}" ${refusal} and can only be discarded.`,
@@ -332,7 +315,7 @@ export class OfflineEngine {
         nextAttemptAt: undefined,
       });
       this.emit({ type: 'reopened', command: this.queue.get(id)! });
-      await this.upgrade(this.queue.get(id)!);
+      await this.upgrader.upgrade(this.queue.get(id)!);
       this.synchronization.triggerAutomatic();
     });
   }
@@ -413,23 +396,13 @@ export class OfflineEngine {
   }
 
   private onRegistered(type: string): void {
-    const unblocked = this.queue
-      .getSnapshot()
-      .waitingForHandler.filter(
-        (command) =>
-          this.registry.resolve(command.type)?.type === type &&
-          this.canHandle(command),
-      );
-    this.queue.refreshHandlers((command) => this.canHandle(command));
+    const unblocked = this.lifecycle.unblockedBy(type);
+    this.queue.refreshHandlers((command) => this.lifecycle.canHandle(command));
     if (this.restoration) {
       void this.restoration
         .then(() =>
           this.run(async () => {
-            for (const command of this.queue.list()) {
-              if (this.registry.resolve(command.type)?.type === type) {
-                await this.upgrade(command);
-              }
-            }
+            await this.upgrader.upgradeType(type);
             for (const { id } of unblocked) {
               const command = this.queue.get(id);
               if (command?.status === 'pending') {
@@ -445,42 +418,14 @@ export class OfflineEngine {
   }
 
   /**
-   * Upgrades, retires, expires and checks the commands the queue just loaded,
-   * on restoration or after an owner change.
+   * Prepares the commands the queue just loaded, on restoration or after an
+   * owner change. Strict mode rejects last, so the commands that can run are
+   * ready even when it does.
    */
   private async prepareLoaded(): Promise<void> {
-    await this.run(async () => {
-      // Upgrading first gives declared commands their lanes, which the
-      // retired and expired discards check.
-      for (const command of this.queue.list()) {
-        await this.upgrade(command);
-      }
-      // From the tail, so a run of retired commands at the end of a lane
-      // is discarded whole.
-      for (const command of [...this.queue.list()].reverse()) {
-        await this.retire(command);
-      }
-      await this.expireDue();
-    });
-    for (const command of this.queue.getSnapshot().waitingForHandler) {
-      this.emit({
-        type: 'waitingForHandler',
-        command,
-        reason: this.waitingReason(command),
-      });
-    }
-    // Strict mode rejects last, so the commands that can run are ready even
-    // when it does.
-    const missing = this.queue
-      .list()
-      .filter(
-        (command) =>
-          !this.registry.isRetired(command.type) && !this.canHandle(command),
-      );
-    if (this.missingHandler === 'strict' && missing.length) {
-      const types = [...new Set(missing.map(({ type }) => type))];
-      throw new Error(`Offline command handlers missing: ${types.join(', ')}.`);
-    }
+    await this.run(() => this.lifecycle.prepare());
+    this.lifecycle.announceWaiting();
+    this.lifecycle.assertHandlers();
   }
 
   /** Serializes owner changes and clears, which need the `owner` option. */
@@ -508,174 +453,6 @@ export class OfflineEngine {
     }
     await scope.clearStores(owner);
     this.emit({ type: 'ownerCleared', owner, commands });
-  }
-
-  /** Whether the running code can execute the command's stored format. */
-  private canHandle(command: Command): boolean {
-    const definition = this.registry.resolve(command.type);
-    return (
-      definition !== undefined &&
-      commandVersion(command) <= definitionVersion(definition)
-    );
-  }
-
-  private waitingReason(command: Command): WaitingReason {
-    return this.registry.resolve(command.type)
-      ? 'newer-version'
-      : 'missing-type';
-  }
-
-  /**
-   * Applies the configured action to a restored command of a retired type.
-   * A discard becomes a failure when later commands share the lane.
-   */
-  private async retire(command: Command): Promise<void> {
-    const configured = this.retiredTypes[command.type];
-    if (!configured) return;
-    const action =
-      configured === 'discard' && this.hasFollowers(command)
-        ? 'fail'
-        : configured;
-    if (action === 'discard') {
-      await this.queue.remove(command.id);
-      this.emit({ type: 'retired', command, action });
-    } else if (action === 'fail') {
-      const { name, message } = new CommandRetiredError(
-        command.id,
-        command.type,
-      );
-      await this.queue.update(command.id, {
-        status: 'failed',
-        lastError: { name, message, kind: 'permanent' },
-        nextAttemptAt: undefined,
-      });
-      this.emit({
-        type: 'retired',
-        command: this.queue.get(command.id) ?? command,
-        action,
-      });
-    }
-  }
-
-  /**
-   * Removes or fails the commands whose validity ended. Returns how many and
-   * the next deadline. Runs inside the engine's operation queue.
-   */
-  private async expireDue(): Promise<{
-    expired: readonly string[];
-    nextDeadline: number | null;
-  }> {
-    const { expired, nextDeadline } = this.expiry.evaluate(
-      this.queue.list(),
-      this.queue.getSnapshot().sendingIds,
-      Date.now(),
-    );
-    for (const { command, action } of expired) {
-      const error = new CommandExpiredError(command.id, command.type);
-      if (action === 'discard') {
-        await this.queue.remove(command.id);
-      } else {
-        await this.queue.update(command.id, {
-          status: 'failed',
-          lastError: {
-            name: error.name,
-            message: error.message,
-            kind: 'expired',
-          },
-          nextAttemptAt: undefined,
-        });
-      }
-      this.callers.reject(command.id, error);
-      this.emit({
-        type: 'expired',
-        command: this.queue.get(command.id) ?? command,
-        action,
-      });
-    }
-    return {
-      expired: expired.map(({ command }) => command.id),
-      nextDeadline,
-    };
-  }
-
-  /**
-   * Whether a later command shares the command's effective lane. A later
-   * command that still waits for its handler has no lane yet and may join any,
-   * so it counts as a follower.
-   */
-  private hasFollowers(command: Command): boolean {
-    const lane = (entry: Command) =>
-      this.order === 'lanes' ? (entry.lane ?? null) : null;
-    return this.queue
-      .list()
-      .some(
-        (entry) =>
-          entry.sequence > command.sequence &&
-          (lane(entry) === lane(command) ||
-            (this.order === 'lanes' &&
-              entry.lane === undefined &&
-              !this.canHandle(entry))),
-      );
-  }
-
-  /**
-   * Brings a stored command to its declared format: renames a former type,
-   * migrates the payload, then assigns the lane. Runs inside the engine's
-   * operation queue.
-   */
-  private async upgrade(stored: Command): Promise<void> {
-    const definition = this.registry.resolve(stored.type);
-    if (!definition) return;
-    try {
-      const plan = this.migrator.plan(stored, definition);
-      if (plan.status === 'newer') return;
-      if (plan.status === 'migrated') {
-        await this.queue.rewrite(stored.id, plan);
-        const command = this.queue.get(stored.id);
-        if (command) {
-          this.emit({
-            type: 'migrated',
-            command,
-            fromType: plan.fromType,
-            fromVersion: plan.from,
-          });
-        }
-      }
-    } catch (error) {
-      await this.failMigration(stored, error);
-      return;
-    }
-    const command = this.queue.get(stored.id);
-    if (command) {
-      await this.assignRegisteredLane(command);
-    }
-  }
-
-  /** Keeps a command that cannot migrate as a visible terminal failure. */
-  private async failMigration(command: Command, error: unknown): Promise<void> {
-    const { name, message } =
-      error instanceof Error ? error : new Error(String(error));
-    await this.queue.update(command.id, {
-      status: 'failed',
-      lastError: { name, message, kind: 'permanent' },
-      nextAttemptAt: undefined,
-    });
-    this.callers.reject(command.id, error);
-    this.emit({
-      type: 'failed',
-      command: this.queue.get(command.id) ?? command,
-      error,
-    });
-  }
-
-  private async assignRegisteredLane(command: Command): Promise<void> {
-    const select = this.registry.get(command.type)?.lane;
-    if (select && command.lane === undefined) {
-      await this.queue.assignLane(
-        command.id,
-        select(command.payload, { commandId: command.id }),
-      );
-    }
   }
 
   private run<T>(operation: () => Promise<T>): Promise<T> {

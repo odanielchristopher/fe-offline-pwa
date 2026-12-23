@@ -104,7 +104,7 @@ export {
   type OwnerChangeAction,
   type OwnerOptions,
 } from './engine/owner-scope';
-export type { ExpiryPolicy } from './engine/expiry-evaluator';
+export type { ExpiryPolicy } from './engine/lifecycle/expiry-evaluator';
 export {
   TanStackOfflineAdapter,
   type OfflineConfirmation,

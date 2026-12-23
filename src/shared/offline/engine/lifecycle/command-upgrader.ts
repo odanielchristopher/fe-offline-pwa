@@ -1,0 +1,104 @@
+import type { Command } from '../../commands/command';
+import type { CommandQueue } from '../../commands/command-queue';
+import type { CommandRegistry } from '../command-registry';
+import type { EngineEvent } from '../engine-events';
+import type { PendingCallers } from '../pending-callers';
+
+import { CommandMigrator } from './command-migrator';
+
+/** What a command upgrader reads, changes and reports to. */
+export type CommandUpgraderOptions = Readonly<{
+  queue: CommandQueue;
+  registry: CommandRegistry;
+  callers: PendingCallers;
+  emit: (event: EngineEvent) => void;
+}>;
+
+/**
+ * Brings stored commands to the format the running code declares.
+ *
+ * @remarks
+ * Runs inside the engine's operation queue; the engine wraps the calls.
+ */
+export class CommandUpgrader {
+  private readonly queue: CommandQueue;
+  private readonly registry: CommandRegistry;
+  private readonly callers: PendingCallers;
+  private readonly emit: (event: EngineEvent) => void;
+  private readonly migrator = new CommandMigrator();
+
+  constructor(options: CommandUpgraderOptions) {
+    this.queue = options.queue;
+    this.registry = options.registry;
+    this.callers = options.callers;
+    this.emit = options.emit;
+  }
+
+  /** Upgrades every stored command declared, now or formerly, as `type`. */
+  async upgradeType(type: string): Promise<void> {
+    for (const command of this.queue.list()) {
+      if (this.registry.resolve(command.type)?.type === type) {
+        await this.upgrade(command);
+      }
+    }
+  }
+
+  /**
+   * Brings a stored command to its declared format: renames a former type,
+   * migrates the payload, then assigns the lane.
+   */
+  async upgrade(stored: Command): Promise<void> {
+    const definition = this.registry.resolve(stored.type);
+    if (!definition) return;
+    try {
+      const plan = this.migrator.plan(stored, definition);
+      if (plan.status === 'newer') return;
+      if (plan.status === 'migrated') {
+        await this.queue.rewrite(stored.id, plan);
+        const command = this.queue.get(stored.id);
+        if (command) {
+          this.emit({
+            type: 'migrated',
+            command,
+            fromType: plan.fromType,
+            fromVersion: plan.from,
+          });
+        }
+      }
+    } catch (error) {
+      await this.failMigration(stored, error);
+      return;
+    }
+    const command = this.queue.get(stored.id);
+    if (command) {
+      await this.assignRegisteredLane(command);
+    }
+  }
+
+  /** Keeps a command that cannot migrate as a visible terminal failure. */
+  private async failMigration(command: Command, error: unknown): Promise<void> {
+    const { name, message } =
+      error instanceof Error ? error : new Error(String(error));
+    await this.queue.update(command.id, {
+      status: 'failed',
+      lastError: { name, message, kind: 'permanent' },
+      nextAttemptAt: undefined,
+    });
+    this.callers.reject(command.id, error);
+    this.emit({
+      type: 'failed',
+      command: this.queue.get(command.id) ?? command,
+      error,
+    });
+  }
+
+  private async assignRegisteredLane(command: Command): Promise<void> {
+    const select = this.registry.get(command.type)?.lane;
+    if (select && command.lane === undefined) {
+      await this.queue.assignLane(
+        command.id,
+        select(command.payload, { commandId: command.id }),
+      );
+    }
+  }
+}

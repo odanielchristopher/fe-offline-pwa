@@ -1,7 +1,6 @@
-import type { Command } from '../commands/command';
-import { positiveInteger } from '../shared/positive-integer';
-
-import type { CommandRegistry } from './command-registry';
+import type { Command } from '../../commands/command';
+import { positiveInteger } from '../../shared/positive-integer';
+import type { CommandRegistry } from '../command-registry';
 
 /** Maximum age of a pending command and what happens when it is reached. */
 export type ExpiryPolicy = Readonly<{

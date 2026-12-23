@@ -1,8 +1,8 @@
 import type { Command } from '../commands/command';
 
 import type { RetiredAction } from './engine-options';
-import type { ExpiryPolicy } from './expiry-evaluator';
 import type { WaitingReason } from './inspection';
+import type { ExpiryPolicy } from './lifecycle/expiry-evaluator';
 import type { SyncReport } from './sync-report';
 
 /** Notifications for dispatch, outcomes and handler availability. */

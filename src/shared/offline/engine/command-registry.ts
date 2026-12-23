@@ -1,7 +1,10 @@
 import { positiveInteger } from '../shared/positive-integer';
 
 import { warnInDevelopment } from './development-warning';
-import { validateExpiry, type ExpiryPolicy } from './expiry-evaluator';
+import {
+  validateExpiry,
+  type ExpiryPolicy,
+} from './lifecycle/expiry-evaluator';
 
 /** Stable identity passed to an executing command. */
 export type CommandContext = Readonly<{ commandId: string }>;
