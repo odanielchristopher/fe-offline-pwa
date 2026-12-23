@@ -37,6 +37,10 @@ export type OfflineEngineOptions = {
   /**
    * Types removed from the code and what to do with their stored commands at
    * restoration: remove them, or keep them as terminal failures.
+   *
+   * @remarks
+   * `discard` removes a command only when nothing follows it in its lane;
+   * otherwise it fails, and the lane waits for a decision (ADR-0011).
    */
   retiredTypes?: Readonly<Record<string, RetiredAction>>;
 };
@@ -111,6 +115,7 @@ export class OfflineEngine {
   private readonly migrator = new CommandMigrator();
   private readonly missingHandler: 'wait' | 'strict';
   private readonly retiredTypes: Readonly<Record<string, RetiredAction>>;
+  private readonly order: 'fifo' | 'lanes';
   private readonly synchronization: SyncEngine;
   private readonly listeners = new ListenerSet<[EngineEvent]>();
   private readonly waiters = new Map<string, Waiter>();
@@ -119,6 +124,7 @@ export class OfflineEngine {
 
   constructor(options: OfflineEngineOptions) {
     this.missingHandler = options.missingHandler ?? 'wait';
+    this.order = options.sync?.order ?? 'fifo';
     this.retiredTypes = { ...options.retiredTypes };
     for (const [type, action] of Object.entries(this.retiredTypes)) {
       if (action !== 'discard' && action !== 'fail') {
@@ -194,7 +200,9 @@ export class OfflineEngine {
       .restore()
       .then(async () => {
         await this.run(async () => {
-          for (const command of this.queue.list()) {
+          // From the tail, so a run of retired commands at the end of a lane
+          // is discarded whole.
+          for (const command of [...this.queue.list()].reverse()) {
             await this.retire(command);
           }
         });
@@ -423,9 +431,17 @@ export class OfflineEngine {
       : 'missing-type';
   }
 
-  /** Applies the configured action to a restored command of a retired type. */
+  /**
+   * Applies the configured action to a restored command of a retired type.
+   * A discard becomes a failure when later commands share the lane.
+   */
   private async retire(command: Command): Promise<void> {
-    const action = this.retiredTypes[command.type];
+    const configured = this.retiredTypes[command.type];
+    if (!configured) return;
+    const action =
+      configured === 'discard' && this.hasFollowers(command)
+        ? 'fail'
+        : configured;
     if (action === 'discard') {
       await this.queue.remove(command.id);
       this.emit({ type: 'retired', command, action });
@@ -445,6 +461,18 @@ export class OfflineEngine {
         action,
       });
     }
+  }
+
+  /** Whether a later command shares the command's effective lane. */
+  private hasFollowers(command: Command): boolean {
+    const lane = (entry: Command) =>
+      this.order === 'lanes' ? (entry.lane ?? null) : null;
+    return this.queue
+      .list()
+      .some(
+        (entry) =>
+          entry.sequence > command.sequence && lane(entry) === lane(command),
+      );
   }
 
   /**

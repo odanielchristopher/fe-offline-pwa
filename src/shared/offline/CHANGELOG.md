@@ -17,7 +17,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 - Tipos renomeados e aposentados (Fase 5): `replaces` na declaração regrava
   comandos de nomes antigos; `retiredTypes` no motor descarta ou falha os
   comandos de tipos removidos na restauração, com o evento `retired` e
-  `CommandRetiredError`. `migrated` passa a trazer `fromType`.
+  `CommandRetiredError`. `migrated` passa a trazer `fromType`. O descarte só
+  remove o último comando da faixa; os demais viram falha
+  ([ADR-0011](./docs/adr/0011-descarte-de-tipo-aposentado-respeita-a-faixa.md)).
 - `waitingForHandler` e a elegibilidade `waiting-for-handler` trazem `reason`
   (`missing-type` ou `newer-version`). Nova elegibilidade breve
   `waiting-for-migration`.

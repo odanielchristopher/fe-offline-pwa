@@ -296,13 +296,13 @@ describe('OfflineEngine renamed and retired types', () => {
     const storage = new MemoryStorage();
     await storage.set('commands', 'a', {
       ...legacy('a', 1, 'x'),
-      type: 'users.archive',
-    });
-    await storage.set('commands', 'b', {
-      ...legacy('b', 2, 'y'),
       type: 'users.export',
     });
-    await storage.set('commands', 'c', legacy('c', 3, 'z'));
+    await storage.set('commands', 'b', legacy('b', 2, 'y'));
+    await storage.set('commands', 'c', {
+      ...legacy('c', 3, 'z'),
+      type: 'users.archive',
+    });
     const { engine, events } = setup({
       storage,
       missingHandler: 'strict',
@@ -312,8 +312,8 @@ describe('OfflineEngine renamed and retired types', () => {
     engine.define({ type: 'users.create', execute });
 
     await engine.restore();
-    expect(await storage.get('commands', 'a')).toBeUndefined();
-    const failed = engine.queue.get('b');
+    expect(await storage.get('commands', 'c')).toBeUndefined();
+    const failed = engine.queue.get('a');
     expect(failed).toMatchObject({
       status: 'failed',
       lastError: { name: 'CommandRetiredError', kind: 'permanent' },
@@ -322,7 +322,7 @@ describe('OfflineEngine renamed and retired types', () => {
       expect.arrayContaining([
         {
           type: 'retired',
-          command: expect.objectContaining({ id: 'a' }),
+          command: expect.objectContaining({ id: 'c' }),
           action: 'discard',
         },
         { type: 'retired', command: failed, action: 'fail' },
@@ -333,12 +333,57 @@ describe('OfflineEngine renamed and retired types', () => {
     // A retired failure holds the FIFO queue until it is discarded.
     await engine.sync();
     expect(execute).not.toHaveBeenCalled();
-    await expect(engine.retry('b')).rejects.toThrow('can only be discarded');
-    await engine.discard('b');
+    await expect(engine.retry('a')).rejects.toThrow('can only be discarded');
+    await engine.discard('a');
     await engine.sync();
-    expect(execute).toHaveBeenCalledExactlyOnceWith('z', { commandId: 'c' });
+    expect(execute).toHaveBeenCalledExactlyOnceWith('y', { commandId: 'b' });
   });
 
+  it('fails instead of discarding when later commands share the lane', async () => {
+    const storage = new MemoryStorage();
+    const retired = (id: string, sequence: number, lane: string) => ({
+      ...legacy(id, sequence, id),
+      type: 'users.archive',
+      lane,
+    });
+    await storage.set('commands', 'a1', retired('a1', 1, 'a'));
+    await storage.set('commands', 'a2', {
+      ...legacy('a2', 2, 'a2'),
+      lane: 'a',
+    });
+    await storage.set('commands', 'b1', retired('b1', 3, 'b'));
+    await storage.set('commands', 'b2', retired('b2', 4, 'b'));
+    await storage.set('commands', 'c1', {
+      ...legacy('c1', 5, 'c1'),
+      lane: 'c',
+    });
+    const { engine, events } = setup({
+      storage,
+      sync: { mode: 'manual', order: 'lanes' },
+      retiredTypes: { 'users.archive': 'discard' },
+    });
+    const execute = vi.fn();
+    engine.define({ type: 'users.create', execute });
+
+    await engine.restore();
+    expect(engine.queue.list().map(({ id, status }) => [id, status])).toEqual([
+      ['a1', 'failed'],
+      ['a2', 'pending'],
+      ['c1', 'pending'],
+    ]);
+    expect(
+      events.flatMap((event) =>
+        event.type === 'retired' ? [[event.command.id, event.action]] : [],
+      ),
+    ).toEqual([
+      ['b2', 'discard'],
+      ['b1', 'discard'],
+      ['a1', 'fail'],
+    ]);
+
+    await engine.sync();
+    expect(execute).toHaveBeenCalledExactlyOnceWith('c1', { commandId: 'c1' });
+  });
   it('rejects new commands of a retired type and an invalid action', async () => {
     const { engine } = setup({ retiredTypes: { 'users.archive': 'discard' } });
     await expect(engine.enqueue('users.archive', {})).rejects.toThrow(

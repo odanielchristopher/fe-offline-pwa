@@ -21,7 +21,8 @@ falha leva o comando a `failed`, sem tentativa de envio. Um tipo que declara
 
 Na restauração, os comandos de tipos aposentados (`retiredTypes`) são
 removidos ou vão para `failed`, conforme a ação configurada, antes de qualquer
-outra decisão.
+outra decisão. Um comando com comandos depois dele na mesma faixa vai para
+`failed` mesmo com a ação `discard`.
 
 Rede e falhas transitórias aumentam o contador do ciclo. Ao esgotar o
 orçamento, o comando fica terminal. `retry(id)` abre outro ciclo

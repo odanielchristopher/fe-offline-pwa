@@ -158,7 +158,12 @@ new OfflineEngine({
 
 - Na restauração, `discard` remove o comando e `fail` o mantém como falha
   terminal com `lastError.name` igual a `CommandRetiredError`. Os dois emitem
-  `retired`. Em `strict`, esses comandos não fazem a restauração rejeitar.
+  `retired` com a ação aplicada. Em `strict`, esses comandos não fazem a
+  restauração rejeitar.
+- `discard` só remove o comando que é o último da sua faixa (no FIFO global,
+  da fila). Com comandos depois dele, ele vira falha, porque descartá-lo
+  deixaria sair, por exemplo, a edição de um registro cuja criação foi apagada
+  ([ADR-0011](./adr/0011-descarte-de-tipo-aposentado-respeita-a-faixa.md)).
 - Uma falha de tipo aposentado segura a sua faixa até ser descartada.
   `retry(id)` rejeita, porque não existe handler para enviá-la.
 - `enqueue` e `send` rejeitam um tipo aposentado, e `define` lança erro se o
