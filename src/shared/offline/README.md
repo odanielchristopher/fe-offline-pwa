@@ -48,6 +48,45 @@ A confirmação `local` resolve com o comando persistido. Observe a lista com
 `onBackgroundSuccess` do adaptador. Consulte a [API pública](./docs/API.md)
 para os modos de envio e as opções de armazenamento.
 
+### Perfil de campo
+
+O exemplo acima é a receita mínima, e ela não muda. Um app de campo, usado por
+várias pessoas no mesmo aparelho e por dias sem conexão, liga as opções de que
+precisa:
+
+```ts
+const engine = new OfflineEngine({
+  storage,
+  connectivity,
+  // Uma fila por usuário; com pendências do anterior, a aplicação decide.
+  owner: { onChange: (change) => askKeepOrClear(change) },
+  // Comandos parados há mais de 7 dias falham com o tipo `expired`.
+  expiry: { maxAgeMs: 7 * 24 * 60 * 60 * 1000, action: 'fail' },
+  // Tipos removidos do código: descartar ou falhar o que ficou gravado.
+  retiredTypes: { 'visits.legacy-note': 'discard' },
+});
+
+await engine.setOwner(signedInUserId);
+
+adapter.mutationOptions({
+  mutationKey: ['visits', 'answer'],
+  mutationFn: (payload: AnswerV2, { commandId }) =>
+    api.answer(payload, { idempotencyKey: commandId }),
+  offline: {
+    confirmation: 'local',
+    lane: (payload) => `visit:${payload.visitId}`,
+    // O formato mudou: comandos gravados na versão 1 são convertidos.
+    version: 2,
+    migrate: { 1: (old: AnswerV1) => ({ ...old, note: '' }) },
+  },
+});
+```
+
+`engine.sync()` resolve com o relatório da passagem. O motor envia cada comando
+pelo menos uma vez; use o `commandId` como chave de idempotência e siga a
+[receita do servidor](./docs/IDEMPOTENCY.md). O módulo Vistorias da
+demonstração (`src/modules/Inspections`) usa este perfil.
+
 ## V1
 
 ### Responsabilidades

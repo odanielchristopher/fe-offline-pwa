@@ -219,6 +219,10 @@ engine.define({
   `CommandExpiredError`.
 - Um comando vencido só pode ser descartado: `retry(id)` rejeita
   ([ADR-0012](./adr/0012-comando-vencido-so-pode-ser-descartado.md)).
+- Uma falha de outro tipo não vence, mas também não é reenviada depois que a
+  idade passa da validade: `canRetry(id)` fica falso e `retry(id)` rejeita.
+  Reenviar nunca leva a um descarte silencioso
+  ([ADR-0013](./adr/0013-falha-fora-da-validade-nao-reenvia.md)).
 
 #### Dono da fila
 
@@ -244,8 +248,9 @@ await engine.setOwner(null); // no logout
   - `clear`: os comandos do dono anterior e os dados de cada
     `owner.stores` são apagados antes de o novo dono começar. Pendências não
     enviadas são perdidas.
-  - A função recebe `{ previous, next, pendingCount }` e pode devolver uma
-    Promise, por exemplo depois de uma confirmação na interface.
+  - A função recebe um `OwnerChange` (`{ previous, next, pendingCount }`) e
+    pode devolver uma Promise, por exemplo depois de uma confirmação na
+    interface, como o modal de troca de técnico da demonstração.
 - **Troca** é um `setOwner(id)` com um ID diferente do último dono gravado no
   aparelho. Sair e entrar com o mesmo usuário, mesmo depois de recarregar a
   página, não é troca.
@@ -255,7 +260,13 @@ await engine.setOwner(null); // no logout
   troca. Quem ainda aguarda um `send()` do dono que saiu recebe
   `CommandOwnerChangedError`; com `keep`, o comando continua gravado. Os
   comandos do novo dono passam pela mesma preparação da restauração:
-  aposentados, validade e migração.
+  migração, aposentados e validade. Em `missingHandler: 'strict'`, um tipo
+  sem handler faz `setOwner` rejeitar depois da troca, com os demais comandos
+  já prontos.
+- Enquanto a troca não termina, `enqueue` e `send` esperam. Um `onChange` que
+  nunca resolve segura as escritas; feche a pergunta da interface sempre com
+  uma resposta. Se `onChange` rejeita, a troca não acontece, o dono continua o
+  mesmo e o envio é retomado.
 - Cada dono tem a sua coleção, `commands:` seguido do ID codificado. A fila, os
   hooks e o DevTools só veem o dono atual. `inspect().owner` informa qual é.
 - `clearOwner(id)` apaga os comandos daquele dono e chama `clear(id)` em cada
@@ -266,7 +277,9 @@ await engine.setOwner(null); // no logout
   chamar.
 - `OwnerScopedStore` é a porta para dados guardados por dono: uma classe com
   `clear(owner)`. O cache de leitura passa a implementá-la na Fase 8; até lá,
-  limpe-o na aplicação, por exemplo com `queryClient.clear()` na troca.
+  limpe-o na aplicação na troca. A demonstração chama
+  `queryClient.resetQueries()` dentro do `onChange`, menos para a lista de
+  técnicos.
 - Criptografia dos dados no aparelho está fora do escopo.
 
 #### Relatório da passagem
@@ -287,6 +300,7 @@ const report = await engine.sync();
 // }
 ```
 
+- O tipo exportado é `SyncReport`.
 - Chamadas simultâneas recebem o mesmo relatório.
 - Vencimentos fora de uma passagem, pelo prazo do próximo vencimento, não
   entram em relatório: eles aparecem no evento `expired`.

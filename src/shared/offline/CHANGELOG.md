@@ -130,6 +130,18 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Corrigido
 
+- Revisão da Fase 5:
+  - reenviar uma falha mais velha que a validade a vencia na hora, e com
+    `discard` ela sumia sem aviso. Agora `canRetry` é falso e `retry` rejeita
+    ([ADR-0013](./docs/adr/0013-falha-fora-da-validade-nao-reenvia.md));
+  - em `missingHandler: 'strict'`, um `setOwner` rejeitado deixava os comandos
+    do novo dono sem migrar até recarregar. A migração agora roda antes da
+    verificação;
+  - um `setOwner` que falhava, por exemplo com `onChange` rejeitando, não
+    retomava o envio automático;
+  - o descarte de comandos aposentados ou vencidos não considerava um comando
+    seguinte que ainda espera o seu tipo e, por isso, não tem faixa.
+
 - A invalidação de Usuários volta a exigir apenas `meta.invalidates` na
   mutation. O callback global trata a confirmação no servidor e o adaptador
   trata as conclusões em segundo plano.

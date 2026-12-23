@@ -145,7 +145,7 @@ estiver em aparelhos de usuários, cada mudança desse formato exige migrar
 dados que estão nos dispositivos. As fases seguintes acrescentam capacidades
 sobre um registro já estável.
 
-### Fase 5 — Fundamentos do registro 🔄
+### Fase 5 — Fundamentos do registro ✅
 
 **Problema:** o comando gravado não tem versão, validade nem dono, e o servidor
 não tem uma receita para não aplicar duas vezes o mesmo comando.
@@ -153,10 +153,11 @@ não tem uma receita para não aplicar duas vezes o mesmo comando.
 Decisões na [ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md).
 
 - **Versão e migração:** cada tipo declara a versão do payload e as migrações
-  das versões anteriores, aplicadas na restauração. Comandos órfãos seguem a
-  [ADR-0004](./adr/0004-comandos-sem-handler.md);
+  das versões anteriores, aplicadas quando o tipo é declarado. Comandos
+  órfãos seguem a [ADR-0004](./adr/0004-comandos-sem-handler.md);
 - **validade:** idade máxima opcional, global ou por tipo, com ação declarada
-  (descartar ou reter com aviso) e um evento observável;
+  (descartar ou falhar) e um evento observável. Um comando vencido só sai por
+  descarte ([ADR-0012](./adr/0012-comando-vencido-so-pode-ser-descartado.md));
 - **fila por usuário:** o armazenamento é separado por um identificador do
   dono, e uma limpeza durável apaga fila e dados ligados a ele;
 - **relatório da passagem:** `sync()` devolve o resumo do que foi enviado, do

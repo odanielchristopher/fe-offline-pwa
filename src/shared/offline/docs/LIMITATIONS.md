@@ -38,6 +38,10 @@ Até a Fase 8, o cache de leitura não é separado por dono. Os dados lidos pelo
 usuário anterior continuam no cache depois da troca, mesmo com `clear`. Limpe o
 cache na aplicação ao trocar de dono.
 
+As mutations pausadas da v1 também não conhecem o dono. Uma escrita da v1
+feita por um usuário continua na fila depois da troca e é enviada com a sessão
+do próximo. Use o motor de comandos nas telas de quem divide o aparelho.
+
 `clearOwner` do dono atual abandona os envios em curso, mas não desfaz uma
 requisição que já chegou ao servidor.
 

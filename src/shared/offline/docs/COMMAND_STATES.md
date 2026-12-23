@@ -7,6 +7,7 @@ habilitadas, cada cabeça controla o avanço apenas da sua faixa.
 | -------------------- | ------------- | -------------------------------------------------------------------------------------- |
 | Pendente (`pending`) | Armazenamento | Entra após a gravação local. Envia quando houver conexão, handler e vez na fila.       |
 | Aguardando handler   | Snapshot      | Abre a possibilidade de envio quando o tipo, ou uma versão compatível, for registrado. |
+| Aguardando migração  | Inspeção      | Breve: o tipo foi declarado e o motor ainda regrava o comando na versão atual.         |
 | Em backoff           | Armazenamento | Continua pendente e aguarda o prazo em `nextAttemptAt`.                                |
 | Enviando             | Memória       | `sendingIds` marca os comandos do transporte em curso.                                 |
 | Falhou (`failed`)    | Armazenamento | A interface pode resolver com `retry(id)` ou `discard(id)`.                            |
@@ -26,7 +27,13 @@ outra decisão. Um comando com comandos depois dele na mesma faixa vai para
 
 Com validade configurada, um comando pendente que passa da idade máxima é
 removido, se for o último da sua faixa, ou vai para `failed` com o tipo de
-falha `expired`. Um comando vencido só sai por descarte.
+falha `expired`. Um comando vencido só sai por descarte. Uma falha de outro
+tipo não vence, mas, depois que a idade passa da validade, também só sai por
+descarte: `retry(id)` rejeita.
+
+Com a opção `owner`, a fila só carrega a coleção do dono atual. Os comandos de
+outro dono ficam gravados e não aparecem em nenhum estado até ele voltar. Sem
+dono definido, nada é enviado e `enqueue` rejeita.
 
 Rede e falhas transitórias aumentam o contador do ciclo. Ao esgotar o
 orçamento, o comando fica terminal. `retry(id)` abre outro ciclo

@@ -3,8 +3,8 @@
 ## Escritas por comando
 
 O TanStack Query mantém o cache de leitura da demonstração. Para escritas,
-Usuários usa a fila de comandos e Empresas segue com mutations pausadas no
-snapshot v1. Ambos os fluxos consultam o monitor de conectividade.
+Usuários e Vistorias usam a fila de comandos e Empresas segue com mutations
+pausadas no snapshot v1. Ambos os fluxos consultam o monitor de conectividade.
 
 ```text
 Usuários -> TanStackOfflineAdapter -> OfflineEngine (fachada: chamadores e eventos)
@@ -47,12 +47,59 @@ em envio.
    [máquina de estados](./COMMAND_STATES.md).
 
 A demonstração restaura a fila no boot. O banco `sistema-fidelizacao-commands`
-guarda cada comando em `records` sob a chave composta `[coleção, id]`. O banco
+guarda cada comando em `records` sob a chave composta `[coleção, id]`, com uma
+coleção por técnico (`commands:<técnico>`). O banco
 `sistema-fidelizacao` continua guardando o snapshot de leitura e de Empresas.
 O botão **Sincronizar** aciona os dois fluxos. Dentro da fila de comandos, a
 sequência determina a ordem dentro de cada faixa. A demonstração ativa
 faixas por usuário, usa os endpoints unitários existentes e oferece ações
 para os comandos com falha.
+
+## Ciclo de vida do registro
+
+A [ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md) define o que
+acontece com um comando gravado quando o app muda, envelhece ou troca de
+usuário. Tudo é opcional: sem configuração, o motor se comporta como antes.
+
+```text
+restauração ou troca de dono
+  → migração dos tipos já declarados e faixa              CommandMigrator (puro)
+  → tipos aposentados (da cauda da faixa para a frente)   CommandRegistry.isRetired
+  → validade                                              ExpiryEvaluator (puro)
+  → espera por handler (missing-type ou newer-version)    CommandRegistry.resolve
+```
+
+- **Versão e migração.** O comando gravado leva `version`. Ao declarar um tipo,
+  o motor converte os comandos de versão anterior com os passos de `migrate`,
+  um por versão, e os regrava mantendo ID, sequência e faixa. `replaces` faz o
+  mesmo com nomes antigos. Um passo que falha leva o comando a `failed`, e um
+  comando de versão mais nova que o código espera por handler.
+- **Tipos aposentados.** `retiredTypes` diz se os comandos de um tipo removido
+  são descartados ou falham. O descarte só remove o último comando da faixa,
+  para não liberar os seguintes fora de ordem
+  ([ADR-0011](./adr/0011-descarte-de-tipo-aposentado-respeita-a-faixa.md)).
+- **Validade.** `ExpiryEvaluator` decide quais comandos pendentes, fora de
+  envio, passaram da idade máxima. O motor avalia na restauração, no início de
+  cada passagem e no prazo do próximo vencimento, agendado pelo
+  `SyncScheduler`. Um comando vencido só sai por descarte
+  ([ADR-0012](./adr/0012-comando-vencido-so-pode-ser-descartado.md)).
+- **Dono da fila.** `OwnerScope` guarda o dono atual e o último gravado no
+  aparelho e dá a coleção de cada dono. `setOwner` segura novos envios, espera
+  o envio em curso, pergunta a `onChange` o que fazer com os dados do dono
+  anterior, rejeita quem ainda aguardava resultado e troca a coleção da fila.
+  `clearOwner` apaga a coleção e chama `clear` em cada `OwnerScopedStore`; o
+  resultado de um envio abandonado é ignorado.
+- **Relatório.** `SyncReportBuilder` acompanha a passagem e monta o
+  `SyncReport`, que `sync()` devolve e o evento `syncCompleted` entrega.
+
+A migração vem primeiro porque é ela que dá a faixa de cada comando, e os
+descartes de aposentados e vencidos só removem o último da faixa. Um comando
+que ainda espera o seu tipo não tem faixa e conta como seguinte de qualquer
+uma.
+
+As operações que mudam a fila passam pela mesma fila interna de operações do
+motor, então restauração, troca de dono, descarte e liquidação de um envio
+nunca disputam o mesmo comando.
 
 ## Inspeção do motor
 
@@ -69,8 +116,8 @@ elegibilidade, e `inspect()` resume cada faixa em `lanes`. O inspetor não
 deduz transições: o histórico registra `enqueued` da fila e `dispatched`,
 `completed`, `retryScheduled`, `failed`, `reopened` e `discarded` emitidos pelo
 motor. `WarningEvaluator` lê a inspeção e devolve os avisos e o próximo prazo.
-A leitura do armazenamento passa pelas operações serializadas da coleção
-`commands`.
+A leitura do armazenamento passa pelas operações serializadas da coleção do
+dono atual.
 
 A PWA inicia a coleta antes de restaurar e habilita o painel em
 desenvolvimento. A pausa segura novos envios de Usuários. O monitor real
