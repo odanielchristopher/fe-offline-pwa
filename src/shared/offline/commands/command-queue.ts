@@ -1,4 +1,5 @@
 import { ListenerSet, rethrowAsync } from '../shared/listener-set';
+import { SerialOperations } from '../shared/serial-operations';
 import {
   serializeRecord,
   type StorageDurability,
@@ -52,7 +53,7 @@ export class CommandQueue {
     this.reportListenerError(error),
   );
   private nextSequence = 1;
-  private operations: Promise<unknown> = Promise.resolve();
+  private readonly operations = new SerialOperations();
   private snapshot: QueueSnapshot = {
     commands: [],
     sendingIds: [],
@@ -344,9 +345,7 @@ export class CommandQueue {
   }
 
   private run<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.operations.then(operation);
-    this.operations = result.catch(() => undefined);
-    return result;
+    return this.operations.run(operation);
   }
 
   private replace(command: Command): void {
