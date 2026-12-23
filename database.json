@@ -242,5 +242,19 @@
       "id": "jGxttHInNBw"
     }
   ],
+  "technicians": [
+    {
+      "id": "t1",
+      "name": "Carla Mendes"
+    },
+    {
+      "id": "t2",
+      "name": "Rafael Souza"
+    },
+    {
+      "id": "t3",
+      "name": "Júlia Andrade"
+    }
+  ],
   "$schema": "./node_modules/json-server/schema.json"
 }

@@ -5,6 +5,7 @@ import { createCompanyMutationOptions } from '@modules/Companies/hooks/use-creat
 import { deleteCompanyMutationOptions } from '@modules/Companies/hooks/use-delete-company';
 import { updateCompanyMutationOptions } from '@modules/Companies/hooks/use-update-company';
 import { env } from '@shared/config/env';
+import { QueryKeys } from '@shared/config/query-keys';
 import {
   HealthCheckConnectivity,
   IndexedDbPersister,
@@ -16,6 +17,9 @@ import {
   TanStackOfflineAdapter,
 } from '@shared/offline';
 import { OfflineInspector, SyncPause } from '@shared/offline/devtools';
+
+import { OwnerChangePrompt } from './owner-change-prompt';
+import { TechnicianSession } from './technician-session';
 
 export const OFFLINE_CACHE_VERSION = '1';
 
@@ -81,6 +85,20 @@ new TanStackConnectivityBridge(connectivity).connect();
 
 export const commandPause = import.meta.env.DEV ? new SyncPause() : undefined;
 
+export const ownerChangePrompt = new OwnerChangePrompt();
+
+/**
+ * Data read by the previous technician must not reach the next one. The
+ * package keeps the read cache per owner only in Phase 8, so the application
+ * resets it, except for the technician list the sign-in needs.
+ */
+function resetReadCache(): void {
+  const [technicians] = QueryKeys.TECHNICIANS();
+  void queryClient.resetQueries({
+    predicate: ({ queryKey }) => queryKey[0] !== technicians,
+  });
+}
+
 /**
  * Body of the 409 the demo API sends while another attempt with the same
  * `Idempotency-Key` is still running (server/api.ts).
@@ -100,6 +118,18 @@ export const offlineEngine = new OfflineEngine({
   }),
   connectivity,
   sync: { mode: 'manual', order: 'lanes', pause: commandPause },
+  // Each technician has their own queue. With pending writes from the
+  // previous technician, the person decides between keeping and erasing them.
+  owner: {
+    onChange: async (change) => {
+      const action =
+        change.pendingCount > 0
+          ? await ownerChangePrompt.request(change)
+          : 'keep';
+      resetReadCache();
+      return action;
+    },
+  },
   classifyError: (error) => {
     if (!isAxiosError(error)) {
       return connectivity.isOnline() ? 'permanent' : 'network';
@@ -153,9 +183,16 @@ export const tanStackOfflineAdapter = new TanStackOfflineAdapter(
   },
 );
 
+export const technicianSession = new TechnicianSession(
+  offlineEngine,
+  window.localStorage,
+  'offline-pwa/technician',
+);
+
 export async function restoreOfflineState(): Promise<void> {
   await Promise.all([
     offlineQueryClient.onRestoreSuccess(),
     offlineEngine.restore(),
   ]);
+  await technicianSession.restore();
 }

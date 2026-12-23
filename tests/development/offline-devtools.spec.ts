@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { signInBeforeLoad } from '../support/technician';
+
 test('inspects queued and persisted commands while legacy writes remain online', async ({
   page,
 }) => {
@@ -33,6 +35,8 @@ test('inspects queued and persisted commands while legacy writes remain online',
       await route.continue();
     }
   });
+
+  await signInBeforeLoad(page);
 
   await page.goto('/usuarios');
   await expect(page.getByRole('status')).toContainText('Online');
@@ -147,6 +151,7 @@ test('opens the detail over the list on a phone and returns with Voltar', async 
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await signInBeforeLoad(page);
   await page.goto('/usuarios');
   await expect(page.getByRole('status')).toContainText('Online');
   const trigger = page.getByRole('button', { name: /^Offline Query DevTools/ });

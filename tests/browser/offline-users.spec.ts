@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { COMMAND_COLLECTION, signInBeforeLoad } from '../support/technician';
+
 async function readLegacySnapshot(
   page: import('@playwright/test').Page,
 ): Promise<{ mutations: unknown[]; queryRoots: unknown[] }> {
@@ -46,7 +48,7 @@ async function readLegacySnapshot(
 async function readPersistedCommandTypes(
   page: import('@playwright/test').Page,
 ): Promise<string[]> {
-  return page.evaluate(async () => {
+  return page.evaluate(async (collection) => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('sistema-fidelizacao-commands');
 
@@ -58,7 +60,7 @@ async function readPersistedCommandTypes(
         const request = database
           .transaction('records')
           .objectStore('records')
-          .getAll(IDBKeyRange.bound(['commands'], ['commands', []]));
+          .getAll(IDBKeyRange.bound([collection], [collection, []]));
 
         request.onerror = () => reject(request.error);
         request.onsuccess = () => resolve(request.result);
@@ -72,7 +74,7 @@ async function readPersistedCommandTypes(
     } finally {
       database.close();
     }
-  });
+  }, COMMAND_COLLECTION);
 }
 
 test('creates, updates, restores and deletes users through the manual offline queue', async ({
@@ -117,6 +119,7 @@ test('creates, updates, restores and deletes users through the manual offline qu
     await route.fulfill({ status: 200 });
   });
 
+  await signInBeforeLoad(page);
   await page.goto('/usuarios');
   await expect(
     page.getByRole('button', { name: /^Offline Query/ }),
@@ -250,6 +253,7 @@ test('isolates a conflict to one user and unblocks that lane from the failure li
     }
   });
 
+  await signInBeforeLoad(page);
   await page.goto('/usuarios');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect

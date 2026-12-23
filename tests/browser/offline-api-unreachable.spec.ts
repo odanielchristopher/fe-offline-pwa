@@ -1,5 +1,7 @@
 import { expect, test, type Route } from '@playwright/test';
 
+import { signInBeforeLoad } from '../support/technician';
+
 const API_PATTERN = 'http://localhost:3001/**';
 
 /** Lists the first segment of every query key in the persisted snapshot. */
@@ -62,6 +64,8 @@ test('treats an unreachable API as offline while the browser network is up', asy
       status: 201,
     });
   });
+
+  await signInBeforeLoad(page);
 
   await page.goto('/usuarios');
   await expect(

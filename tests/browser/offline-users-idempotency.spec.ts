@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { signInBeforeLoad } from '../support/technician';
+
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3001';
 
 /**
@@ -34,6 +36,7 @@ test('a lost response does not create the user twice', async ({
   });
 
   try {
+    await signInBeforeLoad(page);
     await page.goto('/usuarios');
     await expect(page.getByRole('status')).toContainText('Online');
 

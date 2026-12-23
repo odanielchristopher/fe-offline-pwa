@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+import { signInBeforeLoad } from '../support/technician';
+
 type PersistedOfflineState = {
   mutationCount: number;
-  queryCount: number;
+  /** Persisted company queries; the technician list is persisted too. */
+  companyQueryCount: number;
 };
 
 async function readPersistedOfflineState(
@@ -30,7 +33,7 @@ async function readPersistedOfflineState(
               | {
                   clientState?: {
                     mutations?: unknown[];
-                    queries?: unknown[];
+                    queries?: Array<{ queryKey: unknown[] }>;
                   };
                 }
               | undefined;
@@ -38,7 +41,9 @@ async function readPersistedOfflineState(
             resolve({
               mutationCount:
                 persistedClient?.clientState?.mutations?.length ?? 0,
-              queryCount: persistedClient?.clientState?.queries?.length ?? 0,
+              companyQueryCount: (
+                persistedClient?.clientState?.queries ?? []
+              ).filter(({ queryKey }) => queryKey[0] === 'companies').length,
             });
             database.close();
           };
@@ -58,6 +63,8 @@ test('queues, restores and discards an offline deletion without replaying it', a
       deleteRequests.push(networkRequest.url());
     }
   });
+
+  await signInBeforeLoad(page);
 
   await page.goto('/empresas');
   await page.evaluate(async () => {
@@ -112,7 +119,7 @@ test('queues, restores and discards an offline deletion without replaying it', a
   ).toBeVisible();
   await expect
     .poll(() => readPersistedOfflineState(page))
-    .toMatchObject({ mutationCount: 1, queryCount: 1 });
+    .toMatchObject({ mutationCount: 1, companyQueryCount: 1 });
 
   await context.setOffline(false);
   await expect(page.getByRole('status')).toContainText('Online');
@@ -137,7 +144,7 @@ test('queues, restores and discards an offline deletion without replaying it', a
   await expect(page.getByText('Exclusão pendente')).toHaveCount(0);
   await expect
     .poll(() => readPersistedOfflineState(page))
-    .toMatchObject({ mutationCount: 0, queryCount: 1 });
+    .toMatchObject({ mutationCount: 0, companyQueryCount: 1 });
 
   await context.setOffline(false);
   await expect(page.getByRole('status')).toContainText('Online');
