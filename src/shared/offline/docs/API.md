@@ -50,12 +50,13 @@ de vida de um comando.
 Configure armazenamento e monitor de conectividade no construtor. O gerador
 de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
 
-- `define({ type, execute, lane?, version?, migrate?, replaces? })` registra
-  uma definição por tipo. `execute(payload, { commandId })` recebe a identidade
+- `define({ type, execute, lane?, version?, migrate?, replaces?, expiry? })`
+  registra uma definição por tipo. `execute(payload, { commandId })` recebe a identidade
   persistida. `lane(payload, { commandId })` seleciona a faixa como texto.
   `version`, `migrate` e `replaces` estão em
   [Versão do payload](#versão-do-payload-e-migração) e
   [Tipos renomeados e aposentados](#tipos-renomeados-e-aposentados).
+  `expiry` está em [Validade](#validade).
 - `restore()` restaura o armazenamento. O padrão `missingHandler: 'wait'`
   aguarda definições futuras. Em `strict`, a restauração rejeita se faltar
   um handler. Uma definição tardia pode preencher a faixa de um registro
@@ -71,6 +72,9 @@ de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
 - `retry(id)` reabre um comando com falha e reinicia o orçamento de retry.
   Conserva o ID e o contador total de tentativas. Em modo manual, chame
   `sync()` para enviar.
+- `canRetry(id)` informa se `retry(id)` aceita o comando: ele falhou, e não
+  venceu nem tem tipo aposentado. Use-o para decidir se a interface mostra a
+  ação de reenviar.
 - `discard(id)` remove um comando fora de envio e, após o commit, rejeita
   quem aguarda com `CommandDiscardedError`.
 - `getSyncSnapshot()` expõe `isSyncing`, `readyCount`, `nextAttemptAt` e
@@ -80,12 +84,12 @@ de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
   avisa sobre mudanças desse snapshot.
 - `subscribe(listener)` observa `dispatched`, `completed`, `networkError`,
   `retryScheduled`, `failed`, `reopened`, `discarded`, `waitingForHandler`,
-  `handlerAvailable`, `migrated`, `retired` e `syncError`. `dispatched` traz `attempt`,
+  `handlerAvailable`, `migrated`, `retired`, `expired` e `syncError`. `dispatched` traz `attempt`,
   o número da tentativa que começa. `reopened` sai de `retry(id)`. Em
   `completed`, `awaited` informa se alguém aguardava a resposta nessa sessão.
   `waitingForHandler` traz `reason`: `missing-type` ou `newer-version`.
   `migrated` traz o comando regravado, `fromType` e `fromVersion`. `retired`
-  traz o comando e a ação aplicada.
+  traz o comando e a ação aplicada. `expired` também.
 - `dispose()` cancela os timers e inscrições. Um envio que já iniciou ainda
   pode registrar seu resultado.
 
@@ -166,10 +170,45 @@ new OfflineEngine({
   ([ADR-0011](./adr/0011-descarte-de-tipo-aposentado-respeita-a-faixa.md)).
 - Uma falha de tipo aposentado segura a sua faixa até ser descartada.
   `retry(id)` rejeita, porque não existe handler para enviá-la.
+- `retry(id)` rejeita uma falha de tipo aposentado, e `canRetry(id)` é falso.
 - `enqueue` e `send` rejeitam um tipo aposentado, e `define` lança erro se o
   tipo ou um nome em `replaces` estiver aposentado.
 - As duas declarações podem sair do código quando nenhum aparelho tiver mais
   comandos antigos.
+
+#### Validade
+
+Desligada por padrão. Configure uma validade global e, se precisar, uma por
+tipo, que tem prioridade
+([ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md#validade)):
+
+```ts
+new OfflineEngine({
+  storage,
+  connectivity,
+  expiry: { maxAgeMs: 7 * 24 * 60 * 60 * 1000, action: 'discard' },
+});
+
+engine.define({
+  type: 'inspections.checkIn',
+  expiry: { maxAgeMs: 60 * 60 * 1000, action: 'fail' },
+  execute: checkIn,
+});
+```
+
+- A idade conta a partir de `createdAt`, o relógio do aparelho na gravação.
+  Um relógio errado antecipa ou atrasa o vencimento.
+- A validade é avaliada na restauração, no começo de cada passagem e no prazo
+  do próximo vencimento. Um comando em envio não vence durante o envio, e um
+  comando que já falhou por outro motivo não vence.
+- `discard` remove o comando vencido só quando ele é o último da sua faixa (no
+  FIFO global, da fila). Com comandos depois dele, ele vira falha terminal com
+  `lastError.kind` igual a `expired`, qualquer que seja a ação, e a faixa
+  espera o descarte.
+- O evento é `expired`, com a ação aplicada. Quem aguarda o resultado recebe
+  `CommandExpiredError`.
+- Um comando vencido só pode ser descartado: `retry(id)` rejeita
+  ([ADR-0012](./adr/0012-comando-vencido-so-pode-ser-descartado.md)).
 
 #### Seleção, falhas e transporte
 
@@ -208,8 +247,9 @@ O tipo do comando usa os segmentos da chave unidos por pontos. Use
 `offline.type` para chaves com objetos, arrays ou colisões de nome. O registro
 usa a função declarada, com o `queryClient`, o `meta`, a chave e
 `commandId` no contexto. `offline.lane` registra o seletor de faixa.
-`offline.version`, `offline.migrate` e `offline.replaces` declaram a versão do
-payload, as migrações e os nomes anteriores, como em `engine.define`.
+`offline.version`, `offline.migrate`, `offline.replaces` e `offline.expiry`
+declaram a versão do payload, as migrações, os nomes anteriores e a validade,
+como em `engine.define`.
 
 A opção `offline.confirmation` substitui o padrão da instância. Em `'server'`,
 a mutation aguarda o resultado da API. Em `'local'`, resolve com

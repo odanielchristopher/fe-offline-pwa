@@ -35,6 +35,7 @@ const HISTORY_ACTIONS: Partial<
   reopened: 'reopened',
   migrated: 'migrated',
   retired: 'retired',
+  expired: 'expired',
   discarded: 'discarded',
 };
 
@@ -112,6 +113,11 @@ export class OfflineInspector {
    * In manual mode only this command is sent; the rest of its lane waits for
    * the next explicit sync.
    */
+  /** Whether the engine accepts a retry of this command. */
+  canRetry(id: string): boolean {
+    return this.engine.canRetry(id);
+  }
+
   async retry(id: string): Promise<void> {
     if (this.engine.queue.get(id)?.status !== 'failed') return;
     await this.engine.retry(id);

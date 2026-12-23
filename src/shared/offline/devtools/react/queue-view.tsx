@@ -17,6 +17,7 @@ type Props = {
   onSelect: (id: string) => void;
   onBack: () => void;
   onRetry: (id: string) => Promise<void>;
+  canRetry: (id: string) => boolean;
   onDiscard: (id: string) => Promise<void>;
 };
 
@@ -36,6 +37,7 @@ export function QueueView({
   onSelect,
   onBack,
   onRetry,
+  canRetry,
   onDiscard,
 }: Props) {
   const [view, setView] = useState<'lanes' | 'commands'>('lanes');
@@ -120,6 +122,7 @@ export function QueueView({
               now={now}
               onSelect={onSelect}
               onRetry={onRetry}
+              canRetry={canRetry(entry.command.id)}
               onDiscard={onDiscard}
             />
           </>

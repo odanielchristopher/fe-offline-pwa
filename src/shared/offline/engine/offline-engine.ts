@@ -10,6 +10,11 @@ import {
   definitionVersion,
 } from './command-migrator';
 import { CommandRegistry, type CommandDefinition } from './command-registry';
+import {
+  CommandExpiredError,
+  ExpiryEvaluator,
+  type ExpiryPolicy,
+} from './expiry-evaluator';
 import type { EngineInspection, WaitingReason } from './inspection';
 import {
   SyncEngine,
@@ -43,6 +48,11 @@ export type OfflineEngineOptions = {
    * otherwise it fails, and the lane waits for a decision (ADR-0011).
    */
   retiredTypes?: Readonly<Record<string, RetiredAction>>;
+  /**
+   * Validity of pending commands. Off by default; a type's own `expiry`
+   * overrides it.
+   */
+  expiry?: ExpiryPolicy;
 };
 
 /** What restoration does with a stored command of a retired type. */
@@ -69,6 +79,7 @@ export type EngineEvent =
       fromVersion: number;
     }
   | { type: 'retired'; command: Command; action: RetiredAction }
+  | { type: 'expired'; command: Command; action: ExpiryPolicy['action'] }
   | { type: 'syncError'; error: unknown };
 
 /** Rejection delivered to a sender when its queued command is discarded. */
@@ -116,6 +127,7 @@ export class OfflineEngine {
   private readonly missingHandler: 'wait' | 'strict';
   private readonly retiredTypes: Readonly<Record<string, RetiredAction>>;
   private readonly order: 'fifo' | 'lanes';
+  private readonly expiry: ExpiryEvaluator;
   private readonly synchronization: SyncEngine;
   private readonly listeners = new ListenerSet<[EngineEvent]>();
   private readonly waiters = new Map<string, Waiter>();
@@ -140,6 +152,11 @@ export class OfflineEngine {
     this.registry = new CommandRegistry((type) => this.onRegistered(type), {
       retiredTypes: Object.keys(this.retiredTypes),
     });
+    this.expiry = new ExpiryEvaluator(
+      this.registry,
+      options.expiry,
+      this.order,
+    );
     this.queue.refreshHandlers((command) => this.canHandle(command));
     this.synchronization = new SyncEngine({
       queue: this.queue,
@@ -155,6 +172,7 @@ export class OfflineEngine {
         isAwaited: (id) => this.waiters.has(id),
         missing: (id) =>
           this.takeWaiter(id)?.reject(new CommandDiscardedError(id)),
+        expire: () => this.run(() => this.expireDue()),
         dispatched: (command, attempt) =>
           this.emit({ type: 'dispatched', command, attempt }),
         completed: (command, result) => {
@@ -205,6 +223,7 @@ export class OfflineEngine {
           for (const command of [...this.queue.list()].reverse()) {
             await this.retire(command);
           }
+          await this.expireDue();
         });
         const missing = this.queue
           .list()
@@ -291,6 +310,19 @@ export class OfflineEngine {
   }
 
   /**
+   * Whether `retry(id)` accepts the command: it failed, and neither its type
+   * is retired nor it expired. Those can only be discarded.
+   */
+  canRetry(id: string): boolean {
+    const command = this.queue.get(id);
+    return (
+      command?.status === 'failed' &&
+      !this.registry.isRetired(command.type) &&
+      command.lastError?.kind !== 'expired'
+    );
+  }
+
+  /**
    * Makes a failed command pending and attempts synchronization if automatic.
    * Manual mode resumes the queue on the next explicit sync.
    */
@@ -301,6 +333,11 @@ export class OfflineEngine {
       if (failed && this.registry.isRetired(failed.type)) {
         throw new Error(
           `Offline command "${id}" has the retired type "${failed.type}" and can only be discarded.`,
+        );
+      }
+      if (failed?.lastError?.kind === 'expired') {
+        throw new Error(
+          `Offline command "${id}" has expired and can only be discarded.`,
         );
       }
       if (failed?.status === 'failed') {
@@ -376,6 +413,7 @@ export class OfflineEngine {
           reason: 'missing-type',
         });
       }
+      this.synchronization.checkExpiry();
       if (this.syncMode === 'automatic') {
         this.synchronization.triggerAutomatic();
       } else if (wasEmpty) {
@@ -409,6 +447,7 @@ export class OfflineEngine {
                 this.emit({ type: 'handlerAvailable', command });
               }
             }
+            this.synchronization.checkExpiry();
             this.synchronization.triggerAutomatic();
           }),
         )
@@ -461,6 +500,44 @@ export class OfflineEngine {
         action,
       });
     }
+  }
+
+  /**
+   * Removes or fails the commands whose validity ended. Returns how many and
+   * the next deadline. Runs inside the engine's operation queue.
+   */
+  private async expireDue(): Promise<{
+    expired: number;
+    nextDeadline: number | null;
+  }> {
+    const { expired, nextDeadline } = this.expiry.evaluate(
+      this.queue.list(),
+      this.queue.getSnapshot().sendingIds,
+      Date.now(),
+    );
+    for (const { command, action } of expired) {
+      const error = new CommandExpiredError(command.id, command.type);
+      if (action === 'discard') {
+        await this.queue.remove(command.id);
+      } else {
+        await this.queue.update(command.id, {
+          status: 'failed',
+          lastError: {
+            name: error.name,
+            message: error.message,
+            kind: 'expired',
+          },
+          nextAttemptAt: undefined,
+        });
+      }
+      this.takeWaiter(command.id)?.reject(error);
+      this.emit({
+        type: 'expired',
+        command: this.queue.get(command.id) ?? command,
+        action,
+      });
+    }
+    return { expired: expired.length, nextDeadline };
   }
 
   /** Whether a later command shares the command's effective lane. */

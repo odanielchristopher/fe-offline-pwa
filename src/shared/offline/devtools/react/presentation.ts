@@ -179,6 +179,7 @@ export const EVENTS: Record<
   failed: { label: 'Falha terminal', icon: 'failed', tone: TONES.failed.text },
   reopened: { label: 'Reaberto', icon: 'reopened', tone: 'oq:text-mint' },
   migrated: { label: 'Migrado', icon: 'sync', tone: TONES.handler.text },
+  expired: { label: 'Vencido', icon: 'clock', tone: TONES.backoff.text },
   retired: {
     label: 'Tipo aposentado',
     icon: 'discarded',
@@ -277,6 +278,12 @@ export function explain(
     inspection.order === 'fifo' ? 'A fila global' : `A faixa ${entry.label}`;
   switch (eligibility.state) {
     case 'failed':
+      if (command.lastError?.kind === 'expired') {
+        return [
+          'Vencido antes do envio',
+          'O comando passou da validade configurada com comandos atrás dele na faixa. Ele não pode ser reenviado: descarte-o para liberar os seguintes.',
+        ];
+      }
       return [
         'Parado por falha terminal',
         `A API rejeitou o comando como ${command.lastError?.kind ?? 'erro'}. Ele fica retido até ser reenviado ou descartado e, enquanto isso, segura os comandos que vêm atrás dele.`,

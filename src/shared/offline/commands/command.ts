@@ -1,6 +1,11 @@
-/** Classifications understood by the synchronization policy. */
+/**
+ * Classifications understood by the synchronization policy.
+ *
+ * @remarks
+ * `expired` is recorded by the engine when a command outlives its validity.
+ */
 export type FailureKind =
-  'network' | 'transient' | 'validation' | 'conflict' | 'permanent';
+  'network' | 'transient' | 'validation' | 'conflict' | 'permanent' | 'expired';
 
 /** Portable error details retained with a command after an unsuccessful attempt. */
 export type CommandError = Readonly<{

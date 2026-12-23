@@ -69,6 +69,8 @@ export type OfflineMutationOptions<
     migrate?: CommandMigrations;
     /** Former type names whose stored commands become this type. */
     replaces?: readonly string[];
+    /** Validity of this type's commands. Overrides the engine's policy. */
+    expiry?: CommandDefinition['expiry'];
   };
 };
 
@@ -193,6 +195,7 @@ export class TanStackOfflineAdapter<C extends OfflineConfirmation = 'server'> {
         version: offline?.version,
         migrate: offline?.migrate,
         replaces: offline?.replaces,
+        expiry: offline?.expiry,
         execute: (payload: TVariables, commandContext: CommandContext) =>
           mutationFn(payload, { ...context, ...commandContext }),
       };

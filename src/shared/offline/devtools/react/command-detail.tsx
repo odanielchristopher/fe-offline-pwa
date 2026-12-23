@@ -19,6 +19,8 @@ type Props = {
   now: number;
   onSelect: (id: string) => void;
   onRetry: (id: string) => Promise<void>;
+  /** Whether the engine accepts a retry; expired and retired commands do not. */
+  canRetry: boolean;
   onDiscard: (id: string) => Promise<void>;
 };
 
@@ -34,6 +36,7 @@ export function CommandDetail({
   now,
   onSelect,
   onRetry,
+  canRetry,
   onDiscard,
 }: Props) {
   const { command, eligibility } = entry;
@@ -243,7 +246,7 @@ export function CommandDetail({
         </div>
       ) : (
         <div className="oq:flex oq:flex-wrap oq:gap-2 oq:@max-[479px]:sticky oq:@max-[479px]:bottom-0 oq:@max-[479px]:-mx-4 oq:@max-[479px]:border-t oq:@max-[479px]:border-line oq:@max-[479px]:bg-bg oq:@max-[479px]:px-4 oq:@max-[479px]:py-3">
-          {command.status === 'failed' && (
+          {command.status === 'failed' && canRetry && (
             <button
               type="button"
               disabled={pending}

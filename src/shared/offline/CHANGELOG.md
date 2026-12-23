@@ -20,6 +20,11 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   `CommandRetiredError`. `migrated` passa a trazer `fromType`. O descarte só
   remove o último comando da faixa; os demais viram falha
   ([ADR-0011](./docs/adr/0011-descarte-de-tipo-aposentado-respeita-a-faixa.md)).
+- Validade (Fase 5): `expiry: { maxAgeMs, action }` no motor e por tipo,
+  desligada por padrão. Avaliada na restauração, antes de cada passagem e no
+  prazo do próximo vencimento. Novo tipo de falha `expired`, evento `expired`,
+  `CommandExpiredError` e `engine.canRetry(id)`. Um comando vencido só pode ser
+  descartado ([ADR-0012](./docs/adr/0012-comando-vencido-so-pode-ser-descartado.md)).
 - `waitingForHandler` e a elegibilidade `waiting-for-handler` trazem `reason`
   (`missing-type` ou `newer-version`). Nova elegibilidade breve
   `waiting-for-migration`.

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  CommandExpiredError,
   CommandMigrationError,
   MemoryStorage,
   OfflineEngine,
@@ -394,5 +395,100 @@ describe('OfflineEngine renamed and retired types', () => {
         retiredTypes: { x: 'remove' as unknown as 'discard' },
       }),
     ).toThrow(RangeError);
+  });
+});
+
+describe('OfflineEngine expiry', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('discards a lone expired command at restoration and rejects nothing else', async () => {
+    vi.useFakeTimers({ now: 10_000 });
+    const storage = new MemoryStorage();
+    await storage.set('commands', 'old', legacy('old', 1, 'x'));
+    const { engine, events } = setup({
+      storage,
+      expiry: { maxAgeMs: 1_000, action: 'discard' },
+    });
+    engine.define({ type: 'users.create', execute: vi.fn() });
+
+    await engine.restore();
+    expect(engine.queue.list()).toEqual([]);
+    expect(events).toContainEqual({
+      type: 'expired',
+      command: expect.objectContaining({ id: 'old' }),
+      action: 'discard',
+    });
+  });
+
+  it('expires at the deadline, fails a head with followers and only allows discarding it', async () => {
+    vi.useFakeTimers({ now: 0 });
+    const { engine, connectivity, events } = setup({
+      expiry: { maxAgeMs: 1_000, action: 'discard' },
+    });
+    const execute = vi.fn();
+    engine.define({ type: 'users.create', execute });
+    connectivity.set('offline');
+    const first = engine.send('users.create', 'first');
+    first.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(500);
+    await engine.enqueue('users.create', 'second');
+
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(first).rejects.toBeInstanceOf(CommandExpiredError);
+    const head = engine.queue.list()[0]!;
+    expect(head).toMatchObject({
+      status: 'failed',
+      lastError: { name: 'CommandExpiredError', kind: 'expired' },
+    });
+    expect(events).toContainEqual({
+      type: 'expired',
+      command: head,
+      action: 'fail',
+    });
+    expect(engine.canRetry(head.id)).toBe(false);
+    await expect(engine.retry(head.id)).rejects.toThrow(
+      'can only be discarded',
+    );
+
+    // The follower expires at its own deadline; alone in the lane, it goes.
+    await vi.advanceTimersByTimeAsync(500);
+    expect(engine.queue.list().map(({ payload }) => payload)).toEqual([
+      'first',
+    ]);
+    await engine.discard(head.id);
+    expect(engine.queue.list()).toEqual([]);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('expires before a pass and never during a send', async () => {
+    vi.useFakeTimers({ now: 0 });
+    const { engine } = setup({
+      expiry: { maxAgeMs: 1_000, action: 'fail' },
+    });
+    let finish: (value: string) => void = () => undefined;
+    const execute = vi.fn(
+      () => new Promise<string>((resolve) => (finish = resolve)),
+    );
+    engine.define({
+      type: 'users.create',
+      execute,
+      expiry: { maxAgeMs: 100, action: 'discard' },
+    });
+    await engine.enqueue('users.create', 'one');
+    const pass = engine.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(execute).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(engine.queue.list()).toHaveLength(1);
+    finish('done');
+    await pass;
+    expect(engine.queue.list()).toEqual([]);
+
+    await engine.enqueue('users.create', 'two');
+    vi.setSystemTime(Date.now() + 200);
+    await engine.sync();
+    expect(execute).toHaveBeenCalledOnce();
+    expect(engine.queue.list()).toEqual([]);
   });
 });

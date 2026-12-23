@@ -1,6 +1,7 @@
 import { positiveInteger } from '../shared/positive-integer';
 
 import { warnInDevelopment } from './development-warning';
+import { validateExpiry, type ExpiryPolicy } from './expiry-evaluator';
 
 /** Stable identity passed to an executing command. */
 export type CommandContext = Readonly<{ commandId: string }>;
@@ -25,6 +26,8 @@ export type CommandDefinition<P = unknown, R = unknown> = {
   migrate?: CommandMigrations;
   /** Former names of this type. Their stored commands are rewritten as this type. */
   replaces?: readonly string[];
+  /** Validity of this type's commands. Overrides the engine's policy. */
+  expiry?: ExpiryPolicy;
   lane?: (payload: P, context: CommandContext) => string;
   execute: (payload: P, context: CommandContext) => R | Promise<R>;
 };
@@ -62,6 +65,12 @@ export class CommandRegistry {
           `Offline command type "${name}" is retired and cannot be declared or replaced.`,
         );
       }
+    }
+    if (definition.expiry) {
+      validateExpiry(
+        definition.expiry,
+        `Expiry of offline command type "${type}"`,
+      );
     }
     if (definition.replaces?.includes(type)) {
       throw new Error(`Offline command type "${type}" cannot replace itself.`);

@@ -95,6 +95,10 @@ export type {
 } from './engine/command-registry';
 export { CommandMigrationError } from './engine/command-migrator';
 export {
+  CommandExpiredError,
+  type ExpiryPolicy,
+} from './engine/expiry-evaluator';
+export {
   TanStackOfflineAdapter,
   type OfflineConfirmation,
   type OfflineMutationOptions,

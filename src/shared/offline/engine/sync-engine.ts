@@ -52,6 +52,8 @@ type SyncLifecycle = {
   run: <T>(operation: () => Promise<T>) => Promise<T>;
   isAwaited: (id: string) => boolean;
   missing: (id: string) => void;
+  /** Expires due commands; reports how many and the next deadline. */
+  expire: () => Promise<{ expired: number; nextDeadline: number | null }>;
   dispatched: (command: Command, attempt: number) => void;
   completed: (command: Command, result: unknown) => void;
   failed: (command: Command, error: unknown) => void;
@@ -128,9 +130,30 @@ export class SyncEngine {
     this.scheduler.start({
       refresh: () => this.refresh(),
       trigger: () => this.triggerAutomatic(),
+      expire: () => this.checkExpiry(),
     });
     this.refresh();
+    this.checkExpiry();
     this.triggerAutomatic();
+  }
+
+  /**
+   * Expires due commands outside a pass and schedules the next deadline.
+   *
+   * @remarks
+   * Does not wait: call it from inside the engine's operation queue too.
+   */
+  checkExpiry(): void {
+    if (!this.started || this.disposed) return;
+    void this.deps.lifecycle
+      .expire()
+      .then(({ expired, nextDeadline }) => {
+        if (this.disposed) return;
+        this.scheduler.scheduleExpiry(nextDeadline);
+        // A discarded head may free the commands behind it.
+        if (expired) this.triggerAutomatic();
+      })
+      .catch(this.deps.lifecycle.syncError);
   }
 
   getSnapshot = (): SyncSnapshot => this.snapshot;
@@ -174,6 +197,8 @@ export class SyncEngine {
     this.active = Promise.resolve().then(async () => {
       try {
         await this.deps.lifecycle.restore();
+        const { nextDeadline } = await this.deps.lifecycle.expire();
+        if (!this.disposed) this.scheduler.scheduleExpiry(nextDeadline);
         do {
           this.requested = false;
           await this.drain();

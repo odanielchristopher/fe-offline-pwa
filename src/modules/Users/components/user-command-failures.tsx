@@ -10,6 +10,7 @@ const failureMessages: Record<FailureKind, string> = {
   validation: 'A API recusou os dados enviados.',
   conflict: 'A alteração entrou em conflito com o estado no servidor.',
   permanent: 'A API recusou a operação.',
+  expired: 'O comando venceu antes de ser enviado.',
 };
 
 const actions: Record<string, string> = {
@@ -90,14 +91,16 @@ export function UserCommandFailures({
               {failureMessages[command.lastError?.kind ?? 'permanent']}
             </p>
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!isOnline || acting !== undefined}
-                onClick={() => void resolve(command, 'retry')}
-              >
-                Tentar novamente
-              </Button>
+              {offlineEngine.canRetry(command.id) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!isOnline || acting !== undefined}
+                  onClick={() => void resolve(command, 'retry')}
+                >
+                  Tentar novamente
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"

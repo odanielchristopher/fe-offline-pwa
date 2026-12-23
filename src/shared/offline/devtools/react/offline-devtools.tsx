@@ -187,6 +187,7 @@ export function OfflineDevTools({
                 onSelect={openCommand}
                 onBack={() => setDetailOpen(false)}
                 onRetry={(id) => inspector.retry(id)}
+                canRetry={(id) => inspector.canRetry(id)}
                 onDiscard={(id) => inspector.discard(id)}
               />
             )}

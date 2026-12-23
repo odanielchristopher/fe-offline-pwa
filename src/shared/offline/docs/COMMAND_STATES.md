@@ -24,6 +24,10 @@ removidos ou vão para `failed`, conforme a ação configurada, antes de qualque
 outra decisão. Um comando com comandos depois dele na mesma faixa vai para
 `failed` mesmo com a ação `discard`.
 
+Com validade configurada, um comando pendente que passa da idade máxima é
+removido, se for o último da sua faixa, ou vai para `failed` com o tipo de
+falha `expired`. Um comando vencido só sai por descarte.
+
 Rede e falhas transitórias aumentam o contador do ciclo. Ao esgotar o
 orçamento, o comando fica terminal. `retry(id)` abre outro ciclo
 conservando o contador total e a identidade da operação.

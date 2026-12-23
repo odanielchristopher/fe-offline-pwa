@@ -20,6 +20,8 @@ export type SchedulerHandlers = {
   refresh: () => void;
   /** Starts a pass if the engine is automatic and has ready heads. */
   trigger: () => void;
+  /** Expires the commands whose validity ended. */
+  expire: () => void;
 };
 
 /**
@@ -27,12 +29,14 @@ export type SchedulerHandlers = {
  *
  * @remarks
  * Owns the subscriptions to the queue, connectivity and pause, the optional
- * interval and the backoff wake-up timer. It never sends anything itself.
+ * interval, the backoff wake-up timer and the expiry timer. It never sends
+ * anything itself.
  */
 export class SyncScheduler {
   private readonly deps: Dependencies;
   private stops: (() => void)[] = [];
   private wakeup?: ReturnType<typeof setTimeout>;
+  private expiry?: ReturnType<typeof setTimeout>;
   private interval?: ReturnType<typeof setInterval>;
 
   constructor(deps: Dependencies) {
@@ -43,7 +47,7 @@ export class SyncScheduler {
   }
 
   /** Subscribes to every input. Call once. */
-  start({ refresh, trigger }: SchedulerHandlers): void {
+  start({ refresh, trigger, expire }: SchedulerHandlers): void {
     const { queue, connectivity, pause, mode, reconnect, intervalMs } =
       this.deps;
     this.stops = [
@@ -68,6 +72,7 @@ export class SyncScheduler {
       refresh();
       trigger();
     };
+    this.expire = expire;
   }
 
   /** Observes every input that can change an inspection result. */
@@ -91,13 +96,26 @@ export class SyncScheduler {
     }
   }
 
+  /** Expires commands when the earliest validity ends. */
+  scheduleExpiry(deadline: number | null): void {
+    clearTimeout(this.expiry);
+    if (deadline !== null) {
+      this.expiry = setTimeout(
+        () => this.expire(),
+        timerDelay(deadline - Date.now()),
+      );
+    }
+  }
+
   /** Releases subscriptions and timers. */
   dispose(): void {
     this.stops.forEach((stop) => stop());
     this.stops = [];
     clearTimeout(this.wakeup);
+    clearTimeout(this.expiry);
     clearInterval(this.interval);
   }
 
   private wake: () => void = () => undefined;
+  private expire: () => void = () => undefined;
 }
