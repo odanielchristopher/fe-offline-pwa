@@ -150,7 +150,7 @@
         },
         {
           "label": "Dono da fila e limpeza",
-          "status": "todo"
+          "status": "done"
         },
         {
           "label": "Relatório da passagem",
@@ -204,7 +204,8 @@
       "items": [
         "Definir o papel da v1 na leitura",
         "Handler descreve o efeito do comando pendente",
-        "Adaptador de leitura aplica a projeção"
+        "Adaptador de leitura aplica a projeção",
+        "Cache de leitura por dono (OwnerScopedStore)"
       ]
     },
     {

@@ -166,6 +166,7 @@
         "CommandRegistry",
         "CommandMigrator",
         "ExpiryEvaluator",
+        "OwnerScope",
         "SyncEngine",
         "ListenerSet"
       ],
@@ -217,6 +218,17 @@
       "file": "engine/expiry-evaluator.ts",
       "does": "Decide quais comandos pendentes venceram e se são descartados ou viram falha, respeitando a faixa, e informa o próximo vencimento.",
       "uses": ["CommandRegistry"],
+      "phase": 5,
+      "isNew": true
+    },
+    {
+      "id": "OwnerScope",
+      "name": "OwnerScope",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/owner-scope.ts",
+      "does": "Guarda o dono atual e o último dono gravado no aparelho, dá a coleção de cada dono e aplica a política de troca.",
+      "uses": ["OfflineStorage", "OwnerScopedStore"],
       "phase": 5,
       "isNew": true
     },
@@ -294,6 +306,17 @@
       "does": "Como os comandos chegam à API: SingleCommandTransport (padrão) ou BatchSyncTransport.",
       "uses": [],
       "phase": 3
+    },
+    {
+      "id": "OwnerScopedStore",
+      "name": "OwnerScopedStore",
+      "layer": "ports",
+      "kind": "porta",
+      "file": "engine/owner-scope.ts",
+      "does": "Porta para dados guardados por dono: clear(owner) apaga o que a parte guarda daquele dono. O cache de leitura a implementa na Fase 8.",
+      "uses": [],
+      "phase": 5,
+      "isNew": true
     },
     {
       "id": "SyncPauseSource",
