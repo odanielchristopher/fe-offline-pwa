@@ -164,7 +164,7 @@ Decisões na [ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md).
 - **idempotência:** a [receita do servidor](./IDEMPOTENCY.md) documentada e
   demonstrada. A demonstração ganha um servidor pequeno à frente do
   json-server (que não aceita middlewares) e um cenário Playwright que derruba
-  a resposta de propósito e mostra que o reenvio não duplica;
+  a resposta de propósito e mostra que o reenvio não duplica (feito);
 - **portabilidade verificada:** o núcleo compila sem os tipos do DOM, e o
   gerador de IDs é uma escolha explícita: `crypto.randomUUID`, um UUID v4 a
   partir de `crypto.getRandomValues` ou, sem eles, `generateId` obrigatório;

@@ -93,7 +93,25 @@ async function handleIdempotent(key, scope, execute) {
 
 ## Demonstração
 
-A Fase 5 do [roadmap](./ROADMAP.md) acrescenta à demonstração um servidor
-pequeno à frente do json-server, com esta receita, e um cenário Playwright que
-derruba a resposta depois de a escrita ser aplicada e confirma que o reenvio
-não cria um segundo registro.
+A PWA de demonstração aplica esta receita. O json-server não aceita
+middlewares, então `pnpm start:api` sobe `server/api.ts`: um proxy pequeno, sem
+dependências, que escuta na porta 3001 e inicia o json-server numa porta
+interna livre.
+
+- **Cliente:** as mutations de Usuários enviam `Idempotency-Key` com o
+  `commandId`. A aplicação classifica o `409` de chave em andamento
+  (`{ "error": "idempotency-key-in-progress" }`) como falha transitória; os
+  demais `409` continuam como conflito.
+- **Servidor:** o escopo é o método e o caminho, porque a demonstração não tem
+  autenticação. Um resultado repetido volta com o cabeçalho
+  `Idempotent-Replayed: true`. Respostas 5xx não são guardadas.
+- **Teste:** `tests/browser/offline-users-idempotency.spec.ts` deixa o servidor
+  gravar o usuário e derruba a resposta antes de ela chegar à aplicação. A
+  nova tentativa leva a mesma chave, recebe o resultado repetido, e a API
+  termina com um único registro.
+
+Limites da demonstração, que um servidor real não deve copiar:
+
+- as chaves ficam em memória e se perdem quando a API reinicia;
+- a gravação e o resultado guardado não estão na mesma transação;
+- não há prazo de retenção da chave.

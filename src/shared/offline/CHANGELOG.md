@@ -34,6 +34,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 - Relatório da passagem (Fase 5): `sync()` resolve com um `SyncReport` (início,
   fim e IDs concluídos, com nova tentativa, com falha por tipo e vencidos), e o
   evento `syncCompleted` o entrega em toda passagem.
+- Demonstração da [idempotência](./docs/IDEMPOTENCY.md#demonstração) (Fase 5):
+  a API da PWA passa por um proxy que aplica a receita, Usuários envia
+  `Idempotency-Key` e um cenário Playwright derruba a resposta e confirma que
+  o reenvio não duplica o registro.
 - `waitingForHandler` e a elegibilidade `waiting-for-handler` trazem `reason`
   (`missing-type` ou `newer-version`). Nova elegibilidade breve
   `waiting-for-migration`.
