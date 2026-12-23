@@ -5,11 +5,11 @@ import { SerialOperations } from '../shared/serial-operations';
 import { defaultIdGenerator } from '../shared/uuid';
 
 import { CommandRegistry, type CommandDefinition } from './command-registry';
+import { CommandWriter } from './command-writer';
 import type { EngineEvent } from './engine-events';
 import type { OfflineEngineOptions } from './engine-options';
 import { CommandDiscardedError } from './errors';
 import type { EngineInspection } from './inspection';
-import { definitionVersion } from './lifecycle/command-migrator';
 import { CommandUpgrader } from './lifecycle/command-upgrader';
 import { ExpiryEvaluator } from './lifecycle/expiry-evaluator';
 import { RecordLifecycle } from './lifecycle/record-lifecycle';
@@ -18,6 +18,7 @@ import { OwnerScope } from './owner/owner-scope';
 import { OwnerTransitions } from './owner/owner-transitions';
 import { PendingCallers } from './pending-callers';
 import { SyncEngine, type SyncSnapshot } from './sync-engine';
+import { SyncOutcomes } from './sync-outcomes';
 import type { SyncReport } from './sync-report';
 
 /** Persists semantic writes and exposes the synchronization lifecycle. */
@@ -30,6 +31,7 @@ export class OfflineEngine {
   private readonly lifecycle: RecordLifecycle;
   private readonly synchronization: SyncEngine;
   private readonly owner?: OwnerTransitions;
+  private readonly writer: CommandWriter;
   private readonly listeners = new ListenerSet<[EngineEvent]>();
   private readonly callers = new PendingCallers();
   private restoration?: Promise<void>;
@@ -78,27 +80,8 @@ export class OfflineEngine {
         restore: () => this.restore(),
         isActive: () => this.owner?.isActive() ?? true,
         run: (operation) => this.run(operation),
-        isAwaited: (id) => this.callers.has(id),
-        missing: (id) => this.callers.reject(id, new CommandDiscardedError(id)),
         expire: () => this.run(() => this.lifecycle.expireDue()),
-        dispatched: (command, attempt) =>
-          this.emit({ type: 'dispatched', command, attempt }),
-        completed: (command, result) => {
-          const awaited = this.callers.resolve(command.id, result);
-          this.emit({ type: 'completed', command, result, awaited });
-        },
-        failed: (command, error) => {
-          this.callers.reject(command.id, error);
-          this.emit({ type: 'failed', command, error });
-        },
-        deferred: (command, error) => {
-          if (command.lastError?.kind === 'network') {
-            this.emit({ type: 'networkError', command, error });
-          }
-          this.emit({ type: 'retryScheduled', command, error });
-        },
-        passCompleted: (report) => this.emit({ type: 'syncCompleted', report }),
-        syncError: (error) => this.emit({ type: 'syncError', error }),
+        ...new SyncOutcomes(this.callers, emit).callbacks(),
       },
     });
     this.owner = options.owner
@@ -113,6 +96,17 @@ export class OfflineEngine {
           emit,
         })
       : undefined;
+    this.writer = new CommandWriter({
+      queue: this.queue,
+      registry: this.registry,
+      callers: this.callers,
+      synchronization: this.synchronization,
+      syncMode: this.syncMode,
+      owner: this.owner,
+      run: (operation) => this.run(operation),
+      restore: () => this.restore(),
+      emit,
+    });
   }
 
   /** Registers the first definition for a command type. */
@@ -179,19 +173,12 @@ export class OfflineEngine {
 
   /** Resolves as soon as the command is durably enqueued. */
   enqueue<P>(type: string, payload: P): Promise<Command<P>> {
-    return this.enqueueCommand(type, payload);
+    return this.writer.enqueue(type, payload);
   }
 
   /** Enqueues a command and resolves with the eventual result from its handler. */
   send<R = unknown>(type: string, payload: unknown): Promise<R> {
-    return new Promise<R>((resolve, reject) => {
-      void this.enqueueCommand(type, payload, (command) => {
-        this.callers.add(command.id, {
-          resolve: resolve as (value: unknown) => void,
-          reject,
-        });
-      }).catch(reject);
-    });
+    return this.writer.send<R>(type, payload);
   }
 
   /**
@@ -302,48 +289,6 @@ export class OfflineEngine {
   /** Releases this engine's connectivity subscription. */
   dispose(): void {
     this.synchronization.dispose();
-  }
-
-  private async enqueueCommand<P>(
-    type: string,
-    payload: P,
-    onPersisted?: (command: Command<P>) => void,
-  ): Promise<Command<P>> {
-    if (this.registry.isRetired(type)) {
-      throw new Error(`Offline command type "${type}" is retired.`);
-    }
-    await this.restore();
-    await this.owner?.settled();
-    return this.run(async () => {
-      if (this.owner && this.owner.current === null) {
-        throw new Error(
-          'The offline engine has no owner; call setOwner first.',
-        );
-      }
-      const wasEmpty = this.queue.list().length === 0;
-      const definition = this.registry.get(type);
-      const lane = definition?.lane;
-      const command = await this.queue.enqueue(type, payload, {
-        version: definition ? definitionVersion(definition) : 1,
-        lane: lane ? (value, id) => lane(value, { commandId: id }) : undefined,
-      });
-      // Dispatch and discard wait for this operation, including waiter registration.
-      onPersisted?.(command);
-      if (!definition) {
-        this.emit({
-          type: 'waitingForHandler',
-          command,
-          reason: 'missing-type',
-        });
-      }
-      this.synchronization.checkExpiry();
-      if (this.syncMode === 'automatic') {
-        this.synchronization.triggerAutomatic();
-      } else if (wasEmpty) {
-        this.synchronization.trigger(command.id);
-      }
-      return command;
-    });
   }
 
   private onRegistered(type: string): void {

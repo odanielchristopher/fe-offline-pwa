@@ -48,7 +48,7 @@ export type TerminalFailure = Readonly<{
   awaited: boolean;
 }>;
 
-type SyncLifecycle = {
+export type SyncLifecycle = {
   restore: () => Promise<void>;
   /** False while the engine has no owner or is changing owners. */
   isActive: () => boolean;
