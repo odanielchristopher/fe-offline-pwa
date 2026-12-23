@@ -1,4 +1,8 @@
-import { BuildingsIcon, UsersThreeIcon } from '@phosphor-icons/react';
+import {
+  BuildingsIcon,
+  ClipboardTextIcon,
+  UsersThreeIcon,
+} from '@phosphor-icons/react';
 import { NavLink } from 'react-router';
 
 import { routes } from '@shared/config/Routes/routes';
@@ -16,6 +20,7 @@ export function AppSidebar() {
   const links = [
     { to: routes.users, label: 'Usuários', icon: UsersThreeIcon },
     { to: routes.companies, label: 'Empresas', icon: BuildingsIcon },
+    { to: routes.inspections, label: 'Vistorias', icon: ClipboardTextIcon },
   ];
 
   return (
@@ -45,7 +50,7 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="border-t p-4 text-xs text-muted-foreground">
-        Teste de listagens paginadas
+        Demonstração do Offline Query
       </SidebarFooter>
     </Sidebar>
   );

@@ -256,5 +256,60 @@
       "name": "Júlia Andrade"
     }
   ],
+  "sites": [
+    {
+      "id": "1",
+      "name": "Escola Municipal Rio Branco",
+      "address": "Rua das Flores, 120 — Fortaleza, CE"
+    },
+    {
+      "id": "2",
+      "name": "Posto de Saúde Vila Nova",
+      "address": "Av. Bezerra de Menezes, 845 — Fortaleza, CE"
+    },
+    {
+      "id": "3",
+      "name": "Ginásio Poliesportivo Centro",
+      "address": "Rua Pedro Pereira, 300 — Fortaleza, CE"
+    },
+    {
+      "id": "4",
+      "name": "Biblioteca Pública Norte",
+      "address": "Av. Mister Hull, 1500 — Fortaleza, CE"
+    },
+    {
+      "id": "5",
+      "name": "Terminal de Ônibus Leste",
+      "address": "Av. Washington Soares, 2100 — Fortaleza, CE"
+    }
+  ],
+  "checklistItems": [
+    {
+      "id": "1",
+      "order": 1,
+      "label": "Extintores dentro da validade"
+    },
+    {
+      "id": "2",
+      "order": 2,
+      "label": "Saídas de emergência desobstruídas"
+    },
+    {
+      "id": "3",
+      "order": 3,
+      "label": "Iluminação de emergência funcionando"
+    },
+    {
+      "id": "4",
+      "order": 4,
+      "label": "Quadro elétrico identificado e fechado"
+    },
+    {
+      "id": "5",
+      "order": 5,
+      "label": "Sinalização de rota de fuga visível"
+    }
+  ],
+  "inspections": [],
   "$schema": "./node_modules/json-server/schema.json"
 }
