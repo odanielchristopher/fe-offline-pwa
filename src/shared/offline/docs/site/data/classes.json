@@ -54,6 +54,26 @@
       "phase": 2
     },
     {
+      "id": "Inspections",
+      "name": "Vistorias",
+      "layer": "app",
+      "kind": "funcionalidade",
+      "file": "src/modules/Inspections/",
+      "does": "Módulo de campo: escritas com confirmação local numa faixa por vistoria e projeção das pendências sobre a lista do servidor.",
+      "uses": ["TanStackOfflineAdapter", "useCommands", "OfflineEngine"],
+      "phase": 5
+    },
+    {
+      "id": "TechnicianSession",
+      "name": "TechnicianSession",
+      "layer": "app",
+      "kind": "classe",
+      "file": "src/shared/lib/technician-session.ts",
+      "does": "Login simulado do técnico: entrar, trocar e sair chamam setOwner, e o modal de troca responde ao owner.onChange.",
+      "uses": ["OfflineEngine", "OwnerScope"],
+      "phase": 5
+    },
+    {
       "id": "Companies",
       "name": "Empresas",
       "layer": "app",
