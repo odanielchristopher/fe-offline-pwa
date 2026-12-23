@@ -145,10 +145,12 @@ estiver em aparelhos de usuários, cada mudança desse formato exige migrar
 dados que estão nos dispositivos. As fases seguintes acrescentam capacidades
 sobre um registro já estável.
 
-### Fase 5 — Fundamentos do registro ⏳
+### Fase 5 — Fundamentos do registro 🔄
 
 **Problema:** o comando gravado não tem versão, validade nem dono, e o servidor
 não tem uma receita para não aplicar duas vezes o mesmo comando.
+
+Decisões na [ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md).
 
 - **Versão e migração:** cada tipo declara a versão do payload e as migrações
   das versões anteriores, aplicadas na restauração. Comandos órfãos seguem a

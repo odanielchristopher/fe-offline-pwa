@@ -17,6 +17,7 @@ explica **por que** o código é como é, o que o código sozinho não conta.
 | [0007](./0007-inspecao-do-motor.md)                       | Inspeção do motor e DevTools                                     | Aceita |
 | [0008](./0008-estilo-do-devtools-com-tailwind-isolado.md) | Estilo do DevTools com Tailwind isolado                          | Aceita |
 | [0009](./0009-toda-escrita-passa-pela-fila.md)            | Toda escrita passa pela fila                                     | Aceita |
+| [0010](./0010-formato-e-ciclo-de-vida-do-registro.md)     | Formato e ciclo de vida do registro                              | Aceita |
 
 ## Quando escrever uma ADR
 

@@ -77,9 +77,12 @@ async function handleIdempotent(key, scope, execute) {
 - **Guarde só resultados definitivos.** Sucesso e erros de validação são
   guardados. Erros temporários (5xx) não: a próxima tentativa deve executar de
   novo.
-- **Mesma chave, corpo diferente** indica um bug no cliente. Responda `422`.
-  O pacote troca o ID quando um comando que já teve tentativa é editado
-  (Fase 6), então a chave sempre corresponde a um único conteúdo.
+- **A chave manda, não o corpo.** Um comando pode chegar com a mesma chave e
+  um corpo em outro formato quando foi migrado entre versões do app depois de
+  uma tentativa ([ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md)).
+  É a mesma operação: devolva o resultado guardado. Comparar o corpo só serve
+  como diagnóstico, nunca como motivo de recusa. Uma edição feita pelo usuário
+  depois de uma tentativa recebe um ID novo (Fase 6), então não cai aqui.
 - **Guarde a chave por mais tempo do que um comando pode viver** na fila.
   Com uma validade de comandos configurada (Fase 5), use pelo menos esse prazo.
 - **Efeitos fora do banco**, como e-mails e chamadas a outros serviços, não
