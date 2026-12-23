@@ -120,6 +120,14 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 - A regra de fronteira do ESLint cobre `shared/` e `devtools/` (fora
   `devtools/react`) e proíbe o núcleo de importar o DevTools.
 - Usuários lê `getSyncSnapshot().canDispatch` em vez da simulação.
+- `OfflineEngine` virou uma fachada que monta as peças do motor, sem mudança
+  de comportamento nem de API pública. A escrita foi para `CommandWriter`, os
+  resultados da passagem para `SyncOutcomes` e os chamadores para
+  `PendingCallers`. `engine/lifecycle/` reúne `RecordLifecycle`,
+  `CommandUpgrader`, `RetiredTypes`, a migração e a validade; `engine/owner/`
+  reúne `OwnerScope` e `OwnerTransitions`; `engine/sync/` reúne a passagem de
+  envio. `SerialOperations` (`shared/`) serializa as operações do motor e as
+  trocas de dono.
 
 - Criação e edição de Usuários aguardam o servidor pelo motor de comandos.
   A exclusão confirma a gravação local. Empresas conserva a fila v1.

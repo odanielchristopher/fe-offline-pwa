@@ -7,18 +7,37 @@ Usuários e Vistorias usam a fila de comandos e Empresas segue com mutations
 pausadas no snapshot v1. Ambos os fluxos consultam o monitor de conectividade.
 
 ```text
-Usuários -> TanStackOfflineAdapter -> OfflineEngine (fachada: chamadores e eventos)
-                                         |
-                                     SyncEngine (orquestra uma passagem)
-              ┌──────────────┬───────────┼──────────────┬───────────────┐
-   EligibilityEvaluator  SyncScheduler  TransportDispatcher  RetryPolicy
-   (quem pode sair)      (quando olhar) (envio e validação)  (backoff ou falha)
+Usuários -> TanStackOfflineAdapter -> OfflineEngine (fachada: monta as peças e expõe a API)
+                                          |
+        ┌──────────────────┬──────────────┼────────────────┬──────────────────┐
+  CommandWriter     lifecycle/            owner/          sync/SyncEngine   PendingCallers
+  (enqueue, send)   RecordLifecycle       OwnerTransitions  (orquestra uma   (quem espera
+                    CommandUpgrader       OwnerScope         passagem)        o resultado)
+                    RetiredTypes                               |
+                    CommandMigrator                            |
+                    ExpiryEvaluator                            |
+              ┌──────────────┬───────────────┬─────────────────┼───────────────┐
+   EligibilityEvaluator  SyncScheduler  TransportDispatcher  RetryPolicy   SyncOutcomes
+   (quem pode sair)      (quando olhar) (envio e validação)  (backoff ou   (chamadores
+                                                              falha)        e eventos)
               |               |              |
         CommandRegistry  Connectivity +  SyncTransport -> API
                          SyncPauseSource
-                                         |
-                              CommandQueue -> OfflineStorage
+                                          |
+                               CommandQueue -> OfflineStorage
 ```
+
+`OfflineEngine` é a fachada: monta as peças no construtor e repassa cada
+chamada pública. As operações que mudam a fila passam por um único
+`SerialOperations`, então escrita, envio, preparo, reenvio e descarte nunca
+se cruzam. As pastas separam as responsabilidades:
+
+- `lifecycle/` mantém os comandos gravados num estado que o código atual
+  envia: migra o formato, aplica tipos aposentados e validade e diz quem
+  espera handler;
+- `owner/` troca e limpa o dono da fila, uma transição por vez;
+- `sync/` faz uma passagem de envio e transforma o resultado em chamadores
+  liquidados e eventos (`SyncOutcomes`).
 
 Cada peça do `SyncEngine` tem uma responsabilidade. `EligibilityEvaluator` é
 puro e decide a elegibilidade de cada comando, tanto para enviar quanto para

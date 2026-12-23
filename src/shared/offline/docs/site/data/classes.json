@@ -15,13 +15,21 @@
       "label": "DevTools",
       "note": "Entrada optativa de desenvolvimento"
     },
-    { "id": "engine", "label": "Motor", "note": "Núcleo sem dependências" },
+    {
+      "id": "engine",
+      "label": "Motor",
+      "note": "Núcleo sem dependências"
+    },
     {
       "id": "ports",
       "label": "Portas e plataforma",
       "note": "Pontos trocáveis e seus adaptadores"
     },
-    { "id": "v1", "label": "v1 (legado)", "note": "Ainda usada por Empresas" }
+    {
+      "id": "v1",
+      "label": "v1 (legado)",
+      "note": "Ainda usada por Empresas"
+    }
   ],
   "classes": [
     {
@@ -83,7 +91,6 @@
       "uses": ["OfflineQueryClient", "useQueuedMutations"],
       "phase": 0
     },
-
     {
       "id": "TanStackOfflineAdapter",
       "name": "TanStackOfflineAdapter",
@@ -124,7 +131,6 @@
       "uses": ["OfflineInspector"],
       "phase": 4
     },
-
     {
       "id": "OfflineInspector",
       "name": "OfflineInspector",
@@ -173,31 +179,146 @@
       "phase": 4,
       "isNew": true
     },
-
     {
       "id": "OfflineEngine",
       "name": "OfflineEngine",
       "layer": "engine",
       "kind": "fachada",
       "file": "engine/offline-engine.ts",
-      "does": "Entrada do motor: define, enqueue, send, sync, retry, discard, inspeção e eventos.",
+      "does": "Fachada do motor: monta as peças e expõe define, enqueue, send, sync, retry, discard, dono, inspeção e eventos.",
       "uses": [
         "CommandQueue",
         "CommandRegistry",
-        "CommandMigrator",
-        "ExpiryEvaluator",
-        "OwnerScope",
+        "CommandWriter",
+        "RecordLifecycle",
+        "CommandUpgrader",
+        "OwnerTransitions",
         "SyncEngine",
+        "SyncOutcomes",
+        "PendingCallers",
+        "SerialOperations",
         "ListenerSet"
       ],
       "phase": 2
+    },
+    {
+      "id": "CommandWriter",
+      "name": "CommandWriter",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/command-writer.ts",
+      "does": "Grava os comandos de enqueue e send depois da restauração e da troca de dono, registra quem espera e dispara a sincronização.",
+      "uses": [
+        "CommandQueue",
+        "CommandRegistry",
+        "PendingCallers",
+        "OwnerTransitions",
+        "SyncEngine"
+      ],
+      "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "PendingCallers",
+      "name": "PendingCallers",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/pending-callers.ts",
+      "does": "Guarda quem chamou send() e espera o resultado, e liquida cada um uma única vez.",
+      "uses": [],
+      "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "SyncOutcomes",
+      "name": "SyncOutcomes",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/sync/sync-outcomes.ts",
+      "does": "Transforma o que a passagem relata em chamadores resolvidos ou rejeitados e em eventos do motor.",
+      "uses": ["PendingCallers"],
+      "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "RecordLifecycle",
+      "name": "RecordLifecycle",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/lifecycle/record-lifecycle.ts",
+      "does": "Prepara os comandos carregados: aplica tipos aposentados e validade, anuncia os que esperam handler, aplica o modo estrito e diz por que um reenvio é recusado.",
+      "uses": [
+        "CommandUpgrader",
+        "RetiredTypes",
+        "ExpiryEvaluator",
+        "CommandRegistry",
+        "CommandQueue",
+        "PendingCallers"
+      ],
+      "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "CommandUpgrader",
+      "name": "CommandUpgrader",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/lifecycle/command-upgrader.ts",
+      "does": "Leva o comando gravado ao nome, à versão e à faixa declarados, ou o marca como falha de migração.",
+      "uses": [
+        "CommandMigrator",
+        "CommandRegistry",
+        "CommandQueue",
+        "PendingCallers"
+      ],
+      "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "RetiredTypes",
+      "name": "RetiredTypes",
+      "layer": "engine",
+      "kind": "classe pura",
+      "file": "engine/lifecycle/retired-types.ts",
+      "does": "Valida a opção retiredTypes e decide entre descartar e falhar; o descarte vira falha quando há seguidores na faixa.",
+      "uses": [],
+      "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "OwnerTransitions",
+      "name": "OwnerTransitions",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/owner/owner-transitions.ts",
+      "does": "Troca e limpa o dono da fila, uma transição por vez, e diz ao SyncEngine quando pode enviar.",
+      "uses": [
+        "OwnerScope",
+        "CommandQueue",
+        "PendingCallers",
+        "SyncEngine",
+        "SerialOperations"
+      ],
+      "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "SerialOperations",
+      "name": "SerialOperations",
+      "layer": "engine",
+      "kind": "utilitário",
+      "file": "shared/serial-operations.ts",
+      "does": "Executa operações assíncronas uma de cada vez, na ordem pedida; a falha de uma não trava as seguintes.",
+      "uses": [],
+      "phase": 6,
+      "isNew": true
     },
     {
       "id": "SyncEngine",
       "name": "SyncEngine",
       "layer": "engine",
       "kind": "orquestrador",
-      "file": "engine/sync-engine.ts",
+      "file": "engine/sync/sync-engine.ts",
       "does": "Orquestra uma passada: pede os comandos prontos, despacha e liquida cada resultado.",
       "uses": [
         "EligibilityEvaluator",
@@ -205,7 +326,8 @@
         "TransportDispatcher",
         "RetryPolicy",
         "CommandQueue",
-        "SyncReportBuilder"
+        "SyncReportBuilder",
+        "SyncOutcomes"
       ],
       "phase": 3
     },
@@ -214,7 +336,7 @@
       "name": "EligibilityEvaluator",
       "layer": "engine",
       "kind": "classe pura",
-      "file": "engine/eligibility-evaluator.ts",
+      "file": "engine/sync/eligibility-evaluator.ts",
       "does": "Decide o estado de cada comando e de cada faixa: cabeça, bloqueio, backoff, pausa ou pronto.",
       "uses": ["CommandRegistry"],
       "phase": 4,
@@ -225,7 +347,7 @@
       "name": "CommandMigrator",
       "layer": "engine",
       "kind": "classe pura",
-      "file": "engine/command-migrator.ts",
+      "file": "engine/lifecycle/command-migrator.ts",
       "does": "Converte o comando gravado até o nome e a versão declarados do tipo, em cadeia, sem gravar. Uma migração impossível vira CommandMigrationError.",
       "uses": ["CommandRegistry"],
       "phase": 5,
@@ -236,7 +358,7 @@
       "name": "ExpiryEvaluator",
       "layer": "engine",
       "kind": "classe pura",
-      "file": "engine/expiry-evaluator.ts",
+      "file": "engine/lifecycle/expiry-evaluator.ts",
       "does": "Decide quais comandos pendentes venceram e se são descartados ou viram falha, respeitando a faixa, e informa o próximo vencimento.",
       "uses": ["CommandRegistry"],
       "phase": 5,
@@ -247,7 +369,7 @@
       "name": "OwnerScope",
       "layer": "engine",
       "kind": "classe",
-      "file": "engine/owner-scope.ts",
+      "file": "engine/owner/owner-scope.ts",
       "does": "Guarda o dono atual e o último dono gravado no aparelho, dá a coleção de cada dono e aplica a política de troca.",
       "uses": ["OfflineStorage", "OwnerScopedStore"],
       "phase": 5,
@@ -258,7 +380,7 @@
       "name": "SyncReportBuilder",
       "layer": "engine",
       "kind": "classe",
-      "file": "engine/sync-report.ts",
+      "file": "engine/sync/sync-report.ts",
       "does": "Junta os resultados de uma passagem enquanto ela roda e entrega o relatório que sync() e syncCompleted devolvem.",
       "uses": [],
       "phase": 5,
@@ -269,7 +391,7 @@
       "name": "SyncScheduler",
       "layer": "engine",
       "kind": "classe",
-      "file": "engine/sync-scheduler.ts",
+      "file": "engine/sync/sync-scheduler.ts",
       "does": "Dispara a sincronização na reconexão, no intervalo, no fim do backoff e na retomada da pausa.",
       "uses": ["ConnectivityMonitor", "SyncPauseSource"],
       "phase": 4,
@@ -280,7 +402,7 @@
       "name": "TransportDispatcher",
       "layer": "engine",
       "kind": "classe",
-      "file": "engine/transport-dispatcher.ts",
+      "file": "engine/sync/transport-dispatcher.ts",
       "does": "Chama o transporte e garante exatamente um resultado por comando enviado.",
       "uses": ["SyncTransport"],
       "phase": 4,
@@ -291,7 +413,7 @@
       "name": "RetryPolicy",
       "layer": "engine",
       "kind": "classe",
-      "file": "engine/retry-policy.ts",
+      "file": "engine/sync/retry-policy.ts",
       "does": "Classifica a falha (rede, transitória, validação…) e calcula o próximo backoff.",
       "uses": [],
       "phase": 4,
@@ -328,13 +450,12 @@
       "phase": 4,
       "isNew": true
     },
-
     {
       "id": "SyncTransport",
       "name": "SyncTransport",
       "layer": "ports",
       "kind": "porta",
-      "file": "engine/sync-transport.ts",
+      "file": "engine/sync/sync-transport.ts",
       "does": "Como os comandos chegam à API: SingleCommandTransport (padrão) ou BatchSyncTransport.",
       "uses": [],
       "phase": 3
@@ -344,7 +465,7 @@
       "name": "OwnerScopedStore",
       "layer": "ports",
       "kind": "porta",
-      "file": "engine/owner-scope.ts",
+      "file": "engine/owner/owner-scope.ts",
       "does": "Porta para dados guardados por dono: clear(owner) apaga o que a parte guarda daquele dono. O cache de leitura a implementa na Fase 8.",
       "uses": [],
       "phase": 5,
@@ -355,7 +476,7 @@
       "name": "SyncPauseSource",
       "layer": "ports",
       "kind": "porta",
-      "file": "engine/inspection.ts",
+      "file": "engine/sync/sync-pause-source.ts",
       "does": "Fonte observável de pausa para novos envios.",
       "uses": [],
       "phase": 4,
@@ -431,7 +552,6 @@
       "uses": ["OfflineStorage"],
       "phase": 2
     },
-
     {
       "id": "OfflineQueryClient",
       "name": "OfflineQueryClient",
