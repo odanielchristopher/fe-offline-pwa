@@ -2,6 +2,8 @@
 
 - **Status:** Aceita
 - **Data:** 2026-12-23
+- **Alterada por:** [ADR-0011](./0011-descarte-de-tipo-aposentado-respeita-a-faixa.md),
+  no descarte de tipos aposentados.
 
 ## Contexto
 
