@@ -7,14 +7,15 @@ import { defaultIdGenerator } from '../shared/uuid';
 import { CommandRegistry, type CommandDefinition } from './command-registry';
 import type { EngineEvent } from './engine-events';
 import type { OfflineEngineOptions } from './engine-options';
-import { CommandDiscardedError, CommandOwnerChangedError } from './errors';
+import { CommandDiscardedError } from './errors';
 import type { EngineInspection } from './inspection';
 import { definitionVersion } from './lifecycle/command-migrator';
 import { CommandUpgrader } from './lifecycle/command-upgrader';
 import { ExpiryEvaluator } from './lifecycle/expiry-evaluator';
 import { RecordLifecycle } from './lifecycle/record-lifecycle';
 import { RetiredTypes } from './lifecycle/retired-types';
-import { OwnerScope } from './owner-scope';
+import { OwnerScope } from './owner/owner-scope';
+import { OwnerTransitions } from './owner/owner-transitions';
 import { PendingCallers } from './pending-callers';
 import { SyncEngine, type SyncSnapshot } from './sync-engine';
 import type { SyncReport } from './sync-report';
@@ -28,9 +29,7 @@ export class OfflineEngine {
   private readonly upgrader: CommandUpgrader;
   private readonly lifecycle: RecordLifecycle;
   private readonly synchronization: SyncEngine;
-  private readonly owner?: OwnerScope;
-  private ownerTransition: Promise<unknown> = Promise.resolve();
-  private switching = false;
+  private readonly owner?: OwnerTransitions;
   private readonly listeners = new ListenerSet<[EngineEvent]>();
   private readonly callers = new PendingCallers();
   private restoration?: Promise<void>;
@@ -40,13 +39,10 @@ export class OfflineEngine {
     const order = options.sync?.order ?? 'fifo';
     const retiredTypes = new RetiredTypes(options.retiredTypes);
     this.syncMode = options.sync?.mode ?? 'automatic';
-    this.owner = options.owner
-      ? new OwnerScope(options.storage, options.owner)
-      : undefined;
     this.queue = new CommandQueue(options.storage, {
       generateId: options.generateId ?? defaultIdGenerator(),
       // With an owner, no collection is open until setOwner names one.
-      ...(this.owner ? { collection: null } : {}),
+      ...(options.owner ? { collection: null } : {}),
     });
     this.registry = new CommandRegistry((type) => this.onRegistered(type), {
       retiredTypes: retiredTypes.types,
@@ -80,8 +76,7 @@ export class OfflineEngine {
       onTerminalFailure: options.onTerminalFailure,
       lifecycle: {
         restore: () => this.restore(),
-        isActive: () =>
-          !this.owner || (this.owner.current !== null && !this.switching),
+        isActive: () => this.owner?.isActive() ?? true,
         run: (operation) => this.run(operation),
         isAwaited: (id) => this.callers.has(id),
         missing: (id) => this.callers.reject(id, new CommandDiscardedError(id)),
@@ -106,6 +101,18 @@ export class OfflineEngine {
         syncError: (error) => this.emit({ type: 'syncError', error }),
       },
     });
+    this.owner = options.owner
+      ? new OwnerTransitions({
+          scope: new OwnerScope(options.storage, options.owner),
+          queue: this.queue,
+          callers: this.callers,
+          synchronization: this.synchronization,
+          run: (operation) => this.run(operation),
+          restore: () => this.restore(),
+          prepareLoaded: () => this.prepareLoaded(),
+          emit,
+        })
+      : undefined;
   }
 
   /** Registers the first definition for a command type. */
@@ -153,58 +160,7 @@ export class OfflineEngine {
    * rejects after the change, with the other commands already prepared.
    */
   setOwner(owner: string | null): Promise<void> {
-    return this.inOwnerTransition(async (scope) => {
-      if (owner !== null) OwnerScope.validate(owner);
-      await this.restore();
-      if (owner === scope.current) return;
-      this.switching = true;
-      this.synchronization.refresh();
-      try {
-        await this.switchOwner(scope, owner);
-        await this.prepareLoaded();
-      } finally {
-        // Triggers that fired during the switch found the engine inactive.
-        this.synchronization.checkExpiry();
-        this.synchronization.triggerAutomatic();
-      }
-    });
-  }
-
-  /** Waits for the current send and moves the queue to `owner`'s collection. */
-  private async switchOwner(
-    scope: OwnerScope,
-    owner: string | null,
-  ): Promise<void> {
-    try {
-      await this.synchronization.idle();
-      await this.run(async () => {
-        const previous = scope.current;
-        if (owner !== null) {
-          const last = await scope.last();
-          if (last !== undefined && last !== owner) {
-            const pendingCount = await this.queue.countStored(
-              OwnerScope.collection(last),
-            );
-            const action = await scope.decide({
-              previous: last,
-              next: owner,
-              pendingCount,
-            });
-            if (action === 'clear') await this.eraseOwner(scope, last);
-          }
-          await scope.remember(owner);
-        }
-        this.callers.rejectAll((id) => new CommandOwnerChangedError(id));
-        await this.queue.useCollection(
-          owner === null ? null : OwnerScope.collection(owner),
-        );
-        scope.current = owner;
-        this.emit({ type: 'ownerChanged', owner, previous });
-      });
-    } finally {
-      this.switching = false;
-      this.synchronization.refresh();
-    }
+    return this.owner ? this.owner.set(owner) : withoutOwnerOption();
   }
 
   /**
@@ -218,12 +174,7 @@ export class OfflineEngine {
    * queue. Ask the person before calling it: pending writes are lost.
    */
   clearOwner(owner: string): Promise<void> {
-    return this.inOwnerTransition(async (scope) => {
-      OwnerScope.validate(owner);
-      await this.restore();
-      await this.run(() => this.eraseOwner(scope, owner));
-      this.synchronization.checkExpiry();
-    });
+    return this.owner ? this.owner.clear(owner) : withoutOwnerOption();
   }
 
   /** Resolves as soon as the command is durably enqueued. */
@@ -362,7 +313,7 @@ export class OfflineEngine {
       throw new Error(`Offline command type "${type}" is retired.`);
     }
     await this.restore();
-    await this.ownerTransition;
+    await this.owner?.settled();
     return this.run(async () => {
       if (this.owner && this.owner.current === null) {
         throw new Error(
@@ -428,33 +379,6 @@ export class OfflineEngine {
     this.lifecycle.assertHandlers();
   }
 
-  /** Serializes owner changes and clears, which need the `owner` option. */
-  private inOwnerTransition(
-    operation: (scope: OwnerScope) => Promise<void>,
-  ): Promise<void> {
-    const scope = this.owner;
-    if (!scope) {
-      return Promise.reject(
-        new Error('The offline engine was created without the owner option.'),
-      );
-    }
-    const result = this.ownerTransition.then(() => operation(scope));
-    this.ownerTransition = result.catch(() => undefined);
-    return result;
-  }
-
-  /** Deletes an owner's commands and other stores. Runs in the operation queue. */
-  private async eraseOwner(scope: OwnerScope, owner: string): Promise<void> {
-    const commands = await this.queue.clearCollection(
-      OwnerScope.collection(owner),
-    );
-    for (const { id } of commands) {
-      this.callers.reject(id, new CommandDiscardedError(id));
-    }
-    await scope.clearStores(owner);
-    this.emit({ type: 'ownerCleared', owner, commands });
-  }
-
   private run<T>(operation: () => Promise<T>): Promise<T> {
     return this.operations.run(operation);
   }
@@ -462,4 +386,11 @@ export class OfflineEngine {
   private emit(event: EngineEvent): void {
     this.listeners.notify(event);
   }
+}
+
+/** Rejection of an owner method on an engine created without `owner`. */
+function withoutOwnerOption(): Promise<never> {
+  return Promise.reject(
+    new Error('The offline engine was created without the owner option.'),
+  );
 }

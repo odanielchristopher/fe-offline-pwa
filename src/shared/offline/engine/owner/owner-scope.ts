@@ -1,4 +1,4 @@
-import type { OfflineStorage } from '../storage/offline-storage';
+import type { OfflineStorage } from '../../storage/offline-storage';
 
 /**
  * Port for data the package keeps per owner and can erase.

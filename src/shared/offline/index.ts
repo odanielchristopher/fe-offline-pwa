@@ -103,7 +103,7 @@ export {
   type OwnerChange,
   type OwnerChangeAction,
   type OwnerOptions,
-} from './engine/owner-scope';
+} from './engine/owner/owner-scope';
 export type { ExpiryPolicy } from './engine/lifecycle/expiry-evaluator';
 export {
   TanStackOfflineAdapter,
