@@ -165,6 +165,7 @@
         "CommandQueue",
         "CommandRegistry",
         "CommandMigrator",
+        "ExpiryEvaluator",
         "SyncEngine",
         "ListenerSet"
       ],
@@ -204,6 +205,17 @@
       "kind": "classe pura",
       "file": "engine/command-migrator.ts",
       "does": "Converte o comando gravado até o nome e a versão declarados do tipo, em cadeia, sem gravar. Uma migração impossível vira CommandMigrationError.",
+      "uses": ["CommandRegistry"],
+      "phase": 5,
+      "isNew": true
+    },
+    {
+      "id": "ExpiryEvaluator",
+      "name": "ExpiryEvaluator",
+      "layer": "engine",
+      "kind": "classe pura",
+      "file": "engine/expiry-evaluator.ts",
+      "does": "Decide quais comandos pendentes venceram e se são descartados ou viram falha, respeitando a faixa, e informa o próximo vencimento.",
       "uses": ["CommandRegistry"],
       "phase": 5,
       "isNew": true
