@@ -36,9 +36,9 @@ tanStackOfflineAdapter.mutationOptions({
 ```
 
 O ID precisa ser único entre todos os aparelhos. O padrão é
-`crypto.randomUUID()`. Em ambientes sem essa API, passe um gerador próprio de
-UUID ao motor: o fallback atual, baseado em data e contador, não garante
-unicidade entre aparelhos.
+`crypto.randomUUID()` e, sem ele (por exemplo, fora de um contexto seguro), um
+UUID v4 gerado com `crypto.getRandomValues()`. Sem nenhum dos dois, o motor
+recusa a construção e pede `generateId`, um gerador próprio de UUID.
 
 ## O lado do servidor
 

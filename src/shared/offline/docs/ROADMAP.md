@@ -166,9 +166,8 @@ Decisões na [ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md).
   json-server (que não aceita middlewares) e um cenário Playwright que derruba
   a resposta de propósito e mostra que o reenvio não duplica;
 - **portabilidade verificada:** o núcleo compila sem os tipos do DOM, e o
-  gerador de IDs é uma escolha explícita: o padrão atual cai para data e
-  contador quando `crypto.randomUUID` não existe, e esse ID não é único entre
-  aparelhos;
+  gerador de IDs é uma escolha explícita: `crypto.randomUUID`, um UUID v4 a
+  partir de `crypto.getRandomValues` ou, sem eles, `generateId` obrigatório;
 - o módulo de campo, **Vistorias** (locais, itens de checklist e fotos), nasce
   com a fila separada por usuário.
 

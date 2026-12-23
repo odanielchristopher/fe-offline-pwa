@@ -2,6 +2,7 @@ import type { Command, FailureKind } from '../commands/command';
 import { CommandQueue, type StoredCommands } from '../commands/command-queue';
 import type { ConnectivityMonitor } from '../connectivity/connectivity-monitor';
 import { ListenerSet } from '../shared/listener-set';
+import { defaultIdGenerator } from '../shared/uuid';
 import type { OfflineStorage } from '../storage/offline-storage';
 
 import {
@@ -39,7 +40,11 @@ export type OfflineEngineOptions = {
   onTerminalFailure?: (failure: TerminalFailure) => 'retain' | 'remove';
   /** Classifies transport failures while the monitor still reports online. */
   isNetworkError?: (error: unknown) => boolean;
-  /** Defaults to crypto.randomUUID, with a time and counter fallback. */
+  /**
+   * Creates command IDs, which must be unique across devices. Defaults to
+   * `crypto.randomUUID()`, then a UUID from `crypto.getRandomValues()`;
+   * without either, construction throws and asks for this option.
+   */
   generateId?: () => string;
   /**
    * Types removed from the code and what to do with their stored commands at
@@ -132,14 +137,6 @@ type Waiter = {
   reject: (error: unknown) => void;
 };
 
-let fallbackSequence = 0;
-
-function generateId(): string {
-  return (
-    globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${++fallbackSequence}`
-  );
-}
-
 /** Persists semantic writes and exposes the synchronization lifecycle. */
 export class OfflineEngine {
   readonly queue: CommandQueue;
@@ -176,7 +173,7 @@ export class OfflineEngine {
       ? new OwnerScope(options.storage, options.owner)
       : undefined;
     this.queue = new CommandQueue(options.storage, {
-      generateId: options.generateId ?? generateId,
+      generateId: options.generateId ?? defaultIdGenerator(),
       // With an owner, no collection is open until setOwner names one.
       ...(this.owner ? { collection: null } : {}),
     });

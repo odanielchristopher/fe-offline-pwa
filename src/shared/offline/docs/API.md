@@ -49,7 +49,10 @@ de vida de um comando.
 ### `OfflineEngine`
 
 Configure armazenamento e monitor de conectividade no construtor. O gerador
-de ID usa `crypto.randomUUID()` quando disponível e aceita `generateId`.
+de ID usa `crypto.randomUUID()` e, sem ele, um UUID v4 de
+`crypto.getRandomValues()`. Sem nenhum dos dois, a construção lança um erro
+pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
+[idempotência no servidor](./IDEMPOTENCY.md).
 
 - `define({ type, execute, lane?, version?, migrate?, replaces?, expiry? })`
   registra uma definição por tipo. `execute(payload, { commandId })` recebe a identidade

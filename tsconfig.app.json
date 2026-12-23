@@ -29,5 +29,7 @@
       "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Checked by tsconfig.offline-core.json; it conflicts with the DOM types.
+  "exclude": ["src/shared/offline/shared/platform-globals.d.ts"]
 }

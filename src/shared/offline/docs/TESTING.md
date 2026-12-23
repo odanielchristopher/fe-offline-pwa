@@ -164,3 +164,7 @@ pnpm test
 pnpm test:browser
 pnpm build
 ```
+
+`pnpm typecheck` também compila o núcleo sem os tipos do DOM
+(`tsconfig.offline-core.json`). Um erro só nessa etapa indica que o núcleo
+passou a depender de uma API do navegador.

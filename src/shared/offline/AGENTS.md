@@ -34,6 +34,11 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 - **Fronteira verificada:** o ESLint (`eslint.config.js`) proíbe imports de
   bibliotecas, da aplicação e de `integrations/` nas pastas do núcleo. Ao criar
   uma pasta de núcleo nova, inclua-a na lista `files` dessa regra.
+- **Núcleo sem DOM:** `tsconfig.offline-core.json`, parte do `pnpm typecheck`,
+  compila o núcleo só com a biblioteca do ES e os globais de
+  `shared/platform-globals.d.ts` (timers, `queueMicrotask`, `console.warn` e
+  `crypto`). Um global novo ali é uma dependência nova do núcleo. Ao criar um
+  arquivo de núcleo fora das pastas listadas, inclua-o nesse `tsconfig`.
 - **Sem regras de domínio:** casos especiais de uma aplicação entram como
   estratégia ou handler da aplicação, não no mecanismo genérico.
 
@@ -48,7 +53,7 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `devtools/warning-evaluator.ts`     | Avisos derivados da inspeção, sem regras de envio próprias            |
 | `devtools/react/`                   | Painel React com Tailwind isolado (`oq:`), ver ADR-0008               |
 | `devtools/react/presentation.ts`    | Rótulos, tons, ícones e textos de cada estado                         |
-| `shared/`                           | **Núcleo:** `ListenerSet`, `MAX_TIMER_DELAY` e validação de opções    |
+| `shared/`                           | **Núcleo:** `ListenerSet`, timers, UUID, validação e globais          |
 | `connectivity/`                     | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma         |
 | `storage/`                          | Porta de registros JSON e adaptadores Memory, Web Storage e IndexedDB |
 | `commands/`                         | Fila FIFO, estados e snapshots de comandos                            |

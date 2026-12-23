@@ -89,6 +89,13 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Alterado
 
+- **Incompatível:** o gerador de IDs padrão não cai mais para data e contador,
+  que não eram únicos entre aparelhos. Sem `crypto.randomUUID`, usa um UUID v4
+  de `crypto.getRandomValues`; sem nenhum dos dois, o construtor do motor lança
+  um erro pedindo `generateId`.
+- O núcleo passa a ser verificado sem os tipos do DOM
+  (`tsconfig.offline-core.json` no `pnpm typecheck`), como base para React
+  Native.
 - **Incompatível:** `QueueSnapshot.sendingId` foi removido. Use
   `sendingIds.includes(id)`; no FIFO global a lista tem no máximo um ID.
 - **Incompatível:** `sync.simulation` virou `sync.pause`, `SyncSimulation`
