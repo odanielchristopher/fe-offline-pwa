@@ -31,5 +31,9 @@ via `TanStackOfflineAdapter`. Cada comando fica num registro do banco
   botão **Sincronizar** respeita o prazo do backoff.
 - A validação na primeira tentativa aguardada retorna ao formulário e
   libera a faixa. Conflitos e demais falhas terminais ficam na lista para
-  decisão do usuário. O json-server usa envio unitário. Lote e idempotência
-  são exercitados com um transporte de teste.
+  decisão do usuário. O json-server usa envio unitário. O lote é exercitado
+  com um transporte de teste.
+- Cada escrita envia `Idempotency-Key` com o ID do comando. A API de
+  demonstração devolve o resultado guardado quando a chave se repete, e um
+  `409` de chave em andamento é tratado como falha transitória
+  ([receita](../../shared/offline/docs/IDEMPOTENCY.md#demonstração)).

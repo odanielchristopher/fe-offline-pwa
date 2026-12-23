@@ -81,6 +81,19 @@ new TanStackConnectivityBridge(connectivity).connect();
 
 export const commandPause = import.meta.env.DEV ? new SyncPause() : undefined;
 
+/**
+ * Body of the 409 the demo API sends while another attempt with the same
+ * `Idempotency-Key` is still running (server/api.ts).
+ */
+function isIdempotencyInProgress(data: unknown): boolean {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    'error' in data &&
+    data.error === 'idempotency-key-in-progress'
+  );
+}
+
 export const offlineEngine = new OfflineEngine({
   storage: new IndexedDbStorage({
     databaseName: 'sistema-fidelizacao-commands',
@@ -104,7 +117,10 @@ export const offlineEngine = new OfflineEngine({
         : 'permanent';
     }
     if (status === 409) {
-      return 'conflict';
+      // The API is still running another attempt with the same key.
+      return isIdempotencyInProgress(error.response?.data)
+        ? 'transient'
+        : 'conflict';
     }
     if (status === 400 || status === 422) {
       return 'validation';
