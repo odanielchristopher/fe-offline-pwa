@@ -161,7 +161,13 @@
       "kind": "fachada",
       "file": "engine/offline-engine.ts",
       "does": "Entrada do motor: define, enqueue, send, sync, retry, discard, inspeção e eventos.",
-      "uses": ["CommandQueue", "CommandRegistry", "SyncEngine", "ListenerSet"],
+      "uses": [
+        "CommandQueue",
+        "CommandRegistry",
+        "CommandMigrator",
+        "SyncEngine",
+        "ListenerSet"
+      ],
       "phase": 2
     },
     {
@@ -189,6 +195,17 @@
       "does": "Decide o estado de cada comando e de cada faixa: cabeça, bloqueio, backoff, pausa ou pronto.",
       "uses": ["CommandRegistry"],
       "phase": 4,
+      "isNew": true
+    },
+    {
+      "id": "CommandMigrator",
+      "name": "CommandMigrator",
+      "layer": "engine",
+      "kind": "classe pura",
+      "file": "engine/command-migrator.ts",
+      "does": "Converte o payload gravado até a versão declarada do tipo, em cadeia, sem gravar. Uma migração impossível vira CommandMigrationError.",
+      "uses": ["CommandRegistry"],
+      "phase": 5,
       "isNew": true
     },
     {
@@ -230,7 +247,7 @@
       "layer": "engine",
       "kind": "classe",
       "file": "engine/command-registry.ts",
-      "does": "Liga cada tipo de comando ao handler e à faixa. Declarar a operação é registrá-la.",
+      "does": "Liga cada tipo de comando ao handler, à faixa e à versão do payload. Declarar a operação é registrá-la.",
       "uses": [],
       "phase": 2
     },

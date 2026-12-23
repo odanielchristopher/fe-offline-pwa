@@ -120,7 +120,7 @@
     {
       "id": 5,
       "name": "Fundamentos do registro",
-      "status": "planned",
+      "status": "doing",
       "problem": "O comando gravado não tem versão, validade nem dono, e o servidor não tem uma receita para não aplicar duas vezes o mesmo comando.",
       "items": [
         "Versão do payload e migrações por tipo",
@@ -130,6 +130,48 @@
         "Receita de idempotência no servidor, demonstrada com Playwright",
         "Núcleo compila sem os tipos do DOM; gerador de IDs explícito",
         "Nasce o módulo de campo: Vistorias"
+      ],
+      "checklist": [
+        {
+          "label": "ADR-0010: formato e ciclo de vida do registro",
+          "status": "done"
+        },
+        {
+          "label": "Versão do payload e migração",
+          "status": "done"
+        },
+        {
+          "label": "Tipos renomeados e aposentados",
+          "status": "todo"
+        },
+        {
+          "label": "Validade",
+          "status": "todo"
+        },
+        {
+          "label": "Dono da fila e limpeza",
+          "status": "todo"
+        },
+        {
+          "label": "Relatório da passagem",
+          "status": "todo"
+        },
+        {
+          "label": "Gerador de UUID e núcleo sem DOM",
+          "status": "todo"
+        },
+        {
+          "label": "Idempotência na demonstração",
+          "status": "todo"
+        },
+        {
+          "label": "Módulo Vistorias",
+          "status": "todo"
+        },
+        {
+          "label": "Documentação e revisão",
+          "status": "todo"
+        }
       ]
     },
     {

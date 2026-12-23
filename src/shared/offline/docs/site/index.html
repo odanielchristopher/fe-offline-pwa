@@ -706,7 +706,7 @@
               class="dot"
               style="background: var(--blue); width: 6px; height: 6px"
             ></span
-            >nova na Fase 4</span
+            >nova nas Fases 4 e 5</span
           >
         </div>
         <div class="cls">
@@ -875,7 +875,7 @@
               ? `<div class="rel">${ids.map((k) => `<button type="button" class="node${all[k] && all[k].isNew ? ' new' : ''}" data-c="${esc(k)}">${esc(all[k] ? all[k].name : k)}</button>`).join('')}</div>`
               : '<p style="margin:0;color:var(--muted)">Nenhuma.</p>';
           $('#detail').innerHTML =
-            `<h3>${esc(c.name)}</h3><div class="meta"><span class="chip">${esc(c.kind)}</span><span class="chip">${esc(layer.label)}</span><span class="chip">Fase ${c.phase}</span>${c.isNew ? '<span class="chip" style="border-color:rgba(96,165,250,.6);color:#BFDBFE">Nova na Fase 4</span>' : ''}</div><p>${esc(c.does)}</p><div class="file"><code>${esc(c.file)}</code><button type="button" class="chip" data-copy="${esc(c.file)}">Copiar</button></div><h4>Usa</h4>${rel(c.uses)}<h4>É usada por</h4>${rel(by)}`;
+            `<h3>${esc(c.name)}</h3><div class="meta"><span class="chip">${esc(c.kind)}</span><span class="chip">${esc(layer.label)}</span><span class="chip">Fase ${c.phase}</span>${c.isNew ? `<span class="chip" style="border-color:rgba(96,165,250,.6);color:#BFDBFE">Nova na Fase ${c.phase}</span>` : ''}</div><p>${esc(c.does)}</p><div class="file"><code>${esc(c.file)}</code><button type="button" class="chip" data-copy="${esc(c.file)}">Copiar</button></div><h4>Usa</h4>${rel(c.uses)}<h4>É usada por</h4>${rel(by)}`;
           drawLinks();
         }
         function center(el, box) {
