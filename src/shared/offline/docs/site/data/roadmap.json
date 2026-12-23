@@ -158,7 +158,7 @@
         },
         {
           "label": "Gerador de UUID e núcleo sem DOM",
-          "status": "todo"
+          "status": "done"
         },
         {
           "label": "Idempotência na demonstração",
