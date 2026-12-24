@@ -2,7 +2,7 @@ import type { EngineEvent } from '../engine-events';
 import { CommandDiscardedError } from '../errors';
 import type { PendingCallers } from '../pending-callers';
 
-import type { SyncLifecycle } from './sync-engine';
+import type { SyncLifecycle } from './sync-types';
 
 /** The sync engine callbacks that report what happened to each command. */
 export type SyncOutcomeCallbacks = Pick<

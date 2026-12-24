@@ -119,7 +119,7 @@ export type {
   SyncOptions,
   SyncSnapshot,
   TerminalFailure,
-} from './engine/sync/sync-engine';
+} from './engine/sync/sync-types';
 export {
   BatchSyncTransport,
   SingleCommandTransport,

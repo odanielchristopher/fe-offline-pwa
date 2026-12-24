@@ -17,9 +17,10 @@ import { RetiredTypes } from './lifecycle/retired-types';
 import { OwnerScope } from './owner/owner-scope';
 import { OwnerTransitions } from './owner/owner-transitions';
 import { PendingCallers } from './pending-callers';
-import { SyncEngine, type SyncSnapshot } from './sync/sync-engine';
+import { SyncEngine } from './sync/sync-engine';
 import { SyncOutcomes } from './sync/sync-outcomes';
 import type { SyncReport } from './sync/sync-report';
+import type { SyncSnapshot } from './sync/sync-types';
 
 /** Persists semantic writes and exposes the synchronization lifecycle. */
 export class OfflineEngine {

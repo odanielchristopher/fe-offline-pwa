@@ -4,7 +4,7 @@ import type { OfflineStorage } from '../storage/offline-storage';
 
 import type { ExpiryPolicy } from './lifecycle/expiry-evaluator';
 import type { OwnerOptions } from './owner/owner-scope';
-import type { SyncOptions, TerminalFailure } from './sync/sync-engine';
+import type { SyncOptions, TerminalFailure } from './sync/sync-types';
 
 /** Storage, connectivity and policies used by an engine. */
 export type OfflineEngineOptions = {
