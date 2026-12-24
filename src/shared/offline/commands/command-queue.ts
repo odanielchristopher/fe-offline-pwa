@@ -1,9 +1,9 @@
-import { ListenerSet, rethrowAsync } from '../shared/listener-set';
+import { rethrowAsync } from '../shared/listener-set';
 import { SerialOperations } from '../shared/serial-operations';
 import {
   serializeRecord,
-  type StorageDurability,
   type OfflineStorage,
+  type StorageDurability,
 } from '../storage/offline-storage';
 
 import type {
@@ -12,6 +12,15 @@ import type {
   CommandPatch,
   QueueSnapshot,
 } from './command';
+import {
+  applyPatch,
+  createCommand,
+  encodePayload,
+  rewriteCommand,
+  type CommandRewrite,
+} from './command-records';
+import { CommandStore } from './command-store';
+import { QueueState } from './queue-state';
 
 /** Collection and identifier generator used to store commands. */
 export type CommandQueueOptions = {
@@ -34,10 +43,6 @@ export type EnqueueOptions<P> = {
   lane?: (payload: P, id: string) => string;
 };
 
-type CommandListener = (event: CommandEvent) => void;
-const bySequence = (left: Command, right: Command) =>
-  left.sequence - right.sequence;
-
 /**
  * Owns durable commands, their FIFO order, and notifications for observers.
  *
@@ -46,25 +51,19 @@ const bySequence = (left: Command, right: Command) =>
  * succeeds. Sending and handler availability are in-memory state.
  */
 export class CommandQueue {
-  private readonly storage: OfflineStorage;
-  private collection: string | null;
-  private readonly generateId: () => string;
-  private readonly listeners = new ListenerSet<[CommandEvent]>((error) =>
+  private readonly store: CommandStore;
+  private readonly state = new QueueState((error) =>
     this.reportListenerError(error),
   );
-  private nextSequence = 1;
+  private readonly generateId: () => string;
   private readonly operations = new SerialOperations();
-  private snapshot: QueueSnapshot = {
-    commands: [],
-    sendingIds: [],
-    waitingForHandler: [],
-  };
-  private canHandle: (command: Command) => boolean = () => true;
+  private nextSequence = 1;
 
   constructor(storage: OfflineStorage, options: CommandQueueOptions) {
-    this.storage = storage;
-    this.collection =
-      options.collection === undefined ? 'commands' : options.collection;
+    this.store = new CommandStore(
+      storage,
+      options.collection === undefined ? 'commands' : options.collection,
+    );
     this.generateId = options.generateId;
   }
 
@@ -82,16 +81,14 @@ export class CommandQueue {
    */
   useCollection(collection: string | null): Promise<void> {
     return this.run(async () => {
-      this.collection = collection;
+      this.store.use(collection);
       await this.load();
     });
   }
 
   /** Counts the records stored in a collection. @internal */
   countStored(collection: string): Promise<number> {
-    return this.run(
-      async () => (await this.storage.list<Command>(collection)).length,
-    );
+    return this.run(() => this.store.count(collection));
   }
 
   /**
@@ -100,13 +97,8 @@ export class CommandQueue {
    */
   clearCollection(collection: string): Promise<readonly Command[]> {
     return this.run(async () => {
-      const commands = await this.storage.list<Command>(collection);
-      for (const { id } of commands) {
-        await this.storage.delete(collection, id);
-      }
-      if (collection === this.collection) {
-        this.publish([], [], { type: 'restored', commands: [] });
-      }
+      const commands = await this.store.clear(collection);
+      if (collection === this.store.collection) this.state.restore([]);
       return commands;
     });
   }
@@ -122,36 +114,27 @@ export class CommandQueue {
     payload: P,
     options: EnqueueOptions<P> = {},
   ): Promise<Command<P>> {
-    const encodedPayload = serializeRecord({ payload });
+    const encodedPayload = encodePayload(payload);
 
     return this.run(async () => {
-      const collection = this.current();
-      const id = this.generateId();
-      const storedPayload = JSON.parse(encodedPayload).payload as P;
-      const lane = options.lane?.(storedPayload, id);
-      const command: Command<P> = {
-        id,
-        type,
-        payload: storedPayload,
-        ...(lane === undefined ? {} : { lane }),
-        status: 'pending',
-        attempts: 0,
-        createdAt: Date.now(),
+      // Without a collection, rejects before spending an ID.
+      this.store.current();
+      const command = createCommand<P>(type, encodedPayload, {
+        id: this.generateId(),
         sequence: this.nextSequence,
-        version: options.version ?? 1,
-      };
+        createdAt: Date.now(),
+        version: options.version,
+        lane: options.lane,
+      });
       if (
         this.get(command.id) ||
-        (await this.storage.get(collection, command.id)) !== undefined
+        (await this.store.get(command.id)) !== undefined
       ) {
         throw new Error(`Duplicate offline command id "${command.id}".`);
       }
-      await this.storage.set(collection, command.id, command);
+      await this.store.set(command);
       this.nextSequence += 1;
-      this.publish([...this.list(), command], this.snapshot.sendingIds, {
-        type: 'enqueued',
-        command,
-      });
+      this.state.add(command);
       return command;
     });
   }
@@ -159,48 +142,32 @@ export class CommandQueue {
   /** Reads the persistent collection in sequence order, without restoring the queue. */
   inspectStored(): Promise<StoredCommands> {
     return this.run(async () => ({
-      collection: this.collection,
-      durability: this.storage.durability,
-      commands:
-        this.collection === null
-          ? []
-          : (await this.storage.list<Command>(this.collection)).sort(
-              bySequence,
-            ),
+      collection: this.store.collection,
+      durability: this.store.durability,
+      commands: await this.store.list(),
     }));
   }
 
   /** Reads the adapter's declared durability without accessing storage. */
   getDurability(): StorageDurability {
-    return this.storage.durability;
+    return this.store.durability;
   }
 
   /** Lists commands in ascending persisted sequence. Treat the values as read-only. */
   list(): readonly Command[] {
-    return this.snapshot.commands;
+    return this.state.list();
   }
 
   /** Reads a command from the current snapshot. */
   get(id: string): Command | undefined {
-    return this.list().find((command) => command.id === id);
+    return this.state.get(id);
   }
 
   /** Updates a stored command if it still exists in the queue. */
   update(id: string, patch: CommandPatch): Promise<void> {
     return this.run(async () => {
       const current = this.get(id);
-      if (!current) {
-        return;
-      }
-      const command = { ...current, ...patch };
-      if (command.lastError === undefined) {
-        delete command.lastError;
-      }
-      if (command.nextAttemptAt === undefined) {
-        delete command.nextAttemptAt;
-      }
-      await this.storage.set(this.current(), id, command);
-      this.replace(command);
+      if (current) await this.save(applyPatch(current, patch));
     });
   }
 
@@ -209,8 +176,8 @@ export class CommandQueue {
     return this.run(async () => {
       const command = this.get(id);
       if (command) {
-        await this.storage.delete(this.current(), id);
-        this.removeFromSnapshot(command);
+        await this.store.delete(id);
+        this.state.remove(command);
       }
     });
   }
@@ -222,13 +189,7 @@ export class CommandQueue {
 
   /** Marks all commands in the current transport request. @internal */
   setSendingIds(ids: readonly string[]): void {
-    const current = this.snapshot.sendingIds;
-    if (
-      ids.length !== current.length ||
-      ids.some((id, index) => id !== current[index])
-    ) {
-      this.publish(this.list(), ids, { type: 'sending', id: ids[0] ?? null });
-    }
+    this.state.setSendingIds(ids);
   }
 
   /** Persists a lane for a record created before lane selection was available. @internal */
@@ -236,9 +197,7 @@ export class CommandQueue {
     return this.run(async () => {
       const current = this.get(id);
       if (current && current.lane === undefined) {
-        const command = { ...current, lane };
-        await this.storage.set(this.current(), id, command);
-        this.replace(command);
+        await this.save({ ...current, lane });
       }
     });
   }
@@ -251,53 +210,34 @@ export class CommandQueue {
    * longer exists, or already has this type and a version at or above
    * `version`. @internal
    */
-  rewrite(
-    id: string,
-    changes: { type: string; payload: unknown; version: number },
-  ): Promise<void> {
+  rewrite(id: string, changes: CommandRewrite): Promise<void> {
     return this.run(async () => {
       const current = this.get(id);
-      if (
-        current &&
-        (current.type !== changes.type ||
-          (current.version ?? 1) < changes.version)
-      ) {
-        const command = {
-          ...current,
-          type: changes.type,
-          payload: JSON.parse(serializeRecord(changes.payload)) as unknown,
-          version: changes.version,
-        };
-        await this.storage.set(this.current(), id, command);
-        this.replace(command);
-      }
+      const command = current && rewriteCommand(current, changes);
+      if (command) await this.save(command);
     });
   }
 
   /** Observes changes. Returns a function that unsubscribes the listener. */
-  subscribe = (listener: CommandListener): (() => void) => {
-    return this.listeners.add(listener);
-  };
+  subscribe = (listener: (event: CommandEvent) => void): (() => void) =>
+    this.state.subscribe(listener);
 
   /** Returns the same object until the queue publishes a change. */
-  getSnapshot = (): QueueSnapshot => this.snapshot;
+  getSnapshot = (): QueueSnapshot => this.state.getSnapshot();
 
   /** Re-reads a record before dispatch and reflects changes made in storage. @internal */
   refresh(id: string): Promise<Command | undefined> {
     return this.run(async () => {
-      const stored =
-        this.collection === null
-          ? undefined
-          : await this.storage.get<Command>(this.collection, id);
+      const stored = await this.store.get(id);
       const current = this.get(id);
       if (current && !stored) {
-        this.removeFromSnapshot(current);
+        this.state.remove(current);
       } else if (
         stored &&
         current &&
         serializeRecord(stored) !== serializeRecord(current)
       ) {
-        this.replace(stored);
+        this.state.replace(stored);
       }
       return stored;
     });
@@ -305,18 +245,7 @@ export class CommandQueue {
 
   /** Updates the derived view when the engine's registry changes. @internal */
   refreshHandlers(canHandle: (command: Command) => boolean): void {
-    this.canHandle = canHandle;
-    const waitingForHandler = this.getWaiting(this.list());
-    const current = this.snapshot.waitingForHandler;
-    if (
-      waitingForHandler.length !== current.length ||
-      waitingForHandler.some((command, index) => command !== current[index])
-    ) {
-      this.publish(this.list(), this.snapshot.sendingIds, {
-        type: 'handlersChanged',
-        waitingForHandler,
-      });
-    }
+    this.state.setCanHandle(canHandle);
   }
 
   /**
@@ -327,64 +256,19 @@ export class CommandQueue {
     rethrowAsync(error);
   }
 
-  /** The collection of the records in the snapshot, which needs one. */
-  private current(): string {
-    if (this.collection === null) {
-      throw new Error('The offline command queue has no collection.');
-    }
-    return this.collection;
+  private async load(): Promise<void> {
+    const commands = await this.store.list();
+    this.nextSequence = (commands.at(-1)?.sequence ?? 0) + 1;
+    this.state.restore(commands);
   }
 
-  private async load(): Promise<void> {
-    const commands =
-      this.collection === null
-        ? []
-        : (await this.storage.list<Command>(this.collection)).sort(bySequence);
-    this.nextSequence = (commands.at(-1)?.sequence ?? 0) + 1;
-    this.publish(commands, [], { type: 'restored', commands });
+  /** Stores a changed command, then publishes it. */
+  private async save(command: Command): Promise<void> {
+    await this.store.set(command);
+    this.state.replace(command);
   }
 
   private run<T>(operation: () => Promise<T>): Promise<T> {
     return this.operations.run(operation);
-  }
-
-  private replace(command: Command): void {
-    const commands = this.list().map((previous) =>
-      previous.id === command.id ? command : previous,
-    );
-    this.publish(commands, this.snapshot.sendingIds, {
-      type: 'updated',
-      command,
-    });
-  }
-
-  private removeFromSnapshot(command: Command): void {
-    const sendingIds = this.snapshot.sendingIds.filter(
-      (id) => id !== command.id,
-    );
-    this.publish(
-      this.list().filter(({ id }) => id !== command.id),
-      sendingIds,
-      { type: 'removed', command },
-    );
-  }
-
-  private getWaiting(commands: readonly Command[]): readonly Command[] {
-    return commands.filter(
-      (command) => command.status === 'pending' && !this.canHandle(command),
-    );
-  }
-
-  private publish(
-    commands: readonly Command[],
-    sendingIds: readonly string[],
-    event: CommandEvent,
-  ): void {
-    this.snapshot = {
-      commands,
-      sendingIds,
-      waitingForHandler: this.getWaiting(commands),
-    };
-    this.listeners.notify(event);
   }
 }

@@ -1,0 +1,86 @@
+import { serializeRecord } from '../storage/offline-storage';
+
+import type { Command, CommandPatch } from './command';
+
+/** Identity, order and format of a new command. */
+export type NewCommandFields<P> = Readonly<{
+  id: string;
+  sequence: number;
+  createdAt: number;
+  /** Payload format version. Defaults to 1. */
+  version?: number;
+  lane?: (payload: P, id: string) => string;
+}>;
+
+/** Format and payload that replace a stored command's own. */
+export type CommandRewrite = Readonly<{
+  type: string;
+  payload: unknown;
+  version: number;
+}>;
+
+/**
+ * Serializes a payload as it will be stored.
+ *
+ * @remarks
+ * Called when the command is requested, so later changes to the caller's
+ * object do not reach the queue, and a payload that is not JSON rejects early.
+ */
+export function encodePayload(payload: unknown): string {
+  return serializeRecord({ payload });
+}
+
+/** Builds a pending command from a payload encoded by {@link encodePayload}. */
+export function createCommand<P>(
+  type: string,
+  encodedPayload: string,
+  fields: NewCommandFields<P>,
+): Command<P> {
+  const payload = (JSON.parse(encodedPayload) as { payload: P }).payload;
+  const lane = fields.lane?.(payload, fields.id);
+  return {
+    id: fields.id,
+    type,
+    payload,
+    ...(lane === undefined ? {} : { lane }),
+    status: 'pending',
+    attempts: 0,
+    createdAt: fields.createdAt,
+    sequence: fields.sequence,
+    version: fields.version ?? 1,
+  };
+}
+
+/** Applies a patch, leaving out the optional fields it clears. */
+export function applyPatch(command: Command, patch: CommandPatch): Command {
+  const patched = { ...command, ...patch };
+  if (patched.lastError === undefined) {
+    delete patched.lastError;
+  }
+  if (patched.nextAttemptAt === undefined) {
+    delete patched.nextAttemptAt;
+  }
+  return patched;
+}
+
+/**
+ * The command with a new type, payload and version, keeping its identity, or
+ * `undefined` when it already has this type and a version at or above it.
+ */
+export function rewriteCommand(
+  command: Command,
+  changes: CommandRewrite,
+): Command | undefined {
+  if (
+    command.type === changes.type &&
+    (command.version ?? 1) >= changes.version
+  ) {
+    return undefined;
+  }
+  return {
+    ...command,
+    type: changes.type,
+    payload: JSON.parse(serializeRecord(changes.payload)) as unknown,
+    version: changes.version,
+  };
+}
