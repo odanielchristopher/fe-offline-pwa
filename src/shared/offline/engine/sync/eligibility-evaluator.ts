@@ -26,7 +26,8 @@ export type Eligibility = ReadyHeads &
     lanes: readonly InspectedLane[];
   }>;
 
-type Input = Readonly<{
+/** What eligibility reads: the queue, the dispatch gate and the clock. */
+export type EligibilityInput = Readonly<{
   queue: Pick<QueueSnapshot, 'commands' | 'sendingIds'>;
   gate: DispatchGate | undefined;
   now: number;
@@ -50,18 +51,18 @@ export class EligibilityEvaluator {
   }
 
   /** Lists the heads ready to send, skipping followers. */
-  readyHeads(input: Input): ReadyHeads {
+  readyHeads(input: EligibilityInput): ReadyHeads {
     if (input.gate) return { ready: [], nextAttemptAt: null };
     const { ready, nextAttemptAt } = this.evaluate(input, false);
     return { ready, nextAttemptAt };
   }
 
   /** Evaluates every command, including the followers of each lane. */
-  inspect(input: Input): Eligibility {
+  inspect(input: EligibilityInput): Eligibility {
     return this.evaluate(input, true);
   }
 
-  private evaluate(input: Input, detailed: boolean): Eligibility {
+  private evaluate(input: EligibilityInput, detailed: boolean): Eligibility {
     const { queue, gate, now } = input;
     const ready: Command[] = [];
     const commands: InspectedCommand[] = [];

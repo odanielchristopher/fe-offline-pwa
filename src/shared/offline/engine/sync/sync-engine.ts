@@ -1,16 +1,13 @@
 import type { Command, FailureKind } from '../../commands/command';
 import type { CommandQueue } from '../../commands/command-queue';
 import type { ConnectivityMonitor } from '../../connectivity/connectivity-monitor';
-import { ListenerSet } from '../../shared/listener-set';
 import type { CommandRegistry } from '../command-registry';
 import type { EngineInspection } from '../inspection';
 
 import { CommandSettler } from './command-settler';
-import {
-  EligibilityEvaluator,
-  type DispatchGate,
-} from './eligibility-evaluator';
+import { EligibilityEvaluator } from './eligibility-evaluator';
 import { RetryPolicy } from './retry-policy';
+import { SyncReadiness } from './sync-readiness';
 import { SyncReportBuilder, type SyncReport } from './sync-report';
 import { SyncScheduler } from './sync-scheduler';
 import type { SyncDispatch } from './sync-transport';
@@ -48,13 +45,7 @@ export class SyncEngine {
   private readonly settler: CommandSettler;
   private readonly scheduler: SyncScheduler;
   private readonly eligibility: EligibilityEvaluator;
-  private readonly listeners = new ListenerSet();
-  private snapshot: SyncSnapshot = {
-    isSyncing: false,
-    readyCount: 0,
-    nextAttemptAt: null,
-    canDispatch: false,
-  };
+  private readonly readiness: SyncReadiness;
   private active?: Promise<SyncReport>;
   private report?: SyncReportBuilder;
   private target?: string;
@@ -87,6 +78,14 @@ export class SyncEngine {
       intervalMs: sync.intervalMs,
     });
     this.eligibility = new EligibilityEvaluator(deps.registry, sync.order);
+    this.readiness = new SyncReadiness({
+      queue: deps.queue,
+      connectivity: deps.connectivity,
+      pause: sync.pause,
+      eligibility: this.eligibility,
+      isRunning: () =>
+        this.started && !this.disposed && deps.lifecycle.isActive(),
+    });
   }
 
   start(): void {
@@ -123,10 +122,10 @@ export class SyncEngine {
       .catch(this.deps.lifecycle.syncError);
   }
 
-  getSnapshot = (): SyncSnapshot => this.snapshot;
+  getSnapshot = (): SyncSnapshot => this.readiness.getSnapshot();
 
   subscribe = (listener: () => void): (() => void) =>
-    this.listeners.add(listener);
+    this.readiness.subscribe(listener);
 
   triggerAutomatic(): void {
     if (this.mode === 'automatic') {
@@ -135,7 +134,11 @@ export class SyncEngine {
   }
 
   trigger(target?: string): void {
-    if (this.started && !this.disposed && this.snapshot.readyCount > 0) {
+    if (
+      this.started &&
+      !this.disposed &&
+      this.readiness.getSnapshot().readyCount > 0
+    ) {
       void this.requestSync(target).catch(this.deps.lifecycle.syncError);
     }
   }
@@ -203,13 +206,15 @@ export class SyncEngine {
   }
 
   inspect(): EngineInspection {
-    const { commands, lanes } = this.eligibility.inspect(this.input());
+    const { commands, lanes } = this.eligibility.inspect(
+      this.readiness.input(),
+    );
     return {
       order: this.eligibility.order,
       mode: this.mode,
       connectivity: this.deps.connectivity.getStatus(),
-      paused: this.isPaused(),
-      isSyncing: this.snapshot.isSyncing,
+      paused: this.readiness.isPaused(),
+      isSyncing: this.readiness.getSnapshot().isSyncing,
       commands,
       lanes,
     };
@@ -224,51 +229,14 @@ export class SyncEngine {
     };
   }
 
-  private isPaused(): boolean {
-    return this.deps.sync?.pause?.getSnapshot() ?? false;
-  }
-
-  private gate(): DispatchGate | undefined {
-    if (!this.deps.connectivity.isOnline()) return { state: 'offline' };
-    if (this.isPaused()) return { state: 'paused' };
-    if (!this.started || this.disposed || !this.deps.lifecycle.isActive()) {
-      return { state: 'inactive' };
-    }
-  }
-
-  private input() {
-    return {
-      queue: this.deps.queue.getSnapshot(),
-      gate: this.gate(),
-      now: Date.now(),
-    };
-  }
-
   /** Recomputes readiness after an input the scheduler does not observe changed. */
   refresh(): void {
-    const input = this.input();
-    const { ready, nextAttemptAt } = this.eligibility.readyHeads(input);
-    const next: SyncSnapshot = {
-      readyCount: ready.length,
-      nextAttemptAt,
-      isSyncing: this.active !== undefined,
-      canDispatch: input.gate === undefined,
-    };
-    const previous = this.snapshot;
-    if (
-      previous.readyCount !== next.readyCount ||
-      previous.nextAttemptAt !== next.nextAttemptAt ||
-      previous.isSyncing !== next.isSyncing ||
-      previous.canDispatch !== next.canDispatch
-    ) {
-      this.snapshot = next;
-      this.listeners.notify();
-    }
+    const nextAttemptAt = this.readiness.refresh(this.active !== undefined);
     this.scheduler.scheduleWakeup(nextAttemptAt);
   }
 
   private async drain(): Promise<void> {
-    while (!this.gate()) {
+    while (!this.readiness.gate()) {
       const items = await this.deps.lifecycle.run(() => this.prepareDispatch());
       if (items.length === 0) {
         return;
@@ -304,7 +272,7 @@ export class SyncEngine {
     while (true) {
       const target = this.target;
       const candidates = this.eligibility
-        .readyHeads(this.input())
+        .readyHeads(this.readiness.input())
         .ready.filter(
           (command) => target === undefined || command.id === target,
         )
