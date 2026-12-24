@@ -5,6 +5,7 @@ import { ListenerSet } from '../../shared/listener-set';
 import type { CommandRegistry } from '../command-registry';
 import type { EngineInspection } from '../inspection';
 
+import { CommandSettler } from './command-settler';
 import {
   EligibilityEvaluator,
   type DispatchGate,
@@ -19,10 +20,7 @@ import type {
   SyncSnapshot,
   TerminalFailure,
 } from './sync-types';
-import {
-  TransportDispatcher,
-  type DispatchOutcome,
-} from './transport-dispatcher';
+import { TransportDispatcher } from './transport-dispatcher';
 
 type Dependencies = {
   queue: CommandQueue;
@@ -47,7 +45,7 @@ export class SyncEngine {
   private readonly deps: Dependencies;
   private readonly mode: 'automatic' | 'manual';
   private readonly dispatcher: TransportDispatcher;
-  private readonly retry: RetryPolicy;
+  private readonly settler: CommandSettler;
   private readonly scheduler: SyncScheduler;
   private readonly eligibility: EligibilityEvaluator;
   private readonly listeners = new ListenerSet();
@@ -69,11 +67,16 @@ export class SyncEngine {
     const sync = deps.sync ?? {};
     this.mode = sync.mode ?? 'automatic';
     this.dispatcher = new TransportDispatcher(sync.transport);
-    this.retry = new RetryPolicy({
-      connectivity: deps.connectivity,
-      retry: sync.retry,
-      classifyError: deps.classifyError,
-      isNetworkError: deps.isNetworkError,
+    this.settler = new CommandSettler({
+      queue: deps.queue,
+      retry: new RetryPolicy({
+        connectivity: deps.connectivity,
+        retry: sync.retry,
+        classifyError: deps.classifyError,
+        isNetworkError: deps.isNetworkError,
+      }),
+      lifecycle: deps.lifecycle,
+      onTerminalFailure: deps.onTerminalFailure,
     });
     this.scheduler = new SyncScheduler({
       queue: deps.queue,
@@ -282,7 +285,11 @@ export class SyncEngine {
               this.deps.lifecycle.missing(item.command.id);
               continue;
             }
-            await this.settle(item.command, outcomes[index]);
+            await this.settler.settle(
+              item.command,
+              outcomes[index],
+              this.report,
+            );
           }
         });
       } finally {
@@ -318,61 +325,5 @@ export class SyncEngine {
         refreshed.add(id);
       }
     }
-  }
-
-  private async settle(
-    command: Command,
-    outcome: DispatchOutcome,
-  ): Promise<void> {
-    const { queue, lifecycle, onTerminalFailure } = this.deps;
-    if (outcome.status === 'success') {
-      await queue.remove(command.id);
-      this.report?.completed(command.id);
-      lifecycle.completed(command, outcome.result);
-      return;
-    }
-
-    const { error } = outcome;
-    const kind = outcome.kind ?? this.retry.classify(error, command);
-    const { attempts, retryAttempts, lastError, nextAttemptAt } =
-      this.retry.decide(command, error, kind, Date.now());
-    const attempted = { ...command, attempts, retryAttempts, lastError };
-    if (nextAttemptAt !== undefined) {
-      await queue.update(command.id, {
-        attempts,
-        retryAttempts,
-        lastError,
-        nextAttemptAt,
-      });
-      this.report?.retryScheduled(command.id);
-      lifecycle.deferred({ ...attempted, nextAttemptAt }, error);
-      return;
-    }
-
-    const failed: Command = {
-      ...attempted,
-      status: 'failed',
-      nextAttemptAt: undefined,
-    };
-    if (
-      onTerminalFailure?.({
-        command: failed,
-        kind,
-        error,
-        awaited: lifecycle.isAwaited(command.id),
-      }) === 'remove'
-    ) {
-      await queue.remove(command.id);
-    } else {
-      await queue.update(command.id, {
-        status: 'failed',
-        attempts,
-        retryAttempts,
-        lastError,
-        nextAttemptAt: undefined,
-      });
-    }
-    this.report?.failed(command.id, kind);
-    lifecycle.failed(failed, error);
   }
 }
