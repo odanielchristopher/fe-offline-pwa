@@ -435,9 +435,31 @@
       "layer": "engine",
       "kind": "classe",
       "file": "commands/command-queue.ts",
-      "does": "Grava antes de confirmar, mantém a ordem por sequência e publica cada mudança.",
-      "uses": ["OfflineStorage", "ListenerSet"],
+      "does": "Fachada da fila: grava antes de confirmar, mantém a ordem por sequência e publica cada mudança depois da gravação.",
+      "uses": ["CommandStore", "QueueState", "SerialOperations"],
       "phase": 2
+    },
+    {
+      "id": "QueueState",
+      "name": "QueueState",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "commands/queue-state.ts",
+      "does": "Snapshot imutável da fila: comandos, envios em curso e quem espera handler. Notifica os ouvintes sem fazer I/O.",
+      "uses": ["ListenerSet"],
+      "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "CommandStore",
+      "name": "CommandStore",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "commands/command-store.ts",
+      "does": "Lê e grava os comandos de uma coleção do armazenamento por vez; sem coleção, a leitura volta vazia e a gravação rejeita.",
+      "uses": ["OfflineStorage"],
+      "phase": 6,
+      "isNew": true
     },
     {
       "id": "ListenerSet",

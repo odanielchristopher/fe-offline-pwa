@@ -128,6 +128,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   reúne `OwnerScope` e `OwnerTransitions`; `engine/sync/` reúne a passagem de
   envio. `SerialOperations` (`shared/`) serializa as operações do motor e as
   trocas de dono.
+- `CommandQueue` virou uma fachada com a mesma API: `CommandStore` lê e grava
+  a coleção, `QueueState` publica o snapshot e funções puras em
+  `command-records.ts` montam, corrigem e regravam os registros. As operações
+  da fila também passam por `SerialOperations`.
 
 - Criação e edição de Usuários aguardam o servidor pelo motor de comandos.
   A exclusão confirma a gravação local. Empresas conserva a fila v1.

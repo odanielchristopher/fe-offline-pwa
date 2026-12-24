@@ -24,7 +24,7 @@ Usuários -> TanStackOfflineAdapter -> OfflineEngine (fachada: monta as peças e
         CommandRegistry  Connectivity +  SyncTransport -> API
                          SyncPauseSource
                                           |
-                               CommandQueue -> OfflineStorage
+              CommandQueue (QueueState + CommandStore) -> OfflineStorage
 ```
 
 `OfflineEngine` é a fachada: monta as peças no construtor e repassa cada
@@ -38,6 +38,11 @@ se cruzam. As pastas separam as responsabilidades:
 - `owner/` troca e limpa o dono da fila, uma transição por vez;
 - `sync/` faz uma passagem de envio e transforma o resultado em chamadores
   liquidados e eventos (`SyncOutcomes`).
+
+`CommandQueue` também é uma fachada. `CommandStore` lê e grava a coleção atual
+no `OfflineStorage`, `QueueState` publica o snapshot que telas e motor observam
+e funções puras em `command-records.ts` montam, corrigem e regravam cada
+registro. A fila só publica uma mudança depois que a gravação termina.
 
 Cada peça do `SyncEngine` tem uma responsabilidade. `EligibilityEvaluator` é
 puro e decide a elegibilidade de cada comando, tanto para enviar quanto para

@@ -56,7 +56,10 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `shared/`                              | **Núcleo:** `ListenerSet`, `SerialOperations`, timers, UUID e globais |
 | `connectivity/`                        | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma         |
 | `storage/`                             | Porta de registros JSON e adaptadores Memory, Web Storage e IndexedDB |
-| `commands/`                            | Fila FIFO, estados e snapshots de comandos                            |
+| `commands/command-queue.ts`            | Fachada da fila: grava pelo store e só então publica o estado         |
+| `commands/queue-state.ts`              | Snapshot imutável, envios em curso, espera por handler e ouvintes     |
+| `commands/command-store.ts`            | Leitura e gravação de uma coleção do `OfflineStorage`                 |
+| `commands/command-records.ts`          | Funções puras que montam, corrigem e regravam o registro              |
 | `engine/offline-engine.ts`             | Fachada: monta as peças e expõe a API pública do motor                |
 | `engine/command-writer.ts`             | `enqueue` e `send`: grava o comando e dispara o sync                  |
 | `engine/pending-callers.ts`            | Quem chamou `send()` e espera o resultado, por ID                     |
