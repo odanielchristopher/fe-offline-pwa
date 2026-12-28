@@ -49,7 +49,11 @@ puro e decide a elegibilidade de cada comando, tanto para enviar quanto para
 a inspeção, então as duas nunca divergem. `SyncScheduler` assina fila,
 conectividade e pausa e acorda o motor no fim do backoff. `TransportDispatcher`
 chama o transporte e exige um resultado por ID. `RetryPolicy` classifica o
-erro e decide entre nova tentativa e falha terminal.
+erro e decide entre nova tentativa e falha terminal. `CommandSettler` aplica
+cada resultado ao comando: remove, agenda o reenvio ou guarda a falha
+terminal. `SyncReadiness` diz se um envio pode sair agora e publica o
+`SyncSnapshot` que a interface lê. O próprio `SyncEngine` coordena a passagem:
+junta pedidos, respeita o alvo e despacha em rodadas.
 
 `OfflineEngine` também mantém um `CommandRegistry` interno. Declarar a
 mutation registra sua função de execução. `useCommands` observa o snapshot de

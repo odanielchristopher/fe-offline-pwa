@@ -72,6 +72,9 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `engine/sync/`                         | Uma passagem de envio e as peças que ela usa                          |
 | `engine/sync/sync-engine.ts`           | Orquestra uma passagem: selecionar, despachar, liquidar               |
 | `engine/sync/sync-outcomes.ts`         | Resultados da passagem viram chamadores liquidados e eventos          |
+| `engine/sync/sync-types.ts`            | Opções, snapshot e callbacks públicos da sincronização                |
+| `engine/sync/sync-readiness.ts`        | Gate de envio e snapshot de prontidão, publicado só quando muda       |
+| `engine/sync/command-settler.ts`       | Aplica o resultado: remove, agenda reenvio ou guarda a falha          |
 | `engine/sync/eligibility-evaluator.ts` | Elegibilidade de cada comando, para envio e para inspeção             |
 | `engine/sync/sync-scheduler.ts`        | Gatilhos: fila, conexão, pausa, intervalo e fim do backoff            |
 | `engine/sync/transport-dispatcher.ts`  | Chama o transporte e exige um resultado por ID                        |

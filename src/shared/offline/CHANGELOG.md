@@ -132,6 +132,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   a coleção, `QueueState` publica o snapshot e funções puras em
   `command-records.ts` montam, corrigem e regravam os registros. As operações
   da fila também passam por `SerialOperations`.
+- `SyncEngine` delegou a liquidação de cada resultado a `CommandSettler` e a
+  prontidão (gate e `SyncSnapshot`) a `SyncReadiness`. Os tipos públicos da
+  sincronização ficam em `engine/sync/sync-types.ts`, com os mesmos nomes.
 
 - Criação e edição de Usuários aguardam o servidor pelo motor de comandos.
   A exclusão confirma a gravação local. Empresas conserva a fila v1.

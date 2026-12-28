@@ -319,17 +319,45 @@
       "layer": "engine",
       "kind": "orquestrador",
       "file": "engine/sync/sync-engine.ts",
-      "does": "Orquestra uma passada: pede os comandos prontos, despacha e liquida cada resultado.",
+      "does": "Coordena as passagens: junta pedidos, respeita o alvo, despacha em rodadas e entrega o relatório.",
       "uses": [
         "EligibilityEvaluator",
+        "SyncReadiness",
         "SyncScheduler",
         "TransportDispatcher",
-        "RetryPolicy",
+        "CommandSettler",
         "CommandQueue",
-        "SyncReportBuilder",
-        "SyncOutcomes"
+        "SyncReportBuilder"
       ],
       "phase": 3
+    },
+    {
+      "id": "CommandSettler",
+      "name": "CommandSettler",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/sync/command-settler.ts",
+      "does": "Aplica o resultado de um envio ao comando: remove no sucesso, agenda o reenvio com backoff ou guarda a falha terminal, e registra no relatório.",
+      "uses": ["RetryPolicy", "CommandQueue", "SyncReportBuilder"],
+      "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "SyncReadiness",
+      "name": "SyncReadiness",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/sync/sync-readiness.ts",
+      "does": "Diz se um envio pode sair agora (offline, pausa, motor inativo) e publica o SyncSnapshot só quando um valor muda.",
+      "uses": [
+        "EligibilityEvaluator",
+        "CommandQueue",
+        "ConnectivityMonitor",
+        "SyncPauseSource",
+        "ListenerSet"
+      ],
+      "phase": 6,
+      "isNew": true
     },
     {
       "id": "EligibilityEvaluator",
