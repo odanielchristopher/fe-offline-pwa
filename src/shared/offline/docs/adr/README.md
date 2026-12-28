@@ -21,6 +21,7 @@ explica **por que** o código é como é, o que o código sozinho não conta.
 | [0011](./0011-descarte-de-tipo-aposentado-respeita-a-faixa.md) | Descarte de tipo aposentado respeita a faixa                     | Aceita |
 | [0012](./0012-comando-vencido-so-pode-ser-descartado.md)       | Comando vencido só pode ser descartado                           | Aceita |
 | [0013](./0013-falha-fora-da-validade-nao-reenvia.md)           | Falha fora da validade não é reenviada                           | Aceita |
+| [0014](./0014-componentes-do-painel-com-controller.md)         | Componentes do painel com controller e apresentação              | Aceita |
 
 ## Quando escrever uma ADR
 

@@ -2,6 +2,9 @@
 
 - **Status:** Aceita
 - **Data:** 2026-12-05
+- **Complementada por:** [ADR-0014](./0014-componentes-do-painel-com-controller.md),
+  que organiza os componentes do painel React em regras, controller e
+  apresentação.
 
 ## Contexto
 
