@@ -154,8 +154,10 @@ lê `getSyncSnapshot().canDispatch` em vez de consultar a pausa.
 
 O painel React fica em `devtools/react`, dividido em casca, cabeçalho de
 estado, visão da fila (faixas ou comandos), detalhe, avisos, histórico e
-armazenamento. Textos e tons de cada estado ficam em `presentation.ts`. O
-estilo é Tailwind com prefixo `oq:` e tema próprio
+armazenamento. Textos, tons e formatos ficam em `presentation/`, um arquivo
+por assunto: tons, estados, eventos, formatos, a linha de cada comando, a
+explicação do detalhe, os avisos e as cores do JSON. O estilo é Tailwind com
+prefixo `oq:` e tema próprio
 ([ADR-0008](./adr/0008-estilo-do-devtools-com-tailwind-isolado.md)).
 
 ## Componentes da v1

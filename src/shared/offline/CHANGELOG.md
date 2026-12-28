@@ -135,6 +135,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 - `SyncEngine` delegou a liquidação de cada resultado a `CommandSettler` e a
   prontidão (gate e `SyncSnapshot`) a `SyncReadiness`. Os tipos públicos da
   sincronização ficam em `engine/sync/sync-types.ts`, com os mesmos nomes.
+- `devtools/react/presentation.ts` virou a pasta `presentation/`, com um
+  arquivo por assunto (tons, estados, eventos, formatos, textos dos comandos,
+  explicação do detalhe, avisos e JSON). Textos e visual do painel não mudam.
 
 - Criação e edição de Usuários aguardam o servidor pelo motor de comandos.
   A exclusão confirma a gravação local. Empresas conserva a fila v1.

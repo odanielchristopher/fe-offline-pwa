@@ -52,7 +52,7 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `devtools/inspection-history.ts`       | Histórico limitado, alimentado pelos eventos emitidos                 |
 | `devtools/warning-evaluator.ts`        | Avisos derivados da inspeção, sem regras de envio próprias            |
 | `devtools/react/`                      | Painel React com Tailwind isolado (`oq:`), ver ADR-0008               |
-| `devtools/react/presentation.ts`       | Rótulos, tons, ícones e textos de cada estado                         |
+| `devtools/react/presentation/`         | Tons, estados, eventos, formatos e textos do painel, um por arquivo   |
 | `shared/`                              | **Núcleo:** `ListenerSet`, `SerialOperations`, timers, UUID e globais |
 | `connectivity/`                        | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma         |
 | `storage/`                             | Porta de registros JSON e adaptadores Memory, Web Storage e IndexedDB |
