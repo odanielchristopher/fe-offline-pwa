@@ -3,15 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { EngineInspection } from '../../engine/inspection';
 
 import { Icon } from './icons';
-import {
-  age,
-  explain,
-  formatDateTime,
-  jsonLines,
-  STATES,
-  until,
-  type Entry,
-} from './presentation';
+import { explain } from './presentation/command-explanation';
+import type { Entry } from './presentation/command-reason';
+import { age, formatDateTime, until } from './presentation/format';
+import { jsonLines } from './presentation/json-lines';
+import { STATES } from './presentation/states';
 
 type Props = {
   entry: Entry;

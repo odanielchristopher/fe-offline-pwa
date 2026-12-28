@@ -15,7 +15,7 @@ import type { OfflineInspector } from '../offline-inspector';
 import { HistoryView } from './history-view';
 import { Logo } from './icons';
 import { buildModel } from './model';
-import { SEVERITY } from './presentation';
+import { SEVERITY } from './presentation/states';
 import { QueueView } from './queue-view';
 import { StatusHeader } from './status-header';
 import { StorageView } from './storage-view';

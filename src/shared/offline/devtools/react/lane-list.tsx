@@ -2,13 +2,8 @@ import { useState, type ReactNode } from 'react';
 
 import { Icon } from './icons';
 import type { LaneView } from './model';
-import {
-  isProblem,
-  laneSummary,
-  SEVERITY,
-  STATES,
-  type Entry,
-} from './presentation';
+import { laneSummary, type Entry } from './presentation/command-reason';
+import { isProblem, SEVERITY, STATES } from './presentation/states';
 
 /** Lanes up to this size show every command; longer ones show a trail. */
 const MAX_CHIPS = 5;

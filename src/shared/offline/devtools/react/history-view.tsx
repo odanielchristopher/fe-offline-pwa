@@ -3,7 +3,8 @@ import type { InspectionEvent } from '../inspection-history';
 import { Icon } from './icons';
 import { Empty } from './lane-list';
 import type { PanelModel } from './model';
-import { EVENTS, formatTime } from './presentation';
+import { EVENTS } from './presentation/events';
+import { formatTime } from './presentation/format';
 
 type Props = {
   history: readonly InspectionEvent[];

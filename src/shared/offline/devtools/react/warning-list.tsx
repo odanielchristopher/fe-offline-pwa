@@ -4,7 +4,7 @@ import type { InspectionWarning } from '../warning-evaluator';
 import { Icon } from './icons';
 import { Empty } from './lane-list';
 import type { PanelModel } from './model';
-import { describeWarning } from './presentation';
+import { describeWarning } from './presentation/warning-text';
 
 type Props = {
   warnings: readonly InspectionWarning[];

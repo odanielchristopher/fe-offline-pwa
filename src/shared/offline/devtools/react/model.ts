@@ -1,6 +1,7 @@
 import type { EngineInspection, InspectedLane } from '../../engine/inspection';
 
-import { laneLabel, type Entry } from './presentation';
+import type { Entry } from './presentation/command-reason';
+import { laneLabel } from './presentation/format';
 
 /** One lane with its entries in send order. */
 export type LaneView = Readonly<{

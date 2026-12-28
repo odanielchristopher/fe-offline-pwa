@@ -3,14 +3,9 @@ import { useState } from 'react';
 import { Icon } from './icons';
 import { Empty } from './lane-list';
 import type { LaneView } from './model';
-import {
-  age,
-  reason,
-  SEVERITY,
-  STATES,
-  type Entry,
-  type State,
-} from './presentation';
+import { reason, type Entry } from './presentation/command-reason';
+import { age } from './presentation/format';
+import { SEVERITY, STATES, type State } from './presentation/states';
 
 type Props = {
   entries: readonly Entry[];

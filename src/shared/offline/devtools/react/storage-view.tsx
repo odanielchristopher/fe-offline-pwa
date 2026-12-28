@@ -5,7 +5,7 @@ import type { StoredCommands } from '../../commands/command-queue';
 import type { OfflineInspector } from '../offline-inspector';
 
 import { Icon } from './icons';
-import { DURABILITY, formatDateTime, formatTime } from './presentation';
+import { DURABILITY, formatDateTime, formatTime } from './presentation/format';
 
 type Props = {
   inspector: OfflineInspector;
