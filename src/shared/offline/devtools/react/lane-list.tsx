@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 
+import { Empty } from './common/empty';
 import { Icon } from './icons';
 import type { LaneView } from './model';
 import { laneSummary, type Entry } from './presentation/command-reason';
@@ -279,20 +280,5 @@ function Chip({
       )}
       #{entry.command.sequence}
     </button>
-  );
-}
-
-export function Empty({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="oq:px-6 oq:py-10 oq:text-center oq:text-muted">
-      <p className="oq:mb-1 oq:font-semibold oq:text-text">{title}</p>
-      <div>{children}</div>
-    </div>
   );
 }

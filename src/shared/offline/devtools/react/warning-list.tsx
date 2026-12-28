@@ -1,8 +1,8 @@
 import type { EngineInspection } from '../../engine/inspection';
 import type { InspectionWarning } from '../warning-evaluator';
 
+import { Empty } from './common/empty';
 import { Icon } from './icons';
-import { Empty } from './lane-list';
 import type { PanelModel } from './model';
 import { describeWarning } from './presentation/warning-text';
 

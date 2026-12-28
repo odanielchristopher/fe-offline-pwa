@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
+import { Empty } from './common/empty';
 import { Icon } from './icons';
-import { Empty } from './lane-list';
 import type { LaneView } from './model';
 import { reason, type Entry } from './presentation/command-reason';
 import { age } from './presentation/format';

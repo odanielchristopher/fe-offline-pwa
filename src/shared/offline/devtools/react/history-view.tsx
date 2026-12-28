@@ -1,7 +1,7 @@
 import type { InspectionEvent } from '../inspection-history';
 
+import { Empty } from './common/empty';
 import { Icon } from './icons';
-import { Empty } from './lane-list';
 import type { PanelModel } from './model';
 import { EVENTS } from './presentation/events';
 import { formatTime } from './presentation/format';
