@@ -193,7 +193,9 @@ test('opens the detail over the list on a phone and returns with Voltar', async 
     .first()
     .click();
   await discard.click();
-  await panel.getByRole('button', { name: 'Confirmar descarte' }).click();
+  const confirm = panel.getByRole('button', { name: 'Confirmar descarte' });
+  await expect(confirm).toBeInViewport();
+  await confirm.click();
   await panel.getByRole('button', { name: 'Retomar envios' }).click();
   await expect(trigger).toHaveAccessibleName(
     'Offline Query DevTools: 0 comandos na fila',
