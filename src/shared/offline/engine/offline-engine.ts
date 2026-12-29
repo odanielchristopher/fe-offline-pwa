@@ -9,6 +9,7 @@ import { ListenerSet } from '../shared/listener-set';
 import { SerialOperations } from '../shared/serial-operations';
 import { defaultIdGenerator } from '../shared/uuid';
 
+import { CommandEditor } from './command-editor';
 import { CommandRegistry, type CommandDefinition } from './command-registry';
 import { CommandWriter } from './command-writer';
 import type { EngineEvent } from './engine-events';
@@ -46,6 +47,7 @@ export class OfflineEngine {
   private readonly synchronization: SyncEngine;
   private readonly owner?: OwnerTransitions;
   private readonly writer: CommandWriter;
+  private readonly editor: CommandEditor;
   private readonly listeners = new ListenerSet<[EngineEvent]>();
   private readonly callers = new PendingCallers();
   private restoration?: Promise<void>;
@@ -117,6 +119,15 @@ export class OfflineEngine {
       synchronization: this.synchronization,
       syncMode: this.syncMode,
       owner: this.owner,
+      run: (operation) => this.run(operation),
+      restore: () => this.restore(),
+      emit,
+    });
+    this.editor = new CommandEditor({
+      queue: this.queue,
+      registry: this.registry,
+      lifecycle: this.lifecycle,
+      synchronization: this.synchronization,
       run: (operation) => this.run(operation),
       restore: () => this.restore(),
       emit,
@@ -270,6 +281,19 @@ export class OfflineEngine {
       await this.upgrader.upgrade(this.queue.get(id)!);
       this.synchronization.triggerAutomatic();
     });
+  }
+
+  /**
+   * Replaces the whole payload of a queued command and resolves with it.
+   *
+   * @remarks
+   * The command becomes pending in the same position, and its validity counts
+   * from now. Rejects, changing nothing, when the command no longer exists, is
+   * being sent, cannot be sent again (see {@link canRetry}), is not in the
+   * format its type declares, or would move to another subject or lane.
+   */
+  edit<P>(id: string, payload: P): Promise<Command<P>> {
+    return this.editor.edit(id, payload);
   }
 
   /**

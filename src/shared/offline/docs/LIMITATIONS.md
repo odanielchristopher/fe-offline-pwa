@@ -53,7 +53,7 @@ requisição que já chegou ao servidor.
 ### Validade pelo relógio do aparelho
 
 A idade de um comando conta a partir de `createdAt`, gravado com o relógio do
-aparelho. Um relógio adiantado ou atrasado antecipa ou atrasa o vencimento, e
+aparelho quando o conteúdo é escrito ou editado. Um relógio adiantado ou atrasado antecipa ou atrasa o vencimento, e
 o pacote não tenta corrigir. Escolha uma validade com folga para essa
 diferença.
 

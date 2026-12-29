@@ -1,0 +1,119 @@
+import type { Command } from '../commands/command';
+import type { CommandQueue } from '../commands/command-queue';
+import { decodePayload, encodePayload } from '../commands/command-records';
+import {
+  sameAddress,
+  selectAddress,
+  type CommandAddress,
+} from '../commands/command-subject';
+
+import { addressSelectors, type CommandRegistry } from './command-registry';
+import type { EngineEvent } from './engine-events';
+import {
+  commandVersion,
+  definitionVersion,
+} from './lifecycle/command-migrator';
+import type { RecordLifecycle } from './lifecycle/record-lifecycle';
+import type { SyncEngine } from './sync/sync-engine';
+
+/** What a command editor reads, changes and reports to. */
+export type CommandEditorOptions = Readonly<{
+  queue: CommandQueue;
+  registry: CommandRegistry;
+  lifecycle: Pick<RecordLifecycle, 'retryRefusal'>;
+  synchronization: Pick<SyncEngine, 'checkExpiry' | 'triggerAutomatic'>;
+  /** Runs an operation in the engine's operation queue. */
+  run: <T>(operation: () => Promise<T>) => Promise<T>;
+  restore: () => Promise<void>;
+  emit: (event: EngineEvent) => void;
+}>;
+
+/** Replaces the content of commands that are still in the queue. */
+export class CommandEditor {
+  private readonly queue: CommandQueue;
+  private readonly registry: CommandRegistry;
+  private readonly lifecycle: CommandEditorOptions['lifecycle'];
+  private readonly synchronization: CommandEditorOptions['synchronization'];
+  private readonly run: CommandEditorOptions['run'];
+  private readonly restore: () => Promise<void>;
+  private readonly emit: (event: EngineEvent) => void;
+
+  constructor(options: CommandEditorOptions) {
+    this.queue = options.queue;
+    this.registry = options.registry;
+    this.lifecycle = options.lifecycle;
+    this.synchronization = options.synchronization;
+    this.run = options.run;
+    this.restore = options.restore;
+    this.emit = options.emit;
+  }
+
+  /** See `OfflineEngine.edit`. */
+  async edit<P>(id: string, payload: P): Promise<Command<P>> {
+    // Encoded now, so later changes to the caller's object do not matter.
+    const encoded = encodePayload(payload);
+    await this.restore();
+    return this.run(async () => {
+      const content = decodePayload<P>(encoded);
+      const command = this.queue.get(id);
+      if (!command) throw notQueued(id);
+      const refusal = this.refusal(command);
+      if (refusal) throw new Error(`Offline command "${id}" ${refusal}.`);
+      const edited = await this.queue.edit(id, {
+        payload: content,
+        createdAt: Date.now(),
+        address: this.address(command, content),
+      });
+      if (!edited) throw notQueued(id);
+      this.emit({ type: 'edited', command: edited });
+      this.synchronization.checkExpiry();
+      this.synchronization.triggerAutomatic();
+      return edited as Command<P>;
+    });
+  }
+
+  /** Why the command cannot be edited, or `undefined` when it can. */
+  private refusal(command: Command): string | undefined {
+    if (this.queue.getSnapshot().sendingIds.includes(command.id)) {
+      return 'is already sending';
+    }
+    const refusal = this.lifecycle.retryRefusal(command);
+    if (refusal) return `${refusal} and can only be discarded`;
+    const definition = this.registry.get(command.type);
+    if (
+      !definition ||
+      commandVersion(command) !== definitionVersion(definition)
+    ) {
+      return `is not in the format declared for the type "${command.type}"`;
+    }
+    if (command.attempts > 0) return 'was already sent';
+    return undefined;
+  }
+
+  /**
+   * The address of the new content, which must be the one the command has.
+   *
+   * @remarks
+   * Compares what both contents select, not the stored address: an older
+   * record may keep a lane its type no longer declares. A command without an
+   * address, whose selectors failed on its content, takes the new one.
+   */
+  private address(command: Command, content: unknown): CommandAddress {
+    const definition = this.registry.get(command.type)!;
+    const selectors = addressSelectors(definition);
+    const next = selectAddress(content, command.id, selectors);
+    if (
+      (command.subject || command.lane !== undefined) &&
+      !sameAddress(selectAddress(command.payload, command.id, selectors), next)
+    ) {
+      throw new Error(
+        `Offline command "${command.id}" cannot move to another subject or lane.`,
+      );
+    }
+    return next;
+  }
+}
+
+/** The edit must not be lost in silence when its command already left. */
+const notQueued = (id: string) =>
+  new Error(`Offline command "${id}" is no longer in the queue.`);

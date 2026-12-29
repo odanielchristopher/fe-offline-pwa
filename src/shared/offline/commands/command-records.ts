@@ -1,7 +1,11 @@
 import { serializeRecord } from '../storage/offline-storage';
 
 import type { Command, CommandPatch } from './command';
-import { selectAddress, type AddressSelectors } from './command-subject';
+import {
+  selectAddress,
+  type AddressSelectors,
+  type CommandAddress,
+} from './command-subject';
 
 /** Identity, order and format of a new command. */
 export type NewCommandFields<P> = AddressSelectors<P> &
@@ -31,13 +35,18 @@ export function encodePayload(payload: unknown): string {
   return serializeRecord({ payload });
 }
 
+/** Reads a payload encoded by {@link encodePayload}. */
+export function decodePayload<P>(encodedPayload: string): P {
+  return (JSON.parse(encodedPayload) as { payload: P }).payload;
+}
+
 /** Builds a pending command from a payload encoded by {@link encodePayload}. */
 export function createCommand<P>(
   type: string,
   encodedPayload: string,
   fields: NewCommandFields<P>,
 ): Command<P> {
-  const payload = (JSON.parse(encodedPayload) as { payload: P }).payload;
+  const payload = decodePayload<P>(encodedPayload);
   return {
     id: fields.id,
     type,
@@ -61,6 +70,32 @@ export function applyPatch(command: Command, patch: CommandPatch): Command {
     delete patched.nextAttemptAt;
   }
   return patched;
+}
+
+/** Content that replaces a command's own, and when it was written. */
+export type CommandEdit = Readonly<{
+  payload: unknown;
+  createdAt: number;
+  /** Fills the subject and lane only when the command lacks them. */
+  address: CommandAddress;
+}>;
+
+/**
+ * The command with new content, pending and without the outcome of the
+ * previous one. It keeps its ID, sequence, subject and lane.
+ */
+export function editCommand(command: Command, edit: CommandEdit): Command {
+  const edited = {
+    ...edit.address,
+    ...command,
+    payload: edit.payload,
+    createdAt: edit.createdAt,
+    status: 'pending' as const,
+  };
+  delete edited.lastError;
+  delete edited.nextAttemptAt;
+  delete edited.retryAttempts;
+  return edited;
 }
 
 /**

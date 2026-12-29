@@ -17,6 +17,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 - Consulta e descarte por assunto (Fase 6): `engine.commandsOf`,
   `engine.discardSubject`, que informa os comandos que ficaram por estarem em
   envio, e `filterBySubject` para seletores de `useCommands`.
+- Edição de comandos (Fase 6): `engine.edit(id, payload)` troca o conteúdo de um
+  comando nunca enviado, na mesma posição, e renova a validade. Evento
+  `edited`.
 - Teste que fixa a receita mínima
   ([princípio 10](./docs/PRINCIPLES.md#10-simples-por-padrão)).
 - Versão do payload e migração por tipo (Fase 5,

@@ -87,6 +87,7 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   ação de reenviar.
 - `discard(id)` remove um comando fora de envio e, após o commit, rejeita
   quem aguarda com `CommandDiscardedError`.
+- `edit(id, payload)` está em [Edição](#edição).
 - `commandsOf(filtro)` e `discardSubject(assunto)` estão em
   [Assunto](#assunto).
 - `getSyncSnapshot()` expõe `isSyncing`, `readyCount`, `nextAttemptAt` e
@@ -95,7 +96,7 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   combinar conectividade e pausa na aplicação. `subscribeSync(listener)`
   avisa sobre mudanças desse snapshot.
 - `subscribe(listener)` observa `dispatched`, `completed`, `networkError`,
-  `retryScheduled`, `failed`, `reopened`, `discarded`, `waitingForHandler`,
+  `retryScheduled`, `failed`, `reopened`, `edited`, `discarded`, `waitingForHandler`,
   `handlerAvailable`, `migrated`, `retired`, `expired`, `ownerChanged`,
   `ownerCleared`, `syncCompleted` e `syncError`. `dispatched` traz `attempt`,
   o número da tentativa que começa, já gravado em `command.attempts`. `reopened` sai de `retry(id)`. Em
@@ -155,6 +156,30 @@ const { discarded, sending } = await engine.discardSubject({
   fila.
 - O descarte vai do último para o primeiro e emite um `discarded` por comando.
   Quem aguardava recebe `CommandDiscardedError`.
+
+#### Edição
+
+`edit(id, payload)` troca o payload inteiro de um comando que ainda está na fila
+e resolve com o comando atualizado:
+
+```ts
+const [create] = engine.commandsOf({ entity: 'inspection', id: '42' });
+const payload = create.payload as CreateInspectionPayload;
+await engine.edit(create.id, { ...payload, siteId: '9' });
+```
+
+- O comando mantém o ID, a posição, o assunto e a faixa. Volta a pendente, sem
+  erro, e o evento `edited` traz o resultado. Quem aguarda `send()` continua
+  aguardando.
+- A validade passa a contar da edição, porque `createdAt` é renovado.
+- A edição rejeita, sem mudar a fila, quando:
+  - o comando já saiu da fila, está em envio ou já teve tentativa;
+  - ele venceu, passou da validade ou é de um tipo aposentado;
+  - o tipo não está declarado, ou o comando está em outra versão do payload;
+  - o payload novo mudaria o assunto ou a faixa. Nesse caso, descarte o comando
+    e crie outro.
+- Um comando antigo que falhou porque `subject` ou `lane` lançou erro pode ser
+  corrigido por aqui: o assunto e a faixa vêm do payload novo.
 
 #### Versão do payload e migração
 
@@ -259,7 +284,8 @@ engine.define({
 });
 ```
 
-- A idade conta a partir de `createdAt`, o relógio do aparelho na gravação.
+- A idade conta a partir de `createdAt`, o relógio do aparelho quando o conteúdo
+  foi escrito. Editar o comando renova a idade; reenviar, não.
   Um relógio errado antecipa ou atrasa o vencimento.
 - A validade é avaliada na restauração, no começo de cada passagem e no prazo
   do próximo vencimento. Um comando em envio não vence durante o envio, e um

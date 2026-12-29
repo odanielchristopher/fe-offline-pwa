@@ -18,6 +18,8 @@ export type EngineEvent =
       type: 'discarded' | 'reopened' | 'handlerAvailable';
       command: Command;
     }
+  /** The content changed through `edit(id, payload)`. */
+  | { type: 'edited'; command: Command }
   | { type: 'waitingForHandler'; command: Command; reason: WaitingReason }
   | {
       type: 'migrated';

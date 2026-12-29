@@ -29,7 +29,7 @@ Usuários -> TanStackOfflineAdapter -> OfflineEngine (fachada: monta as peças e
 
 `OfflineEngine` é a fachada: monta as peças no construtor e repassa cada
 chamada pública. As operações que mudam a fila passam por um único
-`SerialOperations`, então escrita, envio, preparo, reenvio e descarte nunca
+`SerialOperations`, então escrita, edição, envio, preparo, reenvio e descarte nunca
 se cruzam. As pastas separam as responsabilidades:
 
 - `lifecycle/` mantém os comandos gravados num estado que o código atual

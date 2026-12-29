@@ -15,8 +15,10 @@ import type {
 import {
   applyPatch,
   createCommand,
+  editCommand,
   encodePayload,
   rewriteCommand,
+  type CommandEdit,
   type CommandRewrite,
 } from './command-records';
 import { CommandStore } from './command-store';
@@ -217,6 +219,20 @@ export class CommandQueue {
       const current = this.get(id);
       const command = current && rewriteCommand(current, changes);
       if (command) await this.save(command);
+    });
+  }
+
+  /**
+   * Replaces a stored command's content in place. Returns it, or `undefined`
+   * when it no longer exists. @internal
+   */
+  edit(id: string, edit: CommandEdit): Promise<Command | undefined> {
+    return this.run(async () => {
+      const current = this.get(id);
+      if (!current) return undefined;
+      const command = editCommand(current, edit);
+      await this.save(command);
+      return command;
     });
   }
 

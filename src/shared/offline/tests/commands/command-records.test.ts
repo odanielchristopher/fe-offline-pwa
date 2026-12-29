@@ -4,6 +4,7 @@ import type { Command } from '../../commands/command';
 import {
   applyPatch,
   createCommand,
+  editCommand,
   encodePayload,
   rewriteCommand,
 } from '../../commands/command-records';
@@ -95,5 +96,29 @@ describe('command records', () => {
     expect(
       rewriteCommand(stored, { type: 'save', payload: null, version: 1 }),
     ).toBeUndefined();
+  });
+});
+
+describe('editCommand', () => {
+  it('replaces the content and clears the previous outcome', () => {
+    const { lastError, nextAttemptAt, ...rest } = stored;
+    expect([lastError, nextAttemptAt]).not.toContain(undefined);
+    expect(
+      editCommand(
+        { ...stored, lane: 'kept', retryAttempts: 3 },
+        {
+          payload: { name: 'Two' },
+          createdAt: 99,
+          address: { lane: 'other', subject: { entity: 'user', id: '1' } },
+        },
+      ),
+    ).toEqual({
+      ...rest,
+      payload: { name: 'Two' },
+      createdAt: 99,
+      status: 'pending',
+      lane: 'kept',
+      subject: { entity: 'user', id: '1' },
+    });
   });
 });

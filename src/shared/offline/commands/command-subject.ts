@@ -52,6 +52,18 @@ export function filterBySubject(
   );
 }
 
+/** Whether two addresses name the same subject and lane. */
+export function sameAddress(
+  left: CommandAddress,
+  right: CommandAddress,
+): boolean {
+  return (
+    left.subject?.entity === right.subject?.entity &&
+    left.subject?.id === right.subject?.id &&
+    left.lane === right.lane
+  );
+}
+
 /** The lane of a subject. Encoded, so different subjects never share one. */
 function subjectLane({ entity, id }: CommandSubject): string {
   return `${encodeURIComponent(entity)}:${encodeURIComponent(id)}`;
