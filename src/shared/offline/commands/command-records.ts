@@ -1,16 +1,17 @@
 import { serializeRecord } from '../storage/offline-storage';
 
 import type { Command, CommandPatch } from './command';
+import { selectAddress, type AddressSelectors } from './command-subject';
 
 /** Identity, order and format of a new command. */
-export type NewCommandFields<P> = Readonly<{
-  id: string;
-  sequence: number;
-  createdAt: number;
-  /** Payload format version. Defaults to 1. */
-  version?: number;
-  lane?: (payload: P, id: string) => string;
-}>;
+export type NewCommandFields<P> = AddressSelectors<P> &
+  Readonly<{
+    id: string;
+    sequence: number;
+    createdAt: number;
+    /** Payload format version. Defaults to 1. */
+    version?: number;
+  }>;
 
 /** Format and payload that replace a stored command's own. */
 export type CommandRewrite = Readonly<{
@@ -37,12 +38,11 @@ export function createCommand<P>(
   fields: NewCommandFields<P>,
 ): Command<P> {
   const payload = (JSON.parse(encodedPayload) as { payload: P }).payload;
-  const lane = fields.lane?.(payload, fields.id);
   return {
     id: fields.id,
     type,
     payload,
-    ...(lane === undefined ? {} : { lane }),
+    ...selectAddress(payload, fields.id, fields),
     status: 'pending',
     attempts: 0,
     createdAt: fields.createdAt,

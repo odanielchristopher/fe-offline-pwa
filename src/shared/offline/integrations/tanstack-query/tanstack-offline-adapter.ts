@@ -62,6 +62,8 @@ export type OfflineMutationOptions<
   offline?: {
     confirmation?: C;
     type?: string;
+    /** The entity a command changes. Its lane, unless `lane` is declared. */
+    subject?: CommandDefinition<TVariables>['subject'];
     lane?: CommandDefinition<TVariables>['lane'];
     /** Current payload format. Defaults to 1. */
     version?: number;
@@ -191,6 +193,7 @@ export class TanStackOfflineAdapter<C extends OfflineConfirmation = 'server'> {
         type,
         mutationKey: native.mutationKey,
         meta: native.meta,
+        subject: offline?.subject,
         lane: offline?.lane,
         version: offline?.version,
         migrate: offline?.migrate,

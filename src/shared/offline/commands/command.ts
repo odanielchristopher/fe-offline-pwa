@@ -14,6 +14,9 @@ export type CommandError = Readonly<{
   kind?: FailureKind;
 }>;
 
+/** The entity a command changes, such as one inspection. */
+export type CommandSubject = Readonly<{ entity: string; id: string }>;
+
 /** A semantic write stored as one JSON record. */
 export type Command<P = unknown> = Readonly<{
   id: string;
@@ -26,6 +29,8 @@ export type Command<P = unknown> = Readonly<{
   /** Payload format version. Records written before versioning are version 1. */
   version?: number;
   lastError?: CommandError;
+  /** The entity this command changes, when its type declares one. */
+  subject?: CommandSubject;
   lane?: string;
   retryAttempts?: number;
   nextAttemptAt?: number;

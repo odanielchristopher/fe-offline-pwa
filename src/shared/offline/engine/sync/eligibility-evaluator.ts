@@ -1,5 +1,5 @@
 import type { Command, QueueSnapshot } from '../../commands/command';
-import type { CommandRegistry } from '../command-registry';
+import { declaresLane, type CommandRegistry } from '../command-registry';
 import type {
   CommandEligibility,
   InspectedCommand,
@@ -97,7 +97,11 @@ export class EligibilityEvaluator {
         commandVersion(command) < definitionVersion(definition)
       ) {
         eligibility = { state: 'waiting-for-migration' };
-      } else if (useLanes && definition.lane && command.lane === undefined) {
+      } else if (
+        useLanes &&
+        declaresLane(definition) &&
+        command.lane === undefined
+      ) {
         eligibility = { state: 'waiting-for-lane' };
       } else if (gate) {
         eligibility = gate;

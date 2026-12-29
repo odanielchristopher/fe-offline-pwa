@@ -25,12 +25,12 @@ Construída com `new CommandQueue(storage, { collection?, generateId })`.
 A coleção padrão é `commands`; com `collection: null`, a fila começa sem
 coleção e `enqueue` rejeita. Cada comando tem `id`, `type`, `payload`,
 `status`, `attempts`, `createdAt`, `sequence` e os campos opcionais
-`version`, `lane`, `lastError`, `retryAttempts` e `nextAttemptAt`. Um registro
+`version`, `subject`, `lane`, `lastError`, `retryAttempts` e `nextAttemptAt`. Um registro
 sem `version` está na versão 1. `attempts` conta os envios iniciados e é gravado
 antes de cada um; `retryAttempts` conta as falhas do ciclo atual.
 
 - `restore()` lê os registros, ordena pela sequência e prepara a próxima.
-- `enqueue(type, payload, { version?, lane? })` grava e devolve um comando
+- `enqueue(type, payload, { version?, subject?, lane? })` grava e devolve um comando
   pendente. `version` é 1 quando omitida.
 - `inspectStored()` lê somente a coleção de comandos do adaptador, em série com
   as operações da fila. Devolve `collection`, `durability` e `commands` em ordem
@@ -55,9 +55,11 @@ de ID usa `crypto.randomUUID()` e, sem ele, um UUID v4 de
 pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
 [idempotência no servidor](./IDEMPOTENCY.md).
 
-- `define({ type, execute, lane?, version?, migrate?, replaces?, expiry? })`
+- `define({ type, execute, subject?, lane?, version?, migrate?, replaces?, expiry? })`
   registra uma definição por tipo. `execute(payload, { commandId })` recebe a identidade
-  persistida. `lane(payload, { commandId })` seleciona a faixa como texto.
+  persistida. `subject(payload, { commandId })` diz qual entidade
+  o comando altera (ver [Assunto](#assunto)). `lane(payload, { commandId })`
+  seleciona a faixa como texto.
   `version`, `migrate` e `replaces` estão em
   [Versão do payload](#versão-do-payload-e-migração) e
   [Tipos renomeados e aposentados](#tipos-renomeados-e-aposentados).
@@ -103,6 +105,31 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   `syncCompleted` traz o `report` de cada passagem.
 - `dispose()` cancela os timers e inscrições. Um envio que já iniciou ainda
   pode registrar seu resultado.
+
+#### Assunto
+
+O assunto é a entidade que um comando altera. Ele é opcional:
+
+```ts
+engine.define({
+  type: 'inspections.answer',
+  subject: ({ uid }) => ({ entity: 'inspection', id: uid }),
+  execute: answer,
+});
+```
+
+- `entity` e `id` são textos não vazios. Com outro valor, `enqueue` rejeita e
+  nada é gravado. Uma criação sem ID próprio pode usar o `commandId`.
+- O comando grava o assunto em `subject`.
+- Sem `lane`, a faixa vem do assunto: `inspection:42`, com cada parte
+  codificada. Declare `lane` só quando a ordem de envio for outra. As faixas só
+  têm efeito com `sync.order: 'lanes'`.
+- Um tipo sem `lane` que ganha assunto sai da faixa padrão: os seus comandos
+  deixam de esperar pelos outros tipos.
+- Comandos gravados antes da declaração recebem o assunto quando o tipo é
+  declarado, depois da migração. O assunto e a faixa já gravados não mudam.
+- Se `subject` ou `lane` lança erro num comando já gravado, só ele vira falha
+  terminal.
 
 #### Versão do payload e migração
 
@@ -343,7 +370,8 @@ uma vez ao declarar a operação e passe o retorno para `useMutation`.
 O tipo do comando usa os segmentos da chave unidos por pontos. Use
 `offline.type` para chaves com objetos, arrays ou colisões de nome. O registro
 usa a função declarada, com o `queryClient`, o `meta`, a chave e
-`commandId` no contexto. `offline.lane` registra o seletor de faixa.
+`commandId` no contexto. `offline.subject` registra o assunto e `offline.lane`,
+o seletor de faixa.
 `offline.version`, `offline.migrate`, `offline.replaces` e `offline.expiry`
 declaram a versão do payload, as migrações, os nomes anteriores e a validade,
 como em `engine.define`.

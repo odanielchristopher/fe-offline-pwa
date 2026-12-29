@@ -92,7 +92,7 @@ usuário. Tudo é opcional: sem configuração, o motor se comporta como antes.
 
 ```text
 restauração ou troca de dono
-  → migração dos tipos já declarados e faixa              CommandMigrator (puro)
+  → migração dos tipos já declarados, assunto e faixa     CommandMigrator (puro)
   → tipos aposentados (da cauda da faixa para a frente)   CommandRegistry.isRetired
   → validade                                              ExpiryEvaluator (puro)
   → espera por handler (missing-type ou newer-version)    CommandRegistry.resolve
@@ -103,6 +103,10 @@ restauração ou troca de dono
   um por versão, e os regrava mantendo ID, sequência e faixa. `replaces` faz o
   mesmo com nomes antigos. Um passo que falha leva o comando a `failed`, e um
   comando de versão mais nova que o código espera por handler.
+- **Assunto e faixa.** `selectAddress`, em `command-subject.ts`, é a única
+  regra que dá o assunto e a faixa de um comando, tanto ao enfileirar quanto ao
+  completar registros antigos. Sem `lane` declarada, a faixa vem do assunto
+  ([ADR-0015](./adr/0015-assunto-edicao-e-compactacao.md)).
 - **Tipos aposentados.** `retiredTypes` diz se os comandos de um tipo removido
   são descartados ou falham. O descarte só remove o último comando da faixa,
   para não liberar os seguintes fora de ordem

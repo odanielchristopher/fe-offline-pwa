@@ -1,3 +1,5 @@
+import type { CommandSubject } from '../commands/command';
+import type { AddressSelectors } from '../commands/command-subject';
 import { positiveInteger } from '../shared/positive-integer';
 
 import { warnInDevelopment } from './development-warning';
@@ -31,9 +33,31 @@ export type CommandDefinition<P = unknown, R = unknown> = {
   replaces?: readonly string[];
   /** Validity of this type's commands. Overrides the engine's policy. */
   expiry?: ExpiryPolicy;
+  /** The entity a command changes. Its lane, unless `lane` is declared. */
+  subject?: (payload: P, context: CommandContext) => CommandSubject;
+  /** The lane of a command, when its order does not follow the subject. */
   lane?: (payload: P, context: CommandContext) => string;
   execute: (payload: P, context: CommandContext) => R | Promise<R>;
 };
+
+/** The definition's subject and lane selectors, by command ID. */
+export function addressSelectors({
+  subject,
+  lane,
+}: Pick<CommandDefinition, 'subject' | 'lane'>): AddressSelectors {
+  return {
+    subject:
+      subject && ((payload, commandId) => subject(payload, { commandId })),
+    lane: lane && ((payload, commandId) => lane(payload, { commandId })),
+  };
+}
+
+/** Whether commands of this type leave the default lane. */
+export const declaresLane = ({
+  subject,
+  lane,
+}: Pick<CommandDefinition, 'subject' | 'lane'>): boolean =>
+  subject !== undefined || lane !== undefined;
 
 /**
  * Holds the first declaration of each type and reports new registrations.

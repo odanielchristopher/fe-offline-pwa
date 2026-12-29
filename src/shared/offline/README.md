@@ -74,7 +74,8 @@ adapter.mutationOptions({
     api.answer(payload, { idempotencyKey: commandId }),
   offline: {
     confirmation: 'local',
-    lane: (payload) => `visit:${payload.visitId}`,
+    // A visita que a resposta altera. A ordem de envio segue o assunto.
+    subject: (payload) => ({ entity: 'visit', id: payload.visitId }),
     // O formato mudou: comandos gravados na versão 1 são convertidos.
     version: 2,
     migrate: { 1: (old: AnswerV1) => ({ ...old, note: '' }) },

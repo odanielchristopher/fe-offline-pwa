@@ -1,7 +1,7 @@
 import type { Command } from '../commands/command';
 import type { CommandQueue } from '../commands/command-queue';
 
-import type { CommandRegistry } from './command-registry';
+import { addressSelectors, type CommandRegistry } from './command-registry';
 import type { EngineEvent } from './engine-events';
 import { definitionVersion } from './lifecycle/command-migrator';
 import type { OwnerTransitions } from './owner/owner-transitions';
@@ -85,10 +85,9 @@ export class CommandWriter {
       }
       const wasEmpty = this.queue.list().length === 0;
       const definition = this.registry.get(type);
-      const lane = definition?.lane;
       const command = await this.queue.enqueue(type, payload, {
         version: definition ? definitionVersion(definition) : 1,
-        lane: lane ? (value, id) => lane(value, { commandId: id }) : undefined,
+        ...(definition ? addressSelectors(definition) : {}),
       });
       // Dispatch and discard wait for this operation, including waiter registration.
       onPersisted?.(command);

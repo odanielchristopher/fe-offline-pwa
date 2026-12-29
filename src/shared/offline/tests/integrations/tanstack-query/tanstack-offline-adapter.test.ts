@@ -375,4 +375,23 @@ describe('TanStackOfflineAdapter', () => {
     await engine.discard(engine.queue.list()[0].id);
     await discarded;
   });
+
+  it('passes the subject to the command and types it by the variables', async () => {
+    const { adapter, engine } = setup();
+    adapter.mutationOptions({
+      mutationKey: ['visits', 'answer'],
+      mutationFn: async (payload: { uid: string }) => payload,
+      offline: {
+        subject: (payload) => {
+          expectTypeOf(payload).toEqualTypeOf<{ uid: string }>();
+          return { entity: 'visit', id: payload.uid };
+        },
+      },
+    });
+    const command = await engine.enqueue('visits.answer', { uid: '42' });
+    expect(command).toMatchObject({
+      subject: { entity: 'visit', id: '42' },
+      lane: 'visit:42',
+    });
+  });
 });

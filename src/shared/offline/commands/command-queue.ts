@@ -20,6 +20,7 @@ import {
   type CommandRewrite,
 } from './command-records';
 import { CommandStore } from './command-store';
+import type { AddressSelectors, CommandAddress } from './command-subject';
 import { QueueState } from './queue-state';
 
 /** Collection and identifier generator used to store commands. */
@@ -36,11 +37,10 @@ export type StoredCommands = Readonly<{
   commands: readonly Command[];
 }>;
 
-/** Format and lane of a new command. */
-export type EnqueueOptions<P> = {
+/** Format, subject and lane of a new command. */
+export type EnqueueOptions<P> = AddressSelectors<P> & {
   /** Payload format version. Defaults to 1. */
   version?: number;
-  lane?: (payload: P, id: string) => string;
 };
 
 /**
@@ -124,6 +124,7 @@ export class CommandQueue {
         sequence: this.nextSequence,
         createdAt: Date.now(),
         version: options.version,
+        subject: options.subject,
         lane: options.lane,
       });
       if (
@@ -192,13 +193,14 @@ export class CommandQueue {
     this.state.setSendingIds(ids);
   }
 
-  /** Persists a lane for a record created before lane selection was available. @internal */
-  assignLane(id: string, lane: string): Promise<void> {
+  /**
+   * Persists the subject and lane a stored command still lacks, because it was
+   * created before its type declared them. Existing ones are kept. @internal
+   */
+  assignAddress(id: string, address: CommandAddress): Promise<void> {
     return this.run(async () => {
       const current = this.get(id);
-      if (current && current.lane === undefined) {
-        await this.save({ ...current, lane });
-      }
+      if (current) await this.save({ ...address, ...current });
     });
   }
 
@@ -206,7 +208,7 @@ export class CommandQueue {
    * Replaces a stored command's type and payload, keeping its identity.
    *
    * @remarks
-   * ID, sequence, lane and attempts stay the same. Ignored when the command no
+   * ID, sequence, subject, lane and attempts stay the same. Ignored when the command no
    * longer exists, or already has this type and a version at or above
    * `version`. @internal
    */

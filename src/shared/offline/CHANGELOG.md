@@ -9,6 +9,11 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Adicionado
 
+- Assunto do comando (Fase 6,
+  [ADR-0015](./docs/adr/0015-assunto-edicao-e-compactacao.md)): `subject` em
+  `engine.define` e em `offline` do adaptador TanStack declara a entidade que o
+  comando altera. Ele é gravado no comando e dá a faixa quando o tipo não
+  declara `lane`. Comandos antigos o recebem quando o tipo é declarado.
 - Versão do payload e migração por tipo (Fase 5,
   [ADR-0010](./docs/adr/0010-formato-e-ciclo-de-vida-do-registro.md)):
   `version` e `migrate` em `engine.define` e em `offline` do adaptador TanStack.
@@ -96,6 +101,8 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Alterado
 
+- Um seletor de faixa que lança erro num comando já gravado passa a falhar só
+  esse comando. Antes, a restauração inteira era rejeitada.
 - `attempts` conta o envio, não o resultado (Fase 6,
   [ADR-0015](./docs/adr/0015-assunto-edicao-e-compactacao.md)): o motor grava a
   tentativa antes de chamar o transporte. O comando entregue ao transporte e

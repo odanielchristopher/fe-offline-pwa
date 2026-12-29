@@ -77,6 +77,7 @@ export type {
   CommandError,
   CommandEvent,
   CommandPatch,
+  CommandSubject,
   QueueSnapshot,
   FailureKind,
 } from './commands/command';

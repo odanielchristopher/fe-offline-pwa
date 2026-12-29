@@ -1,6 +1,11 @@
 import type { Command } from '../../commands/command';
 import type { CommandQueue } from '../../commands/command-queue';
-import type { CommandRegistry } from '../command-registry';
+import { selectAddress } from '../../commands/command-subject';
+import {
+  addressSelectors,
+  declaresLane,
+  type CommandRegistry,
+} from '../command-registry';
 import type { EngineEvent } from '../engine-events';
 import type { PendingCallers } from '../pending-callers';
 
@@ -45,7 +50,10 @@ export class CommandUpgrader {
 
   /**
    * Brings a stored command to its declared format: renames a former type,
-   * migrates the payload, then assigns the lane.
+   * migrates the payload, then fills the subject and lane it lacks.
+   *
+   * @remarks
+   * A step that throws fails only this command.
    */
   async upgrade(stored: Command): Promise<void> {
     const definition = this.registry.resolve(stored.type);
@@ -65,18 +73,15 @@ export class CommandUpgrader {
           });
         }
       }
+      const command = this.queue.get(stored.id);
+      if (command) await this.fillAddress(command);
     } catch (error) {
-      await this.failMigration(stored, error);
-      return;
-    }
-    const command = this.queue.get(stored.id);
-    if (command) {
-      await this.assignRegisteredLane(command);
+      await this.failUpgrade(stored, error);
     }
   }
 
-  /** Keeps a command that cannot migrate as a visible terminal failure. */
-  private async failMigration(command: Command, error: unknown): Promise<void> {
+  /** Keeps a command that cannot be upgraded as a visible terminal failure. */
+  private async failUpgrade(command: Command, error: unknown): Promise<void> {
     const { name, message } =
       error instanceof Error ? error : new Error(String(error));
     await this.queue.update(command.id, {
@@ -92,13 +97,15 @@ export class CommandUpgrader {
     });
   }
 
-  private async assignRegisteredLane(command: Command): Promise<void> {
-    const select = this.registry.get(command.type)?.lane;
-    if (select && command.lane === undefined) {
-      await this.queue.assignLane(
-        command.id,
-        select(command.payload, { commandId: command.id }),
-      );
-    }
+  private async fillAddress(command: Command): Promise<void> {
+    const definition = this.registry.get(command.type);
+    if (!definition) return;
+    const lacksSubject = definition.subject && !command.subject;
+    const lacksLane = declaresLane(definition) && command.lane === undefined;
+    if (!lacksSubject && !lacksLane) return;
+    await this.queue.assignAddress(
+      command.id,
+      selectAddress(command.payload, command.id, addressSelectors(definition)),
+    );
   }
 }
