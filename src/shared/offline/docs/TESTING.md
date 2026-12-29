@@ -100,9 +100,12 @@ armazenamento. O jsdom não tem diálogo modal, então o teste substitui
 
 As regras puras do painel têm testes próprios, sem renderizar nada: formatos
 de tempo, ordem de gravidade, cores do JSON, textos dos avisos, campos do
-detalhe e a visão geral das faixas (ordem, busca, filtro, grupo saudável e
-trilha). O controller da lista de faixas é testado com `renderHook`. Os
-dados de exemplo ficam em `tests/devtools/react/fixtures.ts`.
+detalhe, estado do motor, linha do histórico, a visão geral das faixas
+(ordem, busca, filtro, grupo saudável e trilha), os filtros por estado da
+lista de comandos e a comparação do armazenamento com a fila. Os controllers
+da lista de faixas e do armazenamento (leitura, erro e nova leitura) são
+testados com `renderHook`. Os dados de exemplo ficam em
+`tests/devtools/react/fixtures.ts`.
 
 ```bash
 pnpm test:browser:dev

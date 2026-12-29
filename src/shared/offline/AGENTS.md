@@ -56,6 +56,8 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `devtools/react/shell/`                | Casca: gatilho, abas, relógio e o controller da seleção               |
 | `devtools/react/lanes/`                | Faixas: regras puras, controller, lista e cartão com a trilha         |
 | `devtools/react/detail/`               | Detalhe do comando: campos, payload, ações e seus controllers         |
+| `devtools/react/queue/`                | Aba Fila: alternância, lista de comandos, filtros e controllers       |
+| `devtools/react/storage/`              | Aba Armazenamento: leitura, comparação com a fila e tabela            |
 | `devtools/react/common/`               | Peças usadas por mais de uma visão, como `Empty`                      |
 | `shared/`                              | **Núcleo:** `ListenerSet`, `SerialOperations`, timers, UUID e globais |
 | `connectivity/`                        | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma         |
@@ -131,6 +133,10 @@ ADR:
   `use<Componente>Controller` chamado pelo próprio componente, e o JSX no
   componente; pastas por área (ver
   [ADR-0014](./docs/adr/0014-componentes-do-painel-com-controller.md)).
+- Só abstraia ou reorganize onde houver evidência: responsabilidades
+  misturadas, estado junto do JSX, regra repetida ou sem teste. Nada de pasta,
+  arquivo ou hook só por simetria; componentes pequenos e sem estado ficam
+  soltos (como `history-view.tsx` e `warning-list.tsx`).
 - O projeto compila com `erasableSyntaxOnly`: sem _parameter properties_, sem
   `enum` e sem `namespace`. Use objetos `as const` e `import type`.
 - Código, nomes e TSDoc em inglês; documentação em `docs/` em português.

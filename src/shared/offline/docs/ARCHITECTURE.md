@@ -154,14 +154,18 @@ lê `getSyncSnapshot().canDispatch` em vez de consultar a pausa.
 
 O painel React fica em `devtools/react`, dividido em casca, cabeçalho de
 estado, visão da fila (faixas ou comandos), detalhe, avisos, histórico e
-armazenamento. As áreas maiores têm pasta própria (`shell/`, `lanes/` e
-`detail/`) e separam regras puras, controller e apresentação
+armazenamento. As áreas com estado ou regras têm pasta própria (`shell/`,
+`queue/`, `lanes/`, `detail/` e `storage/`) e separam regras puras, controller
+e apresentação
 ([ADR-0014](./adr/0014-componentes-do-painel-com-controller.md)): a lista de
 faixas, por exemplo, tem `lane-overview.ts` (ordenar, buscar, agrupar),
 `useLaneListController` (busca e filtro digitados) e `LaneList` (só JSX).
+Cabeçalho, histórico e avisos não têm estado e ficam soltos em
+`devtools/react`.
 Textos, tons e formatos ficam em `presentation/`, um arquivo
 por assunto: tons, estados, eventos, formatos, a linha de cada comando, a
-explicação do detalhe, os avisos e as cores do JSON. O estilo é Tailwind com
+explicação do detalhe, os avisos, o estado do motor, o armazenamento e as
+cores do JSON. O estilo é Tailwind com
 prefixo `oq:` e tema próprio
 ([ADR-0008](./adr/0008-estilo-do-devtools-com-tailwind-isolado.md)).
 
