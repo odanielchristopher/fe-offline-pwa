@@ -34,3 +34,15 @@ export const EVENTS: Record<
     tone: TONES.queued.text,
   },
 };
+
+/** Lane, attempt and failure kind under an event in the timeline. */
+export function eventMeta(event: InspectionEvent, order: 'fifo' | 'lanes') {
+  const parts = [
+    order === 'fifo' ? 'Fila global' : (event.lane ?? 'Faixa padrão'),
+  ];
+  if (event.action !== 'enqueued' && event.attempts > 0) {
+    parts.push(`tentativa ${event.attempts}`);
+  }
+  if (event.failureKind) parts.push(event.failureKind);
+  return parts.join(' · ');
+}

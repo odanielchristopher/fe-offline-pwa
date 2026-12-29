@@ -3,7 +3,7 @@ import type { InspectionEvent } from '../inspection-history';
 import { Empty } from './common/empty';
 import { Icon } from './icons';
 import type { PanelModel } from './model';
-import { EVENTS } from './presentation/events';
+import { EVENTS, eventMeta } from './presentation/events';
 import { formatTime } from './presentation/format';
 
 type Props = {
@@ -12,17 +12,6 @@ type Props = {
   model: PanelModel;
   onOpen: (id: string) => void;
 };
-
-function meta(event: InspectionEvent, order: 'fifo' | 'lanes') {
-  const parts = [
-    order === 'fifo' ? 'Fila global' : (event.lane ?? 'Faixa padrão'),
-  ];
-  if (event.action !== 'enqueued' && event.attempts > 0) {
-    parts.push(`tentativa ${event.attempts}`);
-  }
-  if (event.failureKind) parts.push(event.failureKind);
-  return parts.join(' · ');
-}
 
 /** Session timeline, newest first. */
 export function HistoryView({ history, order, model, onOpen }: Props) {
@@ -73,7 +62,7 @@ export function HistoryView({ history, order, model, onOpen }: Props) {
                       <span className="oq:hidden oq:@max-[479px]:inline">
                         {formatTime(event.at)} ·{' '}
                       </span>
-                      {meta(event, order)}
+                      {eventMeta(event, order)}
                     </div>
                   </div>
                   {live && (

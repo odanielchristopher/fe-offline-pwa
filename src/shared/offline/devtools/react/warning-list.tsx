@@ -43,7 +43,7 @@ export function WarningList({ warnings, inspection, model, onOpen }: Props) {
                 onClick={() => onOpen(info.target!)}
                 className="oq:row-span-3 oq:h-8 oq:self-start oq:rounded-lg oq:border oq:border-line-strong oq:px-3 oq:whitespace-nowrap oq:pointer-coarse:h-11 oq:@max-[479px]:col-start-2 oq:@max-[479px]:row-span-1 oq:@max-[479px]:row-start-4 oq:@max-[479px]:mt-2 oq:@max-[479px]:justify-self-start"
               >
-                Ver #{sequenceOf(info.target) ?? info.target.slice(0, 8)}
+                Ver {info.targetLabel}
               </button>
             ) : (
               <span className="oq:row-span-3" />

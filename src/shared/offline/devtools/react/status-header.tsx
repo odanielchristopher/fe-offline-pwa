@@ -1,6 +1,12 @@
 import type { EngineInspection } from '../../engine/inspection';
 
 import { Icon, Logo } from './icons';
+import {
+  modeLabel,
+  orderLabel,
+  ownerLabel,
+  syncActivity,
+} from './presentation/engine-status';
 
 type Props = {
   inspection: EngineInspection;
@@ -21,11 +27,7 @@ export function StatusHeader({
   onClose,
 }: Props) {
   const online = inspection.connectivity === 'online';
-  const sync = inspection.isSyncing
-    ? 'Sincronizando…'
-    : inspection.paused
-      ? 'Envios pausados'
-      : 'Ociosa';
+  const sync = syncActivity(inspection);
   return (
     <>
       <header className="oq:flex oq:items-center oq:gap-3 oq:border-b oq:border-line oq:px-5 oq:py-3.5 oq:@max-[479px]:px-4">
@@ -44,20 +46,17 @@ export function StatusHeader({
         </div>
         <div className="oq:ml-auto oq:flex oq:gap-1.5 oq:@max-[599px]:hidden">
           <span className="oq:rounded-full oq:border oq:border-line-strong oq:px-2.5 oq:py-0.5 oq:text-xs oq:text-soft">
-            Sincronização{' '}
-            {inspection.mode === 'manual' ? 'manual' : 'automática'}
+            {modeLabel(inspection.mode)}
           </span>
           <span className="oq:rounded-full oq:border oq:border-line-strong oq:px-2.5 oq:py-0.5 oq:text-xs oq:text-soft">
-            {inspection.order === 'fifo' ? 'FIFO global' : 'FIFO por faixa'}
+            {orderLabel(inspection.order)}
           </span>
           {inspection.owner !== undefined && (
             <span
               title="Dono da fila: só os comandos dele aparecem e são enviados"
               className="oq:max-w-40 oq:truncate oq:rounded-full oq:border oq:border-line-strong oq:px-2.5 oq:py-0.5 oq:text-xs oq:text-soft"
             >
-              {inspection.owner === null
-                ? 'Sem dono'
-                : `Dono: ${inspection.owner}`}
+              {ownerLabel(inspection.owner)}
             </span>
           )}
         </div>

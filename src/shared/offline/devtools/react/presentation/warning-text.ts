@@ -17,6 +17,8 @@ export function describeWarning(
   icon: IconName;
   tone: Tone;
   target?: string;
+  /** How the target is named on its button, such as `#3`. */
+  targetLabel?: string;
 }> {
   const ref = (id: string) => `#${sequenceOf(id) ?? id.slice(0, 8)}`;
   switch (warning.type) {
@@ -36,6 +38,7 @@ export function describeWarning(
         icon: 'warn',
         tone: TONES.failed,
         target: warning.blockerId,
+        targetLabel: ref(warning.blockerId),
       };
     }
     case 'unknown-handler':
@@ -46,6 +49,7 @@ export function describeWarning(
         icon: 'handler',
         tone: TONES.handler,
         target: warning.commandId,
+        targetLabel: ref(warning.commandId),
       };
     case 'stale-command':
       return {
@@ -55,6 +59,7 @@ export function describeWarning(
         icon: 'clock',
         tone: TONES.backoff,
         target: warning.commandId,
+        targetLabel: ref(warning.commandId),
       };
     case 'insufficient-durability':
       return {
