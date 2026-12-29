@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+
+import type { InspectionEvent } from '../../../../devtools/inspection-history';
+import { eventMeta } from '../../../../devtools/react/presentation/events';
+
+const event = (patch: Partial<InspectionEvent> = {}): InspectionEvent => ({
+  sequence: 1,
+  at: 0,
+  action: 'failed',
+  commandId: 'a',
+  commandSequence: 1,
+  commandType: 'save',
+  lane: 'user:7',
+  attempts: 2,
+  ...patch,
+});
+
+describe('eventMeta', () => {
+  it('names the lane, the attempt and the failure kind', () => {
+    expect(eventMeta(event({ failureKind: 'conflict' }), 'lanes')).toBe(
+      'user:7 · tentativa 2 · conflict',
+    );
+  });
+
+  it('names the global queue in FIFO order and the default lane', () => {
+    expect(eventMeta(event(), 'fifo')).toBe('Fila global · tentativa 2');
+    expect(eventMeta(event({ lane: null }), 'lanes')).toBe(
+      'Faixa padrão · tentativa 2',
+    );
+  });
+
+  it('leaves the attempt out of an enqueue and of a first attempt', () => {
+    expect(eventMeta(event({ action: 'enqueued' }), 'lanes')).toBe('user:7');
+    expect(eventMeta(event({ attempts: 0 }), 'lanes')).toBe('user:7');
+  });
+});

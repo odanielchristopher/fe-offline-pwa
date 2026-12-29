@@ -37,6 +37,7 @@ describe('describeWarning', () => {
     expect(text.text).toBe('#1 parou e segura #2, #3 atrás dele.');
     expect(text.fix).toContain('para liberar a faixa.');
     expect(text.target).toBe('head');
+    expect(text.targetLabel).toBe('#1');
   });
 
   it('speaks of the global queue in FIFO order', () => {
@@ -58,6 +59,7 @@ describe('describeWarning', () => {
     );
 
     expect(text.text).toMatch(/^#01234567 passou/);
+    expect(text.targetLabel).toBe('#01234567');
   });
 
   it('describes durability with the storage labels', () => {
@@ -75,5 +77,6 @@ describe('describeWarning', () => {
       'O armazenamento guarda em memória, mas o mínimo configurado é persistente.',
     );
     expect(text.target).toBeUndefined();
+    expect(text.targetLabel).toBeUndefined();
   });
 });
