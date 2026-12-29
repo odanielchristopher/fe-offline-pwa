@@ -1,10 +1,13 @@
-import type { CommandSubject } from './command';
+import type { Command, CommandSubject } from './command';
 
 /** Where a command belongs: the entity it changes and its lane. */
 export type CommandAddress = Readonly<{
   subject?: CommandSubject;
   lane?: string;
 }>;
+
+/** A subject or, without `id`, every subject of an entity. */
+export type SubjectFilter = Readonly<{ entity: string; id?: string }>;
 
 /** How a type derives the address of a command from its payload and ID. */
 export type AddressSelectors<P = unknown> = Readonly<{
@@ -35,13 +38,30 @@ export function selectAddress<P>(
   };
 }
 
+/**
+ * The commands about a subject, in the order given. Commands without a subject
+ * never match.
+ */
+export function filterBySubject(
+  commands: readonly Command[],
+  { entity, id }: SubjectFilter,
+): readonly Command[] {
+  return commands.filter(
+    ({ subject }) =>
+      subject?.entity === entity && (id === undefined || subject.id === id),
+  );
+}
+
 /** The lane of a subject. Encoded, so different subjects never share one. */
 function subjectLane({ entity, id }: CommandSubject): string {
   return `${encodeURIComponent(entity)}:${encodeURIComponent(id)}`;
 }
 
-/** Keeps only the known fields, which are stored with the command. */
-function checkSubject(subject: CommandSubject): CommandSubject {
+/**
+ * Rejects anything but a pair of non-empty strings, and keeps only the known
+ * fields, which are stored with the command.
+ */
+export function checkSubject(subject: CommandSubject): CommandSubject {
   const { entity, id } = subject ?? {};
   if (typeof entity !== 'string' || typeof id !== 'string' || !entity || !id) {
     throw new TypeError(

@@ -66,7 +66,7 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `commands/queue-state.ts`              | Snapshot imutável, envios em curso, espera por handler e ouvintes     |
 | `commands/command-store.ts`            | Leitura e gravação de uma coleção do `OfflineStorage`                 |
 | `commands/command-records.ts`          | Funções puras que montam, corrigem e regravam o registro              |
-| `commands/command-subject.ts`          | Funções puras: assunto e faixa de um comando pelos seletores do tipo  |
+| `commands/command-subject.ts`          | Funções puras: assunto e faixa de um comando, e filtro por assunto    |
 | `engine/offline-engine.ts`             | Fachada: monta as peças e expõe a API pública do motor                |
 | `engine/command-writer.ts`             | `enqueue` e `send`: grava o comando e dispara o sync                  |
 | `engine/pending-callers.ts`            | Quem chamou `send()` e espera o resultado, por ID                     |

@@ -1,5 +1,10 @@
-import type { Command } from '../commands/command';
+import type { Command, CommandSubject } from '../commands/command';
 import { CommandQueue, type StoredCommands } from '../commands/command-queue';
+import {
+  checkSubject,
+  filterBySubject,
+  type SubjectFilter,
+} from '../commands/command-subject';
 import { ListenerSet } from '../shared/listener-set';
 import { SerialOperations } from '../shared/serial-operations';
 import { defaultIdGenerator } from '../shared/uuid';
@@ -21,6 +26,14 @@ import { SyncEngine } from './sync/sync-engine';
 import { SyncOutcomes } from './sync/sync-outcomes';
 import type { SyncReport } from './sync/sync-report';
 import type { SyncSnapshot } from './sync/sync-types';
+
+/** What `discardSubject` removed and what it left because it was sending. */
+export type SubjectDiscard = Readonly<{
+  /** IDs of the removed commands, in queue order. */
+  discarded: readonly string[];
+  /** IDs of the commands kept because their send had already started. */
+  sending: readonly string[];
+}>;
 
 /** Persists semantic writes and exposes the synchronization lifecycle. */
 export class OfflineEngine {
@@ -272,13 +285,45 @@ export class OfflineEngine {
       if (!command) {
         return;
       }
-      if (this.queue.getSnapshot().sendingIds.includes(id)) {
+      if (this.isSending(id)) {
         throw new Error(`Offline command "${id}" is already sending.`);
       }
-      await this.queue.remove(id);
-      this.callers.reject(id, new CommandDiscardedError(id));
-      this.emit({ type: 'discarded', command });
+      await this.removeDiscarded(command);
       this.synchronization.triggerAutomatic();
+    });
+  }
+
+  /**
+   * Lists the queued commands about a subject, in queue order. Without `id`,
+   * those of every subject of the entity.
+   */
+  commandsOf(filter: SubjectFilter): readonly Command[] {
+    return filterBySubject(this.queue.list(), filter);
+  }
+
+  /**
+   * Discards the commands about one subject, except those being sent.
+   *
+   * @remarks
+   * Removes from the last to the first, so an interruption never leaves a
+   * command without the ones it followed. What to do about the commands that
+   * stayed, listed in `sending`, is up to the application.
+   */
+  async discardSubject(subject: CommandSubject): Promise<SubjectDiscard> {
+    const target = checkSubject(subject);
+    await this.restore();
+    return this.run(async () => {
+      const commands = this.commandsOf(target);
+      const sending = commands.filter(({ id }) => this.isSending(id));
+      const discarded = commands.filter(({ id }) => !this.isSending(id));
+      for (const command of [...discarded].reverse()) {
+        await this.removeDiscarded(command);
+      }
+      if (discarded.length) this.synchronization.triggerAutomatic();
+      return {
+        discarded: discarded.map(({ id }) => id),
+        sending: sending.map(({ id }) => id),
+      };
     });
   }
 
@@ -290,6 +335,16 @@ export class OfflineEngine {
   /** Releases this engine's connectivity subscription. */
   dispose(): void {
     this.synchronization.dispose();
+  }
+
+  private isSending(id: string): boolean {
+    return this.queue.getSnapshot().sendingIds.includes(id);
+  }
+
+  private async removeDiscarded(command: Command): Promise<void> {
+    await this.queue.remove(command.id);
+    this.callers.reject(command.id, new CommandDiscardedError(command.id));
+    this.emit({ type: 'discarded', command });
   }
 
   private onRegistered(type: string): void {

@@ -14,6 +14,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   `engine.define` e em `offline` do adaptador TanStack declara a entidade que o
   comando altera. Ele é gravado no comando e dá a faixa quando o tipo não
   declara `lane`. Comandos antigos o recebem quando o tipo é declarado.
+- Consulta e descarte por assunto (Fase 6): `engine.commandsOf`,
+  `engine.discardSubject`, que informa os comandos que ficaram por estarem em
+  envio, e `filterBySubject` para seletores de `useCommands`.
 - Teste que fixa a receita mínima
   ([princípio 10](./docs/PRINCIPLES.md#10-simples-por-padrão)).
 - Versão do payload e migração por tipo (Fase 5,

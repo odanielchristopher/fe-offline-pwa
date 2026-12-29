@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  CommandDiscardedError,
   MemoryStorage,
   OfflineEngine,
   type Command,
+  type CommandSubject,
   type OfflineEngineOptions,
 } from '../../index';
 import { FakeNetwork } from '../connectivity/fake-network';
@@ -184,5 +186,97 @@ describe('OfflineEngine subjects', () => {
     await engine.restore();
     expect(lane).not.toHaveBeenCalled();
     expect(engine.queue.get('a')?.lane).toBe('old');
+  });
+});
+
+describe('OfflineEngine queries and discards by subject', () => {
+  const visit = (id: string): CommandSubject => ({ entity: 'visit', id });
+
+  /** Visit 42 has commands 1 and 3, visit 77 has 2, and 4 has no subject. */
+  async function queued() {
+    const storage = await seed(
+      stored('1', 1, { subject: visit('42'), lane: 'visit:42' }),
+      stored('2', 2, { subject: visit('77'), lane: 'visit:77' }),
+      stored('3', 3, { subject: visit('42'), lane: 'visit:42' }),
+      stored('4', 4, { type: 'other' }),
+    );
+    const mounted = setup(storage);
+    await mounted.engine.restore();
+    return mounted;
+  }
+  const ids = (commands: readonly Command[]) => commands.map(({ id }) => id);
+
+  it('lists by subject or entity, even before the types are declared', async () => {
+    const { engine } = await queued();
+    expect(ids(engine.commandsOf(visit('42')))).toEqual(['1', '3']);
+    expect(ids(engine.commandsOf({ entity: 'visit' }))).toEqual([
+      '1',
+      '2',
+      '3',
+    ]);
+    expect(engine.commandsOf(visit('99'))).toEqual([]);
+    expect(engine.commandsOf({ entity: 'user' })).toEqual([]);
+  });
+
+  it('discards one subject from the last to the first', async () => {
+    const { engine, storage } = await queued();
+    const discarded: string[] = [];
+    engine.subscribe((event) => {
+      if (event.type === 'discarded') discarded.push(event.command.id);
+    });
+    await expect(engine.discardSubject(visit('42'))).resolves.toEqual({
+      discarded: ['1', '3'],
+      sending: [],
+    });
+    expect(discarded).toEqual(['3', '1']);
+    expect(ids(await storage.list<Command>('commands'))).toEqual(['2', '4']);
+  });
+
+  it('keeps the first commands when an interruption stops the discard', async () => {
+    const { engine, storage } = await queued();
+    const remove = storage.delete.bind(storage);
+    vi.spyOn(storage, 'delete').mockImplementation((collection, key) =>
+      key === '1'
+        ? Promise.reject(new Error('Closed'))
+        : remove(collection, key),
+    );
+    await expect(engine.discardSubject(visit('42'))).rejects.toThrow('Closed');
+    expect(ids(engine.commandsOf(visit('42')))).toEqual(['1']);
+  });
+
+  it('leaves a command being sent, reports it and rejects the other sender', async () => {
+    const { engine } = setup();
+    let finish!: () => void;
+    const execute = vi.fn(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    engine.define({ type: 'visits.answer', subject, execute });
+    // The first write reaches an empty queue and is sent at once.
+    const first = await engine.enqueue('visits.answer', {
+      uid: '42',
+      value: 'one',
+    });
+    const second = engine.send('visits.answer', { uid: '42', value: 'two' });
+    const rejected = expect(second).rejects.toThrow(CommandDiscardedError);
+    await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+    await vi.waitFor(() => expect(engine.queue.list()).toHaveLength(2));
+    const follower = engine.queue.list()[1]!;
+
+    await expect(engine.discardSubject(visit('42'))).resolves.toEqual({
+      discarded: [follower.id],
+      sending: [first.id],
+    });
+    await rejected;
+    finish();
+    await vi.waitFor(() => expect(engine.queue.list()).toEqual([]));
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a discard without an id instead of erasing the whole entity', async () => {
+    const { engine } = await queued();
+    await expect(
+      engine.discardSubject({ entity: 'visit' } as CommandSubject),
+    ).rejects.toThrow('non-empty string');
+    expect(engine.queue.list()).toHaveLength(4);
   });
 });

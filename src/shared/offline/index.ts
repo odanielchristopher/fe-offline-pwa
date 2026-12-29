@@ -81,7 +81,11 @@ export type {
   QueueSnapshot,
   FailureKind,
 } from './commands/command';
-export { OfflineEngine } from './engine/offline-engine';
+export {
+  filterBySubject,
+  type SubjectFilter,
+} from './commands/command-subject';
+export { OfflineEngine, type SubjectDiscard } from './engine/offline-engine';
 export type {
   OfflineEngineOptions,
   RetiredAction,

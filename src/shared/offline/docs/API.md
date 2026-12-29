@@ -87,6 +87,8 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   ação de reenviar.
 - `discard(id)` remove um comando fora de envio e, após o commit, rejeita
   quem aguarda com `CommandDiscardedError`.
+- `commandsOf(filtro)` e `discardSubject(assunto)` estão em
+  [Assunto](#assunto).
 - `getSyncSnapshot()` expõe `isSyncing`, `readyCount`, `nextAttemptAt` e
   `canDispatch`. `canDispatch` é verdadeiro quando o motor está iniciado,
   online e sem pausa: uma cabeça pronta sairia agora. Use-o em vez de
@@ -130,6 +132,29 @@ engine.define({
   declarado, depois da migração. O assunto e a faixa já gravados não mudam.
 - Se `subject` ou `lane` lança erro num comando já gravado, só ele vira falha
   terminal.
+
+Consulte e descarte por assunto:
+
+```ts
+engine.commandsOf({ entity: 'inspection', id: '42' }); // uma vistoria
+engine.commandsOf({ entity: 'inspection' }); // todas as vistorias
+
+const { discarded, sending } = await engine.discardSubject({
+  entity: 'inspection',
+  id: '42',
+});
+```
+
+- `commandsOf` segue a ordem da fila e inclui comandos com falha e de tipos
+  ainda não declarados. Em telas, use a mesma regra no seletor de
+  `useCommands`: `({ commands }) => filterBySubject(commands, filtro)`.
+- `discardSubject` exige o `id` e rejeita sem ele. Para a entidade inteira,
+  percorra o resultado de `commandsOf`.
+- Um comando em envio não é descartado. Os IDs voltam em `sending`, e a
+  aplicação decide o que fazer com eles. Se a API o recusar, ele continua na
+  fila.
+- O descarte vai do último para o primeiro e emite um `discarded` por comando.
+  Quem aguardava recebe `CommandDiscardedError`.
 
 #### Versão do payload e migração
 
