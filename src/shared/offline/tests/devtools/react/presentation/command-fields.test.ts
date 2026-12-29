@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+
+import { commandFields } from '../../../../devtools/react/presentation/command-fields';
+import type { EngineInspection } from '../../../../engine/inspection';
+import { entry } from '../fixtures';
+
+function inspection(order: EngineInspection['order']): EngineInspection {
+  return {
+    order,
+    mode: 'manual',
+    connectivity: 'online',
+    paused: false,
+    isSyncing: false,
+    commands: [],
+    lanes: [],
+  };
+}
+
+const field = (fields: ReturnType<typeof commandFields>, label: string) =>
+  fields.find(([name]) => name === label);
+
+describe('commandFields', () => {
+  it('describes the head and its attempts', () => {
+    const fields = commandFields(
+      entry(1, 'failed', { attempts: 2 }),
+      inspection('lanes'),
+      0,
+    );
+
+    expect(field(fields, 'Posição na faixa')?.[1]).toBe(
+      'Cabeça (próximo a sair)',
+    );
+    expect(field(fields, 'Tentativas')?.[1]).toBe('2');
+    expect(field(fields, 'Próxima tentativa')).toBeUndefined();
+  });
+
+  it('names the command ahead of a follower', () => {
+    const fields = commandFields(entry(2, 'queued'), inspection('lanes'), 0);
+
+    expect(field(fields, 'Posição na faixa')?.[1]).toBe('Atrás de #1');
+  });
+
+  it('counts the attempt in progress while sending', () => {
+    const fields = commandFields(
+      entry(1, 'sending', { attempts: 1 }),
+      inspection('lanes'),
+      0,
+    );
+
+    expect(field(fields, 'Tentativas')?.[1]).toBe('2 em curso');
+  });
+
+  it('adds the next attempt only in backoff', () => {
+    const fields = commandFields(entry(1, 'backoff'), inspection('lanes'), 0);
+
+    expect(field(fields, 'Próxima tentativa')?.[1]).toMatch(/^em 30 s · /);
+  });
+
+  it('sets a named lane in monospace only when lanes are in use', () => {
+    const named = commandFields(entry(1, 'ready'), inspection('lanes'), 0);
+    const fifo = commandFields(entry(1, 'ready'), inspection('fifo'), 0);
+    const defaultLane = commandFields(
+      entry(1, 'ready', {}, null),
+      inspection('lanes'),
+      0,
+    );
+
+    expect(field(named, 'Faixa')?.[2]).toBe(true);
+    expect(field(fifo, 'Faixa')?.[2]).toBe(false);
+    expect(field(defaultLane, 'Faixa')?.[2]).toBe(false);
+  });
+});
