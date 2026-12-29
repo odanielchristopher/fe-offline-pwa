@@ -336,3 +336,67 @@ describe('Phase 4 engine signals', () => {
     ]);
   });
 });
+
+describe('Attempts counted when sending', () => {
+  it('stores the attempt before calling the transport', async () => {
+    const { engine, connectivity, storage } = mount();
+    const stored: unknown[] = [];
+    engine.define({
+      type: 'write',
+      lane,
+      execute: async (_payload: Write, { commandId }) => {
+        stored.push(await storage.get('commands', commandId));
+      },
+    });
+    const dispatched = vi.fn();
+    engine.subscribe((event) => {
+      if (event.type === 'dispatched') dispatched(event);
+    });
+    await engine.enqueue('write', a1);
+    connectivity.set('online');
+    await engine.sync();
+    expect(stored).toEqual([expect.objectContaining({ attempts: 1 })]);
+    expect(dispatched).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        attempt: 1,
+        command: expect.objectContaining({ attempts: 1 }),
+      }),
+    );
+  });
+
+  it('keeps the attempt of a send the session did not see finish', async () => {
+    const first = mount();
+    const started = vi.fn(() => new Promise<never>(() => undefined));
+    first.engine.define({ type: 'write', lane, execute: started });
+    const { id } = await first.engine.enqueue('write', a1);
+    first.connectivity.set('online');
+    void first.engine.sync();
+    await vi.waitFor(() => expect(started).toHaveBeenCalled());
+
+    const second = mount(undefined, first.storage);
+    await second.engine.restore();
+    expect(second.engine.queue.get(id)).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+    });
+    expect(second.engine.queue.get(id)).not.toHaveProperty('retryAttempts');
+  });
+
+  it('sends nothing when the attempt cannot be stored', async () => {
+    const { engine, connectivity, storage } = mount();
+    const execute = vi.fn();
+    engine.define({ type: 'write', lane, execute });
+    const { id } = await engine.enqueue('write', a1);
+    connectivity.set('online');
+    vi.spyOn(storage, 'set').mockRejectedValueOnce(new Error('Quota'));
+
+    await expect(engine.sync()).rejects.toThrow('Quota');
+    expect(execute).not.toHaveBeenCalled();
+    expect(engine.queue.get(id)?.attempts).toBe(0);
+    expect(engine.queue.getSnapshot().sendingIds).toEqual([]);
+
+    await engine.sync();
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(engine.queue.list()).toEqual([]);
+  });
+});

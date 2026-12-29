@@ -28,7 +28,7 @@ export function commandFields(
     [
       'Tentativas',
       eligibility.state === 'sending'
-        ? `${command.attempts + 1} em curso`
+        ? `${command.attempts} em curso`
         : String(command.attempts),
     ],
   ];

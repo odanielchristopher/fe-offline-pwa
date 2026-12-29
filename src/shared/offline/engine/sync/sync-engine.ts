@@ -242,7 +242,7 @@ export class SyncEngine {
         return;
       }
       for (const { command } of items) {
-        this.deps.lifecycle.dispatched(command, command.attempts + 1);
+        this.deps.lifecycle.dispatched(command, command.attempts);
       }
       try {
         const outcomes = await this.dispatcher.send(items);
@@ -284,7 +284,12 @@ export class SyncEngine {
           return definition ? [{ command, execute: definition.execute }] : [];
         });
         queue.setSendingIds(items.map(({ command }) => command.id));
-        return items;
+        try {
+          return await this.countAttempts(items);
+        } catch (error) {
+          queue.setSendingIds([]);
+          throw error;
+        }
       }
       for (const { id } of unread) {
         if (!(await queue.refresh(id))) {
@@ -293,5 +298,25 @@ export class SyncEngine {
         refreshed.add(id);
       }
     }
+  }
+
+  /**
+   * Stores the attempt of each command before it leaves the device.
+   *
+   * @remarks
+   * A command with zero attempts was therefore never sent, even if the page
+   * closed before an outcome arrived (ADR-0015).
+   */
+  private async countAttempts(
+    items: readonly SyncDispatch[],
+  ): Promise<SyncDispatch[]> {
+    const { queue } = this.deps;
+    const counted: SyncDispatch[] = [];
+    for (const { command, execute } of items) {
+      const attempts = command.attempts + 1;
+      await queue.update(command.id, { attempts });
+      counted.push({ command: { ...command, attempts }, execute });
+    }
+    return counted;
   }
 }

@@ -20,7 +20,7 @@ export function reason(entry: Entry, now: number): string {
     case 'backoff':
       return `${label} · nova tentativa ${until(eligibility.nextAttemptAt, now)}`;
     case 'sending':
-      return `${label} · tentativa ${command.attempts + 1} em curso`;
+      return `${label} · tentativa ${command.attempts} em curso`;
     case 'waiting-for-handler':
       return eligibility.reason === 'newer-version'
         ? `${command.type} v${command.version} é mais novo que o código`

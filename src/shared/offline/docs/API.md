@@ -26,7 +26,8 @@ A coleção padrão é `commands`; com `collection: null`, a fila começa sem
 coleção e `enqueue` rejeita. Cada comando tem `id`, `type`, `payload`,
 `status`, `attempts`, `createdAt`, `sequence` e os campos opcionais
 `version`, `lane`, `lastError`, `retryAttempts` e `nextAttemptAt`. Um registro
-sem `version` está na versão 1.
+sem `version` está na versão 1. `attempts` conta os envios iniciados e é gravado
+antes de cada um; `retryAttempts` conta as falhas do ciclo atual.
 
 - `restore()` lê os registros, ordena pela sequência e prepara a próxima.
 - `enqueue(type, payload, { version?, lane? })` grava e devolve um comando
@@ -93,7 +94,7 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   `retryScheduled`, `failed`, `reopened`, `discarded`, `waitingForHandler`,
   `handlerAvailable`, `migrated`, `retired`, `expired`, `ownerChanged`,
   `ownerCleared`, `syncCompleted` e `syncError`. `dispatched` traz `attempt`,
-  o número da tentativa que começa. `reopened` sai de `retry(id)`. Em
+  o número da tentativa que começa, já gravado em `command.attempts`. `reopened` sai de `retry(id)`. Em
   `completed`, `awaited` informa se alguém aguardava a resposta nessa sessão.
   `waitingForHandler` traz `reason`: `missing-type` ou `newer-version`.
   `migrated` traz o comando regravado, `fromType` e `fromVersion`. `retired`

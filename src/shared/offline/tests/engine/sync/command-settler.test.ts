@@ -18,7 +18,10 @@ async function setup(
   vi.useFakeTimers({ now: 1_000 });
   const storage = new MemoryStorage();
   const queue = new CommandQueue(storage, { generateId: () => 'c1' });
-  const command = await queue.enqueue('save', { name: 'One' });
+  await queue.enqueue('save', { name: 'One' });
+  // The sync engine counts the attempt before sending.
+  await queue.update('c1', { attempts: 1 });
+  const command = queue.get('c1')!;
   const lifecycle = {
     isAwaited: vi.fn(() => true),
     completed: vi.fn(),

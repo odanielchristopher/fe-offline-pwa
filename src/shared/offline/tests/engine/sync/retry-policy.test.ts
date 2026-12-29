@@ -15,7 +15,7 @@ const command: Command = {
 };
 
 describe('RetryPolicy', () => {
-  it('doubles the delay up to the maximum and stops at maxAttempts', () => {
+  it('doubles the delay up to the maximum and stops at maxAttempts failures', () => {
     const policy = new RetryPolicy({
       connectivity: new FakeNetwork(),
       retry: { maxAttempts: 4, initialDelayMs: 100, maxDelayMs: 300 },
@@ -28,7 +28,7 @@ describe('RetryPolicy', () => {
       current = { ...current, ...decision };
     }
     expect(delays).toEqual([100, 200, 300, undefined]);
-    expect(current).toMatchObject({ attempts: 4, retryAttempts: 4 });
+    expect(current).toMatchObject({ retryAttempts: 4 });
   });
 
   it('fails terminal kinds at once without counting a retry', () => {
@@ -37,7 +37,6 @@ describe('RetryPolicy', () => {
       policy.decide(command, new TypeError('bad'), 'validation', 0),
     ).toEqual({
       kind: 'validation',
-      attempts: 1,
       retryAttempts: 0,
       lastError: { kind: 'validation', name: 'TypeError', message: 'bad' },
     });

@@ -96,6 +96,11 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Alterado
 
+- `attempts` conta o envio, não o resultado (Fase 6,
+  [ADR-0015](./docs/adr/0015-assunto-edicao-e-compactacao.md)): o motor grava a
+  tentativa antes de chamar o transporte. O comando entregue ao transporte e
+  aos eventos `dispatched` e `completed` já traz a tentativa em curso. O limite
+  de reenvios não muda.
 - **Incompatível:** o gerador de IDs padrão não cai mais para data e contador,
   que não eram únicos entre aparelhos. Sem `crypto.randomUUID`, usa um UUID v4
   de `crypto.getRandomValues`; sem nenhum dos dois, o construtor do motor lança

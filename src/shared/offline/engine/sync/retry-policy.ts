@@ -16,7 +16,6 @@ export type RetryOptions = {
 /** What a failed send changes in a command. */
 export type FailureDecision = Readonly<{
   kind: FailureKind;
-  attempts: number;
   retryAttempts: number;
   lastError: CommandError;
   /** Present when the command should be retried after this instant. */
@@ -70,14 +69,13 @@ export class RetryPolicy {
     );
   }
 
-  /** Records one more attempt and schedules a retry when one is left. */
+  /** Counts a retryable failure and schedules a retry when one is left. */
   decide(
     command: Command,
     error: unknown,
     kind: FailureKind,
     now: number,
   ): FailureDecision {
-    const attempts = command.attempts + 1;
     const retryable = kind === 'network' || kind === 'transient';
     const retryAttempts = (command.retryAttempts ?? 0) + Number(retryable);
     const lastError: CommandError = {
@@ -86,7 +84,7 @@ export class RetryPolicy {
       message: error instanceof Error ? error.message : String(error),
     };
     if (!retryable || retryAttempts >= this.maxAttempts) {
-      return { kind, attempts, retryAttempts, lastError };
+      return { kind, retryAttempts, lastError };
     }
     const delay = Math.min(
       this.maxDelayMs,
@@ -94,7 +92,6 @@ export class RetryPolicy {
     );
     return {
       kind,
-      attempts,
       retryAttempts,
       lastError,
       nextAttemptAt: now + delay,

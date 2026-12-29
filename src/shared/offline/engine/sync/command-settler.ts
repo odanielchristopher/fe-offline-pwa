@@ -23,6 +23,7 @@ export type CommandSettlerOptions = Readonly<{
  *
  * @remarks
  * Runs inside the engine's operation queue; the sync engine wraps the calls.
+ * The attempt was already counted when the command was sent.
  */
 export class CommandSettler {
   private readonly queue: CommandQueue;
@@ -53,12 +54,15 @@ export class CommandSettler {
 
     const { error } = outcome;
     const kind = outcome.kind ?? this.retry.classify(error, command);
-    const { attempts, retryAttempts, lastError, nextAttemptAt } =
-      this.retry.decide(command, error, kind, Date.now());
-    const attempted = { ...command, attempts, retryAttempts, lastError };
+    const { retryAttempts, lastError, nextAttemptAt } = this.retry.decide(
+      command,
+      error,
+      kind,
+      Date.now(),
+    );
+    const attempted = { ...command, retryAttempts, lastError };
     if (nextAttemptAt !== undefined) {
       await queue.update(command.id, {
-        attempts,
         retryAttempts,
         lastError,
         nextAttemptAt,
@@ -85,7 +89,6 @@ export class CommandSettler {
     } else {
       await queue.update(command.id, {
         status: 'failed',
-        attempts,
         retryAttempts,
         lastError,
         nextAttemptAt: undefined,

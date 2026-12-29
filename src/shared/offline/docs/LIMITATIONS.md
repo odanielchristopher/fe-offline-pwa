@@ -12,6 +12,11 @@ duplicação. Em memória, os comandos duram apenas enquanto a instância
 existe. Em `sessionStorage`, sobrevivem ao reload da sessão. IndexedDB e
 `localStorage` persistem além da sessão, sujeitos às políticas do navegador.
 
+O motor grava a tentativa antes de enviar, então `attempts` maior que zero sem
+uma recusa em `lastError` indica que o servidor pode ter aplicado o comando.
+Cada envio custa essa gravação a mais, inclusive online. Em comandos gravados
+antes dessa mudança, `attempts: 0` ainda pode esconder um envio interrompido.
+
 ### Uma aba sincronizando
 
 Use uma única aba para sincronizar. O motor relê cada comando antes de enviar

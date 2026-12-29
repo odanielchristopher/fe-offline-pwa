@@ -53,7 +53,8 @@ erro e decide entre nova tentativa e falha terminal. `CommandSettler` aplica
 cada resultado ao comando: remove, agenda o reenvio ou guarda a falha
 terminal. `SyncReadiness` diz se um envio pode sair agora e publica o
 `SyncSnapshot` que a interface lê. O próprio `SyncEngine` coordena a passagem:
-junta pedidos, respeita o alvo e despacha em rodadas.
+junta pedidos, respeita o alvo, grava a tentativa de cada comando antes do
+transporte e despacha em rodadas.
 
 `OfflineEngine` também mantém um `CommandRegistry` interno. Declarar a
 mutation registra sua função de execução. `useCommands` observa o snapshot de

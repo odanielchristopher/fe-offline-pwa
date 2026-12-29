@@ -18,7 +18,7 @@ const command: Command = {
 describe('InspectionHistory', () => {
   it('keeps metadata only and the failure kind for failures', () => {
     const history = new InspectionHistory('lanes');
-    history.record('dispatched', command, 10, 3);
+    history.record('dispatched', { ...command, attempts: 3 }, 10);
     history.record('failed', command, 11);
     expect(history.list()).toEqual([
       {

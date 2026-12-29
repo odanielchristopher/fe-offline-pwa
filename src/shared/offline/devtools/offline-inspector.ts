@@ -30,6 +30,7 @@ export type InspectorSnapshot = Readonly<{
 const HISTORY_ACTIONS: Partial<
   Record<EngineEvent['type'], InspectionEvent['action']>
 > = {
+  dispatched: 'dispatched',
   completed: 'completed',
   retryScheduled: 'retry-scheduled',
   failed: 'failed',
@@ -152,25 +153,9 @@ export class OfflineInspector {
   }
 
   private observe(event: EngineEvent): void {
-    if (event.type === 'dispatched') {
-      this.history.record(
-        'dispatched',
-        event.command,
-        Date.now(),
-        event.attempt,
-      );
-    } else if (event.type === 'completed') {
-      this.history.record(
-        'completed',
-        event.command,
-        Date.now(),
-        event.command.attempts + 1,
-      );
-    } else {
-      const action = HISTORY_ACTIONS[event.type];
-      if (!action || !('command' in event)) return;
-      this.history.record(action, event.command, Date.now());
-    }
+    const action = HISTORY_ACTIONS[event.type];
+    if (!action || !('command' in event)) return;
+    this.history.record(action, event.command, Date.now());
     this.scheduleRefresh();
   }
 

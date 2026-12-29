@@ -46,12 +46,11 @@ export class InspectionHistory {
     return this.entries;
   }
 
-  /** Records a transition. `attempts` defaults to the command's count. */
+  /** Records a transition. */
   record(
     action: InspectionEvent['action'],
     command: Command,
     at: number,
-    attempts = command.attempts,
   ): void {
     this.entries = [
       ...this.entries.slice(1 - this.limit),
@@ -63,7 +62,7 @@ export class InspectionHistory {
         commandSequence: command.sequence,
         commandType: command.type,
         lane: this.order === 'lanes' ? (command.lane ?? null) : null,
-        attempts,
+        attempts: command.attempts,
         failureKind:
           action === 'failed' || action === 'retry-scheduled'
             ? command.lastError?.kind

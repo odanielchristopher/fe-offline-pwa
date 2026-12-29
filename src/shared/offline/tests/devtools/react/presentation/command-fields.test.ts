@@ -47,7 +47,7 @@ describe('commandFields', () => {
       0,
     );
 
-    expect(field(fields, 'Tentativas')?.[1]).toBe('2 em curso');
+    expect(field(fields, 'Tentativas')?.[1]).toBe('1 em curso');
   });
 
   it('adds the next attempt only in backoff', () => {

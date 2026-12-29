@@ -35,6 +35,10 @@ Com a opção `owner`, a fila só carrega a coleção do dono atual. Os comandos
 outro dono ficam gravados e não aparecem em nenhum estado até ele voltar. Sem
 dono definido, nada é enviado e `enqueue` rejeita.
 
+O motor grava a tentativa em `attempts` antes de chamar o transporte. Se essa
+gravação falha, nada é enviado. Um comando com zero tentativas nunca saiu do
+aparelho, mesmo que a página tenha fechado no meio de um envio.
+
 Rede e falhas transitórias aumentam o contador do ciclo. Ao esgotar o
 orçamento, o comando fica terminal. `retry(id)` abre outro ciclo
 conservando o contador total e a identidade da operação.
