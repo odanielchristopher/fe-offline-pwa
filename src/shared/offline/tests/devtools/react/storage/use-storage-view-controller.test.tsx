@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type { Command } from '../../../../commands/command';
 import type { StoredCommands } from '../../../../commands/command-queue';
@@ -27,6 +27,9 @@ const stored = (commands: readonly Command[]): StoredCommands => ({
 function inspector(read: () => Promise<StoredCommands>): OfflineInspector {
   return { readStorage: read } as unknown as OfflineInspector;
 }
+
+// Without it, React may still have work queued when jsdom is torn down.
+afterEach(cleanup);
 
 describe('useStorageViewController', () => {
   it('reads on open and compares with the queue', async () => {
