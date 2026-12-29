@@ -3,4 +3,4 @@ export {
   OfflineDevTools,
   type DevToolsPosition,
   type OfflineDevToolsProps,
-} from './offline-devtools';
+} from './shell/offline-devtools';
