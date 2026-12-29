@@ -98,6 +98,12 @@ um comando na fila, confirmação de descarte, pausa e erro de leitura do
 armazenamento. O jsdom não tem diálogo modal, então o teste substitui
 `showModal` e `close`.
 
+As regras puras do painel têm testes próprios, sem renderizar nada: formatos
+de tempo, ordem de gravidade, cores do JSON, textos dos avisos, campos do
+detalhe e a visão geral das faixas (ordem, busca, filtro, grupo saudável e
+trilha). O controller da lista de faixas é testado com `renderHook`. Os
+dados de exemplo ficam em `tests/devtools/react/fixtures.ts`.
+
 ```bash
 pnpm test:browser:dev
 ```

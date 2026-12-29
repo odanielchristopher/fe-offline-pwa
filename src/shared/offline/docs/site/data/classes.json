@@ -126,7 +126,7 @@
       "name": "OfflineDevTools",
       "layer": "integration",
       "kind": "componente",
-      "file": "devtools/react/offline-devtools.tsx",
+      "file": "devtools/react/shell/offline-devtools.tsx",
       "does": "Painel React: fila por faixas, detalhe do comando, avisos, histórico e armazenamento.",
       "uses": ["OfflineInspector"],
       "phase": 4

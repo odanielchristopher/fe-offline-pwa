@@ -138,6 +138,11 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 - `devtools/react/presentation.ts` virou a pasta `presentation/`, com um
   arquivo por assunto (tons, estados, eventos, formatos, textos dos comandos,
   explicação do detalhe, avisos e JSON). Textos e visual do painel não mudam.
+- Os componentes maiores do painel foram para `shell/`, `lanes/` e `detail/`,
+  com regras puras, controllers e apresentação separados
+  ([ADR-0014](./docs/adr/0014-componentes-do-painel-com-controller.md)). `Empty`
+  foi para `common/`. A entrada `devtools/react` exporta os mesmos nomes, e o
+  visual não muda.
 
 - Criação e edição de Usuários aguardam o servidor pelo motor de comandos.
   A exclusão confirma a gravação local. Empresas conserva a fila v1.

@@ -53,6 +53,10 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `devtools/warning-evaluator.ts`        | Avisos derivados da inspeção, sem regras de envio próprias            |
 | `devtools/react/`                      | Painel React com Tailwind isolado (`oq:`), ver ADR-0008               |
 | `devtools/react/presentation/`         | Tons, estados, eventos, formatos e textos do painel, um por arquivo   |
+| `devtools/react/shell/`                | Casca: gatilho, abas, relógio e o controller da seleção               |
+| `devtools/react/lanes/`                | Faixas: regras puras, controller, lista e cartão com a trilha         |
+| `devtools/react/detail/`               | Detalhe do comando: campos, payload, ações e seus controllers         |
+| `devtools/react/common/`               | Peças usadas por mais de uma visão, como `Empty`                      |
 | `shared/`                              | **Núcleo:** `ListenerSet`, `SerialOperations`, timers, UUID e globais |
 | `connectivity/`                        | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma         |
 | `storage/`                             | Porta de registros JSON e adaptadores Memory, Web Storage e IndexedDB |
@@ -123,6 +127,10 @@ ADR:
 - Classes com uma responsabilidade cada, dependências pelo construtor, portas
   como classes abstratas e hooks como adaptadores finos (ver
   [ADR-0002](./docs/adr/0002-componentes-em-classes.md)).
+- No painel React, regras puras ficam em `.ts`, o estado num hook
+  `use<Componente>Controller` chamado pelo próprio componente, e o JSX no
+  componente; pastas por área (ver
+  [ADR-0014](./docs/adr/0014-componentes-do-painel-com-controller.md)).
 - O projeto compila com `erasableSyntaxOnly`: sem _parameter properties_, sem
   `enum` e sem `namespace`. Use objetos `as const` e `import type`.
 - Código, nomes e TSDoc em inglês; documentação em `docs/` em português.
