@@ -2,7 +2,7 @@ import '../devtools.css';
 
 import type { OfflineInspector } from '../../offline-inspector';
 import { HistoryView } from '../history-view';
-import { QueueView } from '../queue-view';
+import { QueueView } from '../queue/queue-view';
 import { StatusHeader } from '../status-header';
 import { StorageView } from '../storage-view';
 import { WarningList } from '../warning-list';

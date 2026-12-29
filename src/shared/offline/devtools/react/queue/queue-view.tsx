@@ -1,12 +1,11 @@
-import { useState } from 'react';
-
-import type { EngineInspection } from '../../engine/inspection';
+import type { EngineInspection } from '../../../engine/inspection';
+import { CommandDetail } from '../detail/command-detail';
+import { Icon } from '../icons';
+import { LaneList } from '../lanes/lane-list';
+import type { PanelModel } from '../model';
 
 import { CommandList } from './command-list';
-import { CommandDetail } from './detail/command-detail';
-import { Icon } from './icons';
-import { LaneList } from './lanes/lane-list';
-import type { PanelModel } from './model';
+import { useQueueViewController } from './use-queue-view-controller';
 
 type Props = {
   inspection: EngineInspection;
@@ -40,10 +39,8 @@ export function QueueView({
   canRetry,
   onDiscard,
 }: Props) {
-  const [view, setView] = useState<'lanes' | 'commands'>('lanes');
-  const [laneFilter, setLaneFilter] = useState<string>();
-  const lane = model.lanes.find(({ key }) => key === laneFilter);
-  const entry = selectedId ? model.byId.get(selectedId) : undefined;
+  const { view, setView, lane, entry, openLane, clearLane } =
+    useQueueViewController({ model, selectedId });
   const views = [
     {
       key: 'lanes' as const,
@@ -85,10 +82,7 @@ export function QueueView({
             selectedId={selectedId}
             now={now}
             onSelect={onSelect}
-            onOpenLane={(key) => {
-              setLaneFilter(key);
-              setView('commands');
-            }}
+            onOpenLane={openLane}
           />
         ) : (
           <CommandList
@@ -97,7 +91,7 @@ export function QueueView({
             selectedId={selectedId}
             now={now}
             onSelect={onSelect}
-            onClearLane={() => setLaneFilter(undefined)}
+            onClearLane={clearLane}
           />
         )}
       </div>
