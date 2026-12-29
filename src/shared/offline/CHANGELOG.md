@@ -14,6 +14,8 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   `engine.define` e em `offline` do adaptador TanStack declara a entidade que o
   comando altera. Ele é gravado no comando e dá a faixa quando o tipo não
   declara `lane`. Comandos antigos o recebem quando o tipo é declarado.
+- Teste que fixa a receita mínima
+  ([princípio 10](./docs/PRINCIPLES.md#10-simples-por-padrão)).
 - Versão do payload e migração por tipo (Fase 5,
   [ADR-0010](./docs/adr/0010-formato-e-ciclo-de-vida-do-registro.md)):
   `version` e `migrate` em `engine.define` e em `offline` do adaptador TanStack.

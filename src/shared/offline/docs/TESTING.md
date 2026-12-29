@@ -31,6 +31,10 @@ restauração e snapshots da fila, envio FIFO, confirmação local e no servidor
 handlers ausentes, falhas e descarte. A integração usa um `QueryClient` real e
 verifica que uma escrita migrada não entra no snapshot da v1.
 
+`tests/minimal-recipe.test.ts` fixa a receita mínima: a menor configuração de um
+CRUD simples e os campos que ela grava. Uma mudança que precise alterar esse
+teste contraria o [princípio 10](./PRINCIPLES.md#10-simples-por-padrão).
+
 ## Teste de navegador
 
 Local: `tests/browser/offline-discard.spec.ts`.
