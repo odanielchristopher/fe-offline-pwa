@@ -147,6 +147,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   controllers e regras puras (filtros por estado e comparação com a fila).
   Os textos do cabeçalho, do histórico e dos avisos foram para
   `presentation/`. O cabeçalho, o histórico e os avisos continuam soltos.
+- `TanStackOfflineAdapter` foi avaliado na revisão de arquivos grandes e
+  mantido como está: tipos, a regra de chave para tipo e a classe formam o
+  contrato de um único adaptador, sem regra repetida nem sem teste. O
+  `mutationOptions` fica como ponto de atenção se crescer.
 
 - Criação e edição de Usuários aguardam o servidor pelo motor de comandos.
   A exclusão confirma a gravação local. Empresas conserva a fila v1.
