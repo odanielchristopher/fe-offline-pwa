@@ -172,11 +172,13 @@ Decisões na [ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md).
 - o módulo de campo, **Vistorias** (locais, itens de checklist e fotos), nasce
   com a fila separada por usuário (feito, sem fotos: anexos são a Fase 11).
 
-### Fase 6 — Assunto, edição e compactação ⏳
+### Fase 6 — Assunto, edição e compactação 🔄
 
 **Problema:** a aplicação não consegue perguntar se um registro tem
 pendências, nem corrigir um comando antes do envio, e cada edição do mesmo
 registro vira um comando.
+
+Decisões na [ADR-0015](./adr/0015-assunto-edicao-e-compactacao.md).
 
 - O tipo declara o **assunto** do comando (a entidade que ele altera). A faixa
   pode ser derivada do assunto, sem uma segunda declaração;

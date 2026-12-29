@@ -3,9 +3,10 @@
 - **Status:** Aceita
 - **Data:** 2026-12-23
 - **Alterada por:** [ADR-0011](./0011-descarte-de-tipo-aposentado-respeita-a-faixa.md),
-  no descarte de tipos aposentados, e
+  no descarte de tipos aposentados,
   [ADR-0012](./0012-comando-vencido-so-pode-ser-descartado.md), no reenvio de
-  comandos vencidos.
+  comandos vencidos, e [ADR-0015](./0015-assunto-edicao-e-compactacao.md), na
+  referência da idade.
 
 ## Contexto
 
