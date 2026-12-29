@@ -4,7 +4,7 @@ import type { OfflineInspector } from '../../offline-inspector';
 import { HistoryView } from '../history-view';
 import { QueueView } from '../queue/queue-view';
 import { StatusHeader } from '../status-header';
-import { StorageView } from '../storage-view';
+import { StorageView } from '../storage/storage-view';
 import { WarningList } from '../warning-list';
 
 import { DevToolsTrigger } from './devtools-trigger';
