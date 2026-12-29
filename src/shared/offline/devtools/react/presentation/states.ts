@@ -93,9 +93,13 @@ export const SEVERITY: readonly State[] = [
   'queued',
 ];
 
-export const isProblem = (state: State) =>
+/** The lane cannot advance until someone acts or a type is declared. */
+export const isBlocked = (state: State) =>
   state === 'failed' ||
   state === 'waiting-for-handler' ||
   state === 'waiting-for-lane' ||
-  state === 'waiting-for-migration' ||
-  state === 'backoff';
+  state === 'waiting-for-migration';
+
+/** Blocked or retrying: what "Só com problema" keeps. */
+export const isProblem = (state: State) =>
+  isBlocked(state) || state === 'backoff';

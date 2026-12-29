@@ -74,3 +74,16 @@ export function laneSummary(
       return `Pronta · #${sequence} sai no próximo envio${tail}`;
   }
 }
+
+/** Counts shown above the lanes: "3 faixas · 1 bloqueada · 1 em nova tentativa". */
+export function laneTotals(
+  total: number,
+  blocked: number,
+  retrying: number,
+): string {
+  const parts = [`${total} ${total === 1 ? 'faixa' : 'faixas'}`];
+  if (blocked)
+    parts.push(`${blocked} ${blocked === 1 ? 'bloqueada' : 'bloqueadas'}`);
+  if (retrying) parts.push(`${retrying} em nova tentativa`);
+  return parts.join(' · ');
+}

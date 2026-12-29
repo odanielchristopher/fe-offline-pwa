@@ -5,7 +5,7 @@ import type { EngineInspection } from '../../engine/inspection';
 import { CommandDetail } from './command-detail';
 import { CommandList } from './command-list';
 import { Icon } from './icons';
-import { LaneList } from './lane-list';
+import { LaneList } from './lanes/lane-list';
 import type { PanelModel } from './model';
 
 type Props = {
