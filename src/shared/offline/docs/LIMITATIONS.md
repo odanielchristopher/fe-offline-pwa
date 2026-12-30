@@ -17,6 +17,14 @@ uma recusa em `lastError` indica que o servidor pode ter aplicado o comando.
 Cada envio custa essa gravação a mais, inclusive online. Em comandos gravados
 antes dessa mudança, `attempts: 0` ainda pode esconder um envio interrompido.
 
+### Editar uma criação cuja resposta se perdeu
+
+Editar um comando que já teve tentativa gera um ID novo. Se era uma criação e o
+servidor a aplicou sem o aparelho saber, o comando editado pode criar um segundo
+registro. O motor não sabe quais tipos criam registros e não bloqueia a edição.
+A aplicação evita a duplicação de duas formas: reenviar antes de alterar, ou
+gerar o ID do registro no aparelho, se a API aceitar.
+
 ### Uma aba sincronizando
 
 Use uma única aba para sincronizar. O motor relê cada comando antes de enviar

@@ -54,13 +54,15 @@ export class QueueState {
     });
   }
 
-  replace(command: Command): void {
+  /** Replaces the command in its position, found by the ID it had before. */
+  replace(command: Command, previousId = command.id): void {
     const commands = this.list().map((previous) =>
-      previous.id === command.id ? command : previous,
+      previous.id === previousId ? command : previous,
     );
     this.publish(commands, this.snapshot.sendingIds, {
       type: 'updated',
       command,
+      ...(previousId === command.id ? {} : { previousId }),
     });
   }
 

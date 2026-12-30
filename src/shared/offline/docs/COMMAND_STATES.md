@@ -26,8 +26,10 @@ outra decisão. Um comando com comandos depois dele na mesma faixa vai para
 `failed` mesmo com a ação `discard`.
 
 `edit(id, payload)` troca o conteúdo de um comando pendente ou com falha e o
-deixa em `pending`, na mesma posição. Hoje ele aceita só comandos que nunca
-foram enviados.
+deixa em `pending`, na mesma posição. Se o comando já teve tentativa, ele recebe
+um ID novo e volta a zero tentativas. O motor grava o comando novo, com o ID
+antigo em `supersedes`, e depois apaga o antigo. Se a página fechar entre as duas
+gravações, a restauração carrega só o novo e apaga o antigo.
 
 Com validade configurada, um comando pendente que passa da idade máxima é
 removido, se for o último da sua faixa, ou vai para `failed` com o tipo de

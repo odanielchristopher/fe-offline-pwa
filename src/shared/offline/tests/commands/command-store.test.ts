@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { Command } from '../../commands/command';
 import { CommandStore } from '../../commands/command-store';
@@ -48,5 +48,19 @@ describe('CommandStore', () => {
     expect(await store.clear('commands:a')).toEqual([command('x', 1)]);
     expect(await storage.list('commands:a')).toEqual([]);
     expect(await store.list()).toEqual([command('y', 1)]);
+  });
+
+  it('deletes what a command superseded before the command itself', async () => {
+    const storage = new MemoryStorage();
+    const store = new CommandStore(storage, 'commands');
+    const last = { ...command('c', 1), supersedes: 'b' };
+    await store.set(command('a', 1));
+    await store.set({ ...command('b', 1), supersedes: 'a' });
+    await store.set(last);
+    const remove = vi.spyOn(storage, 'delete');
+
+    expect(await store.count('commands')).toBe(1);
+    expect(await store.clear('commands')).toEqual([last]);
+    expect(remove.mock.calls.map(([, id]) => id)).toEqual(['a', 'b', 'c']);
   });
 });

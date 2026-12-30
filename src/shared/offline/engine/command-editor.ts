@@ -14,12 +14,14 @@ import {
   definitionVersion,
 } from './lifecycle/command-migrator';
 import type { RecordLifecycle } from './lifecycle/record-lifecycle';
+import type { PendingCallers } from './pending-callers';
 import type { SyncEngine } from './sync/sync-engine';
 
 /** What a command editor reads, changes and reports to. */
 export type CommandEditorOptions = Readonly<{
   queue: CommandQueue;
   registry: CommandRegistry;
+  callers: PendingCallers;
   lifecycle: Pick<RecordLifecycle, 'retryRefusal'>;
   synchronization: Pick<SyncEngine, 'checkExpiry' | 'triggerAutomatic'>;
   /** Runs an operation in the engine's operation queue. */
@@ -32,6 +34,7 @@ export type CommandEditorOptions = Readonly<{
 export class CommandEditor {
   private readonly queue: CommandQueue;
   private readonly registry: CommandRegistry;
+  private readonly callers: PendingCallers;
   private readonly lifecycle: CommandEditorOptions['lifecycle'];
   private readonly synchronization: CommandEditorOptions['synchronization'];
   private readonly run: CommandEditorOptions['run'];
@@ -41,6 +44,7 @@ export class CommandEditor {
   constructor(options: CommandEditorOptions) {
     this.queue = options.queue;
     this.registry = options.registry;
+    this.callers = options.callers;
     this.lifecycle = options.lifecycle;
     this.synchronization = options.synchronization;
     this.run = options.run;
@@ -65,7 +69,13 @@ export class CommandEditor {
         address: this.address(command, content),
       });
       if (!edited) throw notQueued(id);
-      this.emit({ type: 'edited', command: edited });
+      const reissued = edited.id !== id;
+      if (reissued) this.callers.move(id, edited.id);
+      this.emit({
+        type: 'edited',
+        command: edited,
+        ...(reissued ? { previousId: id } : {}),
+      });
       this.synchronization.checkExpiry();
       this.synchronization.triggerAutomatic();
       return edited as Command<P>;
@@ -86,7 +96,6 @@ export class CommandEditor {
     ) {
       return `is not in the format declared for the type "${command.type}"`;
     }
-    if (command.attempts > 0) return 'was already sent';
     return undefined;
   }
 

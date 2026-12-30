@@ -18,6 +18,7 @@ import {
   editCommand,
   encodePayload,
   rewriteCommand,
+  withoutSuperseded,
   type CommandEdit,
   type CommandRewrite,
 } from './command-records';
@@ -122,19 +123,13 @@ export class CommandQueue {
       // Without a collection, rejects before spending an ID.
       this.store.current();
       const command = createCommand<P>(type, encodedPayload, {
-        id: this.generateId(),
+        id: await this.newId(),
         sequence: this.nextSequence,
         createdAt: Date.now(),
         version: options.version,
         subject: options.subject,
         lane: options.lane,
       });
-      if (
-        this.get(command.id) ||
-        (await this.store.get(command.id)) !== undefined
-      ) {
-        throw new Error(`Duplicate offline command id "${command.id}".`);
-      }
       await this.store.set(command);
       this.nextSequence += 1;
       this.state.add(command);
@@ -179,7 +174,7 @@ export class CommandQueue {
     return this.run(async () => {
       const command = this.get(id);
       if (command) {
-        await this.store.delete(id);
+        await this.store.delete(command);
         this.state.remove(command);
       }
     });
@@ -223,15 +218,30 @@ export class CommandQueue {
   }
 
   /**
-   * Replaces a stored command's content in place. Returns it, or `undefined`
-   * when it no longer exists. @internal
+   * Replaces a stored command's content in the same position. Returns it, or
+   * `undefined` when it no longer exists.
+   *
+   * @remarks
+   * An ID identifies one content, so a command that was already sent gets a
+   * new one (ADR-0015). The edit counts from the first write: the previous
+   * record, if its deletion fails, is ignored by the next restoration and
+   * deleted before its successor. @internal
    */
   edit(id: string, edit: CommandEdit): Promise<Command | undefined> {
     return this.run(async () => {
       const current = this.get(id);
       if (!current) return undefined;
-      const command = editCommand(current, edit);
-      await this.save(command);
+      const reissued = current.attempts > 0;
+      const command = editCommand(
+        current,
+        edit,
+        reissued ? await this.newId() : id,
+      );
+      await this.store.set(command);
+      this.state.replace(command, id);
+      if (reissued) {
+        await this.store.deleteSuperseded(command).catch(() => undefined);
+      }
       return command;
     });
   }
@@ -275,9 +285,21 @@ export class CommandQueue {
   }
 
   private async load(): Promise<void> {
-    const commands = await this.store.list();
+    const commands = withoutSuperseded(await this.store.list());
+    for (const command of commands) {
+      await this.store.deleteSuperseded(command);
+    }
     this.nextSequence = (commands.at(-1)?.sequence ?? 0) + 1;
     this.state.restore(commands);
+  }
+
+  /** Generates an ID that no command in memory or in storage has. */
+  private async newId(): Promise<string> {
+    const id = this.generateId();
+    if (this.get(id) || (await this.store.get(id)) !== undefined) {
+      throw new Error(`Duplicate offline command id "${id}".`);
+    }
+    return id;
   }
 
   /** Stores a changed command, then publishes it. */

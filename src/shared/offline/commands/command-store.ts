@@ -4,6 +4,7 @@ import type {
 } from '../storage/offline-storage';
 
 import type { Command } from './command';
+import { withoutSuperseded } from './command-records';
 
 const bySequence = (left: Command, right: Command) =>
   left.sequence - right.sequence;
@@ -46,7 +47,10 @@ export class CommandStore {
     return this.name;
   }
 
-  /** The current collection's commands, in sequence order. */
+  /**
+   * The current collection's records, in sequence order, including superseded
+   * ones not deleted yet.
+   */
   async list(): Promise<Command[]> {
     if (this.name === null) return [];
     return (await this.storage.list<Command>(this.name)).sort(bySequence);
@@ -62,21 +66,51 @@ export class CommandStore {
     await this.storage.set(this.current(), command.id, command);
   }
 
-  async delete(id: string): Promise<void> {
-    await this.storage.delete(this.current(), id);
+  /** Deletes a command, after what is left of the ones it superseded. */
+  delete(command: Command): Promise<void> {
+    return this.deleteFrom(this.current(), command);
   }
 
-  /** Counts the records of any collection. */
+  /** Deletes what is left of the commands that this one superseded. */
+  deleteSuperseded(command: Command): Promise<void> {
+    return this.deleteSupersededFrom(this.current(), command);
+  }
+
+  /** Counts the commands of any collection. */
   async count(collection: string): Promise<number> {
-    return (await this.storage.list<Command>(collection)).length;
+    return withoutSuperseded(await this.storage.list<Command>(collection))
+      .length;
   }
 
-  /** Deletes every record of any collection and returns what it held. */
+  /** Deletes every record of any collection and returns its commands. */
   async clear(collection: string): Promise<Command[]> {
-    const commands = await this.storage.list<Command>(collection);
-    for (const { id } of commands) {
-      await this.storage.delete(collection, id);
+    const commands = withoutSuperseded(
+      await this.storage.list<Command>(collection),
+    );
+    for (const command of commands) {
+      await this.deleteFrom(collection, command);
     }
     return commands;
+  }
+
+  /**
+   * The oldest goes first: a superseded record left without its successor
+   * would come back as a command and send the old content.
+   */
+  private async deleteFrom(
+    collection: string,
+    command: Command,
+  ): Promise<void> {
+    await this.deleteSupersededFrom(collection, command);
+    await this.storage.delete(collection, command.id);
+  }
+
+  private async deleteSupersededFrom(
+    collection: string,
+    { supersedes }: Command,
+  ): Promise<void> {
+    if (supersedes === undefined) return;
+    const previous = await this.storage.get<Command>(collection, supersedes);
+    if (previous) await this.deleteFrom(collection, previous);
   }
 }

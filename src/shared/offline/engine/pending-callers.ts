@@ -21,6 +21,12 @@ export class PendingCallers {
     return this.callers.has(commandId);
   }
 
+  /** Makes the caller of a command wait for the ID that replaced it. */
+  move(commandId: string, nextId: string): void {
+    const caller = this.take(commandId);
+    if (caller) this.add(nextId, caller);
+  }
+
   /** Delivers the result. Returns whether someone was waiting for it. */
   resolve(commandId: string, value: unknown): boolean {
     const caller = this.take(commandId);

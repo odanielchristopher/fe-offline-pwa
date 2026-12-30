@@ -82,12 +82,21 @@ export type CommandEdit = Readonly<{
 
 /**
  * The command with new content, pending and without the outcome of the
- * previous one. It keeps its ID, sequence, subject and lane.
+ * previous one. It keeps its sequence, subject and lane.
+ *
+ * @remarks
+ * With another `id`, it becomes a command never sent that supersedes the
+ * previous one.
  */
-export function editCommand(command: Command, edit: CommandEdit): Command {
+export function editCommand(
+  command: Command,
+  edit: CommandEdit,
+  id = command.id,
+): Command {
   const edited = {
     ...edit.address,
     ...command,
+    ...(id === command.id ? {} : { id, attempts: 0, supersedes: command.id }),
     payload: edit.payload,
     createdAt: edit.createdAt,
     status: 'pending' as const,
@@ -96,6 +105,15 @@ export function editCommand(command: Command, edit: CommandEdit): Command {
   delete edited.nextAttemptAt;
   delete edited.retryAttempts;
   return edited;
+}
+
+/**
+ * Leaves out the records replaced by another one, which stay in storage when
+ * the page closes, or a deletion fails, in the middle of an edit.
+ */
+export function withoutSuperseded(commands: readonly Command[]): Command[] {
+  const superseded = new Set(commands.map(({ supersedes }) => supersedes));
+  return commands.filter(({ id }) => !superseded.has(id));
 }
 
 /**

@@ -126,6 +126,7 @@ export class OfflineEngine {
     this.editor = new CommandEditor({
       queue: this.queue,
       registry: this.registry,
+      callers: this.callers,
       lifecycle: this.lifecycle,
       synchronization: this.synchronization,
       run: (operation) => this.run(operation),
@@ -288,7 +289,10 @@ export class OfflineEngine {
    *
    * @remarks
    * The command becomes pending in the same position, and its validity counts
-   * from now. Rejects, changing nothing, when the command no longer exists, is
+   * from now. One that was already sent gets a new ID, so the server does not
+   * take the new content for a repetition: use the returned command, or the
+   * `edited` event, from then on. Whoever waits for `send()` keeps waiting.
+   * Rejects, changing nothing, when the command no longer exists, is
    * being sent, cannot be sent again (see {@link canRetry}), is not in the
    * format its type declares, or would move to another subject or lane.
    */

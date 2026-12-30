@@ -153,6 +153,161 @@ describe('OfflineEngine.edit', () => {
   });
 });
 
+describe('OfflineEngine.edit after an attempt', () => {
+  /** Sends a visit that fails with `error` and returns its queued command. */
+  async function sendOnce(
+    { engine, connectivity, execute }: ReturnType<typeof setup>,
+    error: Error,
+  ) {
+    execute.mockRejectedValueOnce(error);
+    await engine.enqueue('visits.create', visit('1'));
+    connectivity.set('online');
+    await engine.sync();
+    return engine.queue.list()[0]!;
+  }
+  const refused = () => new Error('invalid');
+  /** Classifies every error as one worth retrying, so the command backs off. */
+  const transient = { classifyError: () => 'transient' as const };
+
+  it('gives the edited command a new ID in the same position', async () => {
+    const mounted = setup();
+    const { engine, storage, events, execute } = mounted;
+    const sent = await sendOnce(mounted, refused());
+    expect(sent).toMatchObject({ status: 'failed', attempts: 1 });
+    await engine.enqueue('visits.create', visit('2'));
+
+    const edited = await engine.edit(sent.id, visit('9'));
+    expect(edited.id).not.toBe(sent.id);
+    expect(edited).toEqual({
+      id: edited.id,
+      type: sent.type,
+      payload: visit('9'),
+      status: 'pending',
+      attempts: 0,
+      createdAt: edited.createdAt,
+      sequence: sent.sequence,
+      version: 1,
+      subject: sent.subject,
+      lane: sent.lane,
+      supersedes: sent.id,
+    });
+    expect(engine.queue.list()[0]).toEqual(edited);
+    expect(await storage.get('commands', sent.id)).toBeUndefined();
+    expect(await storage.get('commands', edited.id)).toEqual(edited);
+    expect(events.at(-1)).toEqual({
+      type: 'edited',
+      command: edited,
+      previousId: sent.id,
+    });
+
+    execute.mockClear();
+    await engine.sync();
+    expect(execute.mock.calls[0]).toEqual([
+      visit('9'),
+      { commandId: edited.id },
+    ]);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(await storage.list('commands')).toEqual([]);
+  });
+
+  it('sends without waiting for the backoff of the previous content', async () => {
+    const mounted = setup(transient);
+    const { engine, execute } = mounted;
+    const sent = await sendOnce(mounted, new Error('unavailable'));
+    expect(sent.nextAttemptAt).toBeGreaterThan(Date.now());
+
+    await engine.edit(sent.id, visit('9'));
+    await engine.sync();
+    expect(execute).toHaveBeenLastCalledWith(visit('9'), expect.anything());
+    expect(engine.queue.list()).toEqual([]);
+  });
+
+  it('keeps the caller of send waiting for the new ID', async () => {
+    const { engine, connectivity, execute } = setup(transient);
+    execute.mockRejectedValueOnce(new Error('unavailable'));
+    connectivity.set('online');
+    const result = engine.send('visits.create', visit('1'));
+    await vi.waitFor(() =>
+      expect(engine.queue.list()[0]?.nextAttemptAt).toBeDefined(),
+    );
+    await engine.edit(engine.queue.list()[0]!.id, visit('9'));
+    await engine.sync();
+    await expect(result).resolves.toBe('9');
+  });
+
+  it('keeps the new ID while that content was not sent', async () => {
+    const mounted = setup();
+    const { engine } = mounted;
+    const sent = await sendOnce(mounted, refused());
+    const first = await engine.edit(sent.id, visit('8'));
+    const second = await engine.edit(first.id, visit('9'));
+    expect(second).toMatchObject({ id: first.id, supersedes: sent.id });
+  });
+
+  it('keeps a subject that came from the first ID', async () => {
+    const mounted = setup();
+    const { engine, connectivity } = mounted;
+    engine.define({
+      type: 'visits.draft',
+      subject: (_: Visit, { commandId }) => ({
+        entity: 'visit',
+        id: commandId,
+      }),
+      execute: vi.fn().mockRejectedValue(refused()),
+    });
+    const sent = await engine.enqueue('visits.draft', visit('1'));
+    connectivity.set('online');
+    await engine.sync();
+    const first = await engine.edit(sent.id, visit('8'));
+    await engine.sync();
+    const second = await engine.edit(first.id, visit('9'));
+    expect(new Set([sent.id, first.id, second.id]).size).toBe(3);
+    expect(second.subject).toEqual({ entity: 'visit', id: sent.id });
+    expect(second.lane).toBe(sent.lane);
+  });
+
+  it('finishes on restoration an edit interrupted between the writes', async () => {
+    const storage = await seed(stored({ attempts: 1 }));
+    const next = stored({ id: 'b', payload: visit('9'), supersedes: 'a' });
+    await storage.set('commands', 'b', next);
+    const { engine, connectivity, execute } = setup({ storage });
+
+    await engine.restore();
+    expect(engine.queue.list().map(({ id }) => id)).toEqual(['b']);
+    expect(await storage.get('commands', 'a')).toBeUndefined();
+    connectivity.set('online');
+    await engine.sync();
+    expect(execute.mock.calls.map(([payload]) => payload.site)).toEqual(['9']);
+  });
+
+  it('never brings back the previous content when its deletion failed', async () => {
+    const storage = await seed(stored({ attempts: 1 }));
+    const { engine, connectivity, execute } = setup({ storage });
+    await engine.restore();
+    vi.spyOn(storage, 'delete').mockRejectedValueOnce(new Error('disk'));
+    const edited = await engine.edit('a', visit('9'));
+    expect(engine.queue.list()).toEqual([edited]);
+    expect(await storage.list('commands')).toHaveLength(2);
+
+    connectivity.set('online');
+    await engine.sync();
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(await storage.list('commands')).toEqual([]);
+  });
+
+  it('changes nothing when the new command cannot be stored', async () => {
+    const storage = await seed(stored({ attempts: 1 }));
+    const { engine, events } = setup({ storage });
+    await engine.restore();
+    const before = engine.queue.list();
+    vi.spyOn(storage, 'set').mockRejectedValueOnce(new Error('quota'));
+    await expect(engine.edit('a', visit('9'))).rejects.toThrow('quota');
+    expect(engine.queue.list()).toEqual(before);
+    expect(await storage.list('commands')).toEqual(before);
+    expect(events).toEqual([]);
+  });
+});
+
 describe('OfflineEngine.edit refusals', () => {
   /** Expects the edit to reject and to leave the stored command as it was. */
   async function expectRefusal(

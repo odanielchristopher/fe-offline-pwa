@@ -44,6 +44,12 @@ no `OfflineStorage`, `QueueState` publica o snapshot que telas e motor observam
 e funções puras em `command-records.ts` montam, corrigem e regravam cada
 registro. A fila só publica uma mudança depois que a gravação termina.
 
+Editar um comando já enviado troca o seu ID em duas gravações: primeiro o novo,
+com `supersedes`, depois a exclusão do antigo. A edição vale a partir da
+primeira. `withoutSuperseded` tira o antigo da carga e da contagem, e
+`CommandStore` sempre apaga o antecessor antes do sucessor. Assim, mesmo que uma
+exclusão falhe, o conteúdo antigo não volta à fila.
+
 Cada peça do `SyncEngine` tem uma responsabilidade. `EligibilityEvaluator` é
 puro e decide a elegibilidade de cada comando, tanto para enviar quanto para
 a inspeção, então as duas nunca divergem. `SyncScheduler` assina fila,

@@ -20,7 +20,8 @@ para escritas feitas online.
 
 ## O lado do cliente
 
-Cada comando tem um `id` persistido, igual em todas as tentativas. O handler
+Cada comando tem um `id` persistido, igual em todas as tentativas do mesmo
+conteúdo. O handler
 o recebe no contexto e o envia como chave de idempotência:
 
 ```ts
@@ -82,7 +83,8 @@ async function handleIdempotent(key, scope, execute) {
   uma tentativa ([ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md)).
   É a mesma operação: devolva o resultado guardado. Comparar o corpo só serve
   como diagnóstico, nunca como motivo de recusa. Uma edição feita pelo usuário
-  depois de uma tentativa recebe um ID novo (Fase 6), então não cai aqui.
+  depois de uma tentativa recebe um ID novo
+  ([edição](./API.md#edição)), então não cai aqui.
 - **Guarde a chave por mais tempo do que um comando pode viver** na fila.
   Com uma validade de comandos configurada (Fase 5), use pelo menos esse prazo.
 - **Efeitos fora do banco**, como e-mails e chamadas a outros serviços, não

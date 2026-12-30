@@ -32,6 +32,11 @@ export type Command<P = unknown> = Readonly<{
   /** The entity this command changes, when its type declares one. */
   subject?: CommandSubject;
   lane?: string;
+  /**
+   * ID this command had before an edit gave it a new one. A stored command
+   * whose ID appears here was replaced and is no longer in the queue.
+   */
+  supersedes?: string;
   retryAttempts?: number;
   nextAttemptAt?: number;
 }>;
@@ -55,6 +60,8 @@ export type QueueSnapshot = Readonly<{
 /** Changes observable after the queue publishes its new snapshot. */
 export type CommandEvent =
   | { type: 'restored'; commands: readonly Command[] }
-  | { type: 'enqueued' | 'updated' | 'removed'; command: Command }
+  | { type: 'enqueued' | 'removed'; command: Command }
+  /** `previousId` is present when the update gave the command a new ID. */
+  | { type: 'updated'; command: Command; previousId?: string }
   | { type: 'sending'; id: string | null }
   | { type: 'handlersChanged'; waitingForHandler: readonly Command[] };

@@ -18,8 +18,11 @@ export type EngineEvent =
       type: 'discarded' | 'reopened' | 'handlerAvailable';
       command: Command;
     }
-  /** The content changed through `edit(id, payload)`. */
-  | { type: 'edited'; command: Command }
+  /**
+   * The content changed through `edit(id, payload)`. `previousId` is present
+   * when the command had already been sent and got a new ID.
+   */
+  | { type: 'edited'; command: Command; previousId?: string }
   | { type: 'waitingForHandler'; command: Command; reason: WaitingReason }
   | {
       type: 'migrated';

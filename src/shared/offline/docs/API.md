@@ -168,12 +168,21 @@ const payload = create.payload as CreateInspectionPayload;
 await engine.edit(create.id, { ...payload, siteId: '9' });
 ```
 
-- O comando mantém o ID, a posição, o assunto e a faixa. Volta a pendente, sem
-  erro, e o evento `edited` traz o resultado. Quem aguarda `send()` continua
-  aguardando.
+- O comando mantém a posição, o assunto e a faixa. Volta a pendente, sem erro e
+  sem prazo de backoff, e o evento `edited` traz o resultado. Quem aguarda
+  `send()` continua aguardando.
+- O ID identifica um conteúdo. Um comando nunca enviado (`attempts: 0`) mantém o
+  seu. Depois de qualquer tentativa, a edição gera um **ID novo** e zera
+  `attempts`, para o servidor não confundir o conteúdo novo com uma repetição do
+  anterior. O comando guarda o ID antigo em `supersedes`, e `edited` o traz em
+  `previousId`.
+- Se a tela guarda o ID de um comando, troque-o pelo do retorno de `edit()` ou do
+  evento `edited`, ou procure pelo assunto. O ID antigo deixa de existir na fila.
+- Um assunto ou uma faixa tirados do `commandId` continuam com o primeiro ID. O
+  handler recebe o ID atual.
 - A validade passa a contar da edição, porque `createdAt` é renovado.
 - A edição rejeita, sem mudar a fila, quando:
-  - o comando já saiu da fila, está em envio ou já teve tentativa;
+  - o comando já saiu da fila, ou está em envio;
   - ele venceu, passou da validade ou é de um tipo aposentado;
   - o tipo não está declarado, ou o comando está em outra versão do payload;
   - o payload novo mudaria o assunto ou a faixa. Nesse caso, descarte o comando
