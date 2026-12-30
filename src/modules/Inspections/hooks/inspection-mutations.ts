@@ -3,14 +3,19 @@ import { useMutation } from '@tanstack/react-query';
 import { Entity } from '@shared/config/entity';
 import { QueryKeys } from '@shared/config/query-keys';
 import { httpClient } from '@shared/lib/http-client';
-import { queryClient, tanStackOfflineAdapter } from '@shared/lib/query-client';
+import {
+  offlineEngine,
+  queryClient,
+  tanStackOfflineAdapter,
+} from '@shared/lib/query-client';
 
 import {
   InspectionCommandType,
-  inspectionLane,
+  inspectionSubject,
 } from '../lib/inspection-command-types';
 import { InspectionsApi } from '../lib/inspections-api';
 import { upsertInspection } from '../lib/inspections-cache';
+import { findUnsentCreation } from '../lib/unsent-creation';
 import type {
   AnswerItemPayload,
   CompleteInspectionPayload,
@@ -36,7 +41,7 @@ export const createInspectionMutationOptions =
     offline: {
       type: InspectionCommandType.CREATE,
       confirmation: 'local',
-      lane: (payload) => inspectionLane(payload.uid),
+      subject: ({ uid }) => inspectionSubject(uid),
     },
     meta: { invalidates: [Entity.INSPECTION] },
   });
@@ -52,7 +57,11 @@ export const answerItemMutationOptions = tanStackOfflineAdapter.mutationOptions(
     offline: {
       type: InspectionCommandType.ANSWER,
       confirmation: 'local',
-      lane: (payload) => inspectionLane(payload.uid),
+      subject: ({ uid }) => inspectionSubject(uid),
+      // Items do not depend on each other, so a new answer to one of them may
+      // go ahead of the answers to the others.
+      compact: (previous, next) =>
+        previous.itemId === next.itemId ? next : undefined,
     },
     meta: { invalidates: [Entity.INSPECTION] },
   },
@@ -69,7 +78,7 @@ export const completeInspectionMutationOptions =
     offline: {
       type: InspectionCommandType.COMPLETE,
       confirmation: 'local',
-      lane: (payload) => inspectionLane(payload.uid),
+      subject: ({ uid }) => inspectionSubject(uid),
     },
     meta: { invalidates: [Entity.INSPECTION] },
   });
@@ -84,4 +93,21 @@ export function useAnswerItem() {
 
 export function useCompleteInspection() {
   return useMutation(completeInspectionMutationOptions);
+}
+
+/**
+ * Corrects the site of an inspection that was never sent, by editing its
+ * creation in the queue. No other request is needed.
+ */
+export function useChangeInspectionSite() {
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async ({ uid, siteId }: { uid: string; siteId: string }) => {
+      const creation = findUnsentCreation(offlineEngine.queue.list(), uid);
+      if (!creation) {
+        throw new Error(`The creation of inspection "${uid}" already left.`);
+      }
+      await offlineEngine.edit(creation.id, { ...creation.payload, siteId });
+    },
+  });
 }

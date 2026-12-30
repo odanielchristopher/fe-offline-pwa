@@ -117,9 +117,11 @@ test('fills an inspection offline, keeps it across a technician change and sends
     );
     await note.fill('Porta lateral travada');
     await note.blur();
+    // The note joins the answer still in the queue: 1 creation, 5 answers and
+    // 1 completion.
     await page.getByRole('button', { name: 'Concluir vistoria' }).click();
     await expect(page.getByText('Concluída', { exact: true })).toBeVisible();
-    await expect(page.getByText('8 alterações a enviar')).toBeVisible();
+    await expect(page.getByText('7 alterações a enviar')).toBeVisible();
 
     await page.reload();
     await expect(
@@ -132,7 +134,7 @@ test('fills an inspection offline, keeps it across a technician change and sends
     const dialog = page.getByRole('dialog', {
       name: 'Alterações de Carla Mendes',
     });
-    await expect(dialog).toContainText('8 alterações');
+    await expect(dialog).toContainText('7 alterações');
     await dialog.getByRole('button', { name: 'Guardar para depois' }).click();
     await expect(
       page.getByRole('button', {
@@ -145,8 +147,8 @@ test('fills an inspection offline, keeps it across a technician change and sends
 
     await switchTechnician(page, 'Rafael Souza', 'Carla Mendes');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('8 alterações a enviar')).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('8 pendentes');
+    await expect(page.getByText('7 alterações a enviar')).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('7 pendentes');
 
     await context.setOffline(false);
     await page.getByRole('button', { name: 'Sincronizar' }).click();
@@ -170,6 +172,57 @@ test('fills an inspection offline, keeps it across a technician change and sends
       note: 'Porta lateral travada',
     });
     await expect(page.getByRole('status')).not.toContainText('pendente');
+  } finally {
+    await deleteInspections(request, 't1', since);
+  }
+});
+
+test('corrects the site of an inspection before it is sent', async ({
+  context,
+  page,
+  request,
+}) => {
+  const since = new Date().toISOString();
+  const writes: string[] = [];
+  page.on('request', (sent) => {
+    if (sent.url().includes('/inspections') && sent.method() !== 'GET') {
+      writes.push(sent.method());
+    }
+  });
+  try {
+    await signInAndPrepareOffline(page, 'Carla Mendes');
+    await context.setOffline(true);
+    await startInspection(page, 'Escola Municipal Rio Branco');
+
+    const changeSite = page.getByRole('button', { name: 'Trocar local' });
+    await changeSite.click();
+    await page
+      .getByRole('button', { name: /Posto de Saúde Vila Nova/ })
+      .click();
+    await expect(
+      page.getByRole('heading', { name: 'Posto de Saúde Vila Nova' }),
+    ).toBeVisible();
+    await expect(page.getByText('1 alteração a enviar')).toBeVisible();
+
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { name: 'Posto de Saúde Vila Nova' }),
+    ).toBeVisible();
+
+    await context.setOffline(false);
+    await page.getByRole('button', { name: 'Sincronizar' }).click();
+    await expect(page.getByText(/ a enviar$/)).toHaveCount(0);
+    // The server has it now: the module no longer offers the correction.
+    await expect(changeSite).toHaveCount(0);
+
+    const response = await request.get(`${API_URL}/inspections`, {
+      params: { technicianId: 't1' },
+    });
+    const sent = (
+      (await response.json()) as Array<{ startedAt: string; siteId: string }>
+    ).filter(({ startedAt }) => startedAt >= since);
+    expect(sent.map(({ siteId }) => siteId)).toEqual(['2']);
+    expect(writes).toEqual(['POST']);
   } finally {
     await deleteInspections(request, 't1', since);
   }

@@ -12,7 +12,9 @@ import {
 
 import type { ISite } from '../types';
 
-type NewInspectionSheetProps = {
+type SitePickerSheetProps = {
+  title: string;
+  description: string;
   open: boolean;
   sites: readonly ISite[] | undefined;
   isLoading: boolean;
@@ -20,22 +22,22 @@ type NewInspectionSheetProps = {
   onSelect: (site: ISite) => void;
 };
 
-export function NewInspectionSheet({
+/** Picks a site, to start an inspection or to correct one. */
+export function SitePickerSheet({
+  title,
+  description,
   open,
   sites,
   isLoading,
   onOpenChange,
   onSelect,
-}: NewInspectionSheetProps) {
+}: SitePickerSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle>Nova vistoria</SheetTitle>
-          <SheetDescription>
-            Escolha o local. A vistoria começa neste aparelho, mesmo sem
-            conexão.
-          </SheetDescription>
+          <SheetTitle>{title}</SheetTitle>
+          <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
         <div className="overflow-y-auto px-4 pb-4">
           {isLoading && <ListLoading />}

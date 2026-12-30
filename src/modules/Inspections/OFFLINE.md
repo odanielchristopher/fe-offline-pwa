@@ -22,13 +22,27 @@ exercita.
   depois.
 - **Perfil de campo.** As três escritas (`inspections.create`,
   `inspections.answer` e `inspections.complete`) usam
-  `confirmation: 'local'`: a tela não espera o servidor. Cada vistoria tem a
-  sua faixa (`inspection:<uid>`), então as escritas dela seguem em ordem e as
-  de outras vistorias não esperam.
+  `confirmation: 'local'`: a tela não espera o servidor. As escritas de uma
+  vistoria seguem em ordem na sua faixa, e as de outras vistorias não esperam.
 - **Projeção no módulo.** [`InspectionProjection`](./lib/inspection-projection.ts)
   aplica os comandos pendentes sobre a lista do servidor, e a vistoria criada
   offline aparece com respostas e conclusão. A Fase 8 leva projeções para o
   pacote; esta fica restrita aos tipos do módulo.
+
+## O que a Fase 6 entrega
+
+- **Assunto.** As três escritas declaram a vistoria como assunto
+  (`inspectionSubject`), e a faixa vem dele. A tela da vistoria acha os comandos
+  dela por `filterBySubject`, sem conhecer o payload de cada tipo.
+- **Uma resposta por item na fila.** `inspections.answer` declara `compact` por
+  `itemId`: responder de novo, ou completar a observação, atualiza o comando que
+  ainda não saiu. Os itens não dependem uns dos outros, então a resposta nova
+  pode passar à frente das respostas de outros itens.
+- **Trocar o local.** Uma vistoria que nunca saiu do aparelho aceita a correção
+  do local, com `engine.edit` sobre o comando de criação. Depois de uma
+  tentativa, o servidor pode já ter a vistoria, e o módulo esconde o botão. A
+  regra é do módulo ([`findUnsentCreation`](./lib/unsent-creation.ts)); o pacote
+  aceitaria a edição, com um ID novo.
 
 ## Dados
 
@@ -47,8 +61,8 @@ resultado (conforme, não conforme ou não se aplica) e observação.
 - **Respostas no mesmo documento.** O `PATCH` do json-server substitui objetos
   aninhados, então cada resposta lê a vistoria e grava o mapa inteiro. A
   ordem da faixa evita que uma resposta apague outra.
-- **Uma escrita por resposta.** Responder dez vezes o mesmo item gera dez
-  comandos. A compactação entra na Fase 6.
+- **Local só antes do envio.** A API não tem uma escrita para trocar o local de
+  uma vistoria que já chegou ao servidor.
 - **Sem fotos.** Anexos entram na Fase 11.
 - **Empresas fora do dono.** As mutations pausadas da v1, usadas por
   Empresas, não são separadas por técnico.

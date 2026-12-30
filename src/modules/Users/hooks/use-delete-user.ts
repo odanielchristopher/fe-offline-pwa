@@ -17,7 +17,10 @@ export const deleteUserMutationOptions = tanStackOfflineAdapter.mutationOptions(
 
       return id;
     },
-    offline: { confirmation: 'local', lane: (id) => `user:${id}` },
+    offline: {
+      confirmation: 'local',
+      subject: (id) => ({ entity: Entity.USER, id }),
+    },
     meta: {
       invalidates: [Entity.USER],
     },

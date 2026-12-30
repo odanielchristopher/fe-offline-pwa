@@ -1,10 +1,7 @@
 import { CommandFailures } from '@shared/components/app/command-failures';
 import type { Command } from '@shared/offline';
 
-import {
-  commandInspectionUid,
-  InspectionCommandType,
-} from '../lib/inspection-command-types';
+import { InspectionCommandType } from '../lib/inspection-command-types';
 import type { InspectionView } from '../types';
 
 const actions: Record<string, string> = {
@@ -27,8 +24,9 @@ export function InspectionFailures({
   siteName,
 }: InspectionFailuresProps) {
   function describe(command: Command): string {
-    const uid = commandInspectionUid(command);
-    const inspection = inspections.find((view) => view.uid === uid);
+    const inspection = inspections.find(
+      ({ uid }) => uid === command.subject?.id,
+    );
     return inspection ? siteName(inspection.siteId) : command.id;
   }
 

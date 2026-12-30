@@ -24,8 +24,9 @@ via `TanStackOfflineAdapter`. Cada comando fica num registro do banco
 - O seletor de empresas carrega até 100 registros com a query paginada
   existente. O usuário precisa carregar esses dados antes de usar o
   formulário offline.
-- A demo usa faixas por usuário para edição e exclusão. Cada criação
-  tem faixa própria. Uma falha bloqueia apenas os comandos da sua faixa.
+- Edição e exclusão declaram o usuário como assunto do comando, e a faixa vem
+  dele. Uma criação ainda não tem ID de usuário, então usa o `commandId` e
+  fica numa faixa própria. Uma falha bloqueia apenas os comandos da sua faixa.
 - A lista de falhas oferece **Tentar novamente** e **Descartar**. A primeira
   ação inicia um novo ciclo de tentativas e solicita a sincronização. O
   botão **Sincronizar** respeita o prazo do backoff.

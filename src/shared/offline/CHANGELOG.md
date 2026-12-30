@@ -25,6 +25,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   TanStack junta escritas repetidas do mesmo assunto antes do envio, com
   `'latest'` ou uma função da aplicação. Evento `compacted`. Todos os `send()` do
   comando recebem o mesmo resultado.
+- Assunto, compactação e edição na demonstração (Fase 6): Usuários e Vistorias
+  declaram `subject` no lugar de `lane`; Vistorias junta as respostas do mesmo
+  item e permite corrigir o local de uma vistoria que nunca foi enviada.
 - Teste que fixa a receita mínima
   ([princípio 10](./docs/PRINCIPLES.md#10-simples-por-padrão)).
 - Versão do payload e migração por tipo (Fase 5,

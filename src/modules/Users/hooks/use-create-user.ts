@@ -17,7 +17,13 @@ export const createUserMutationOptions = tanStackOfflineAdapter.mutationOptions(
 
       return response.data;
     },
-    offline: { lane: (_payload, { commandId }) => `user:create:${commandId}` },
+    offline: {
+      // The user has no ID yet, so each creation is a subject of its own.
+      subject: (_payload, { commandId }) => ({
+        entity: Entity.USER,
+        id: commandId,
+      }),
+    },
     meta: {
       invalidates: [Entity.USER],
     },

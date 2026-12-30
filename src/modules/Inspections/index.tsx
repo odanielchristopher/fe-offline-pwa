@@ -20,7 +20,7 @@ import { useIsOnline } from '@shared/hooks/use-is-online';
 
 import { InspectionFailures } from './components/inspection-failures';
 import { InspectionStatus } from './components/inspection-status';
-import { NewInspectionSheet } from './components/new-inspection-sheet';
+import { SitePickerSheet } from './components/site-picker-sheet';
 import { useCreateInspection } from './hooks/inspection-mutations';
 import { useChecklistItems, useSites } from './hooks/inspection-queries';
 import { useInspections } from './hooks/use-inspections';
@@ -143,7 +143,9 @@ export function Inspections() {
         </CardContent>
       </Card>
 
-      <NewInspectionSheet
+      <SitePickerSheet
+        title="Nova vistoria"
+        description="Escolha o local. A vistoria começa neste aparelho, mesmo sem conexão."
         open={isPickingSite}
         sites={sites.data}
         isLoading={sites.isLoading}

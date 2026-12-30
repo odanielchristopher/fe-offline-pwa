@@ -66,7 +66,8 @@ resultado guardado, sem segundo registro.
 Local: `tests/browser/offline-inspections.spec.ts`: o módulo de campo. Entrada
 pela tela do técnico, vistoria criada, respondida e concluída offline, reload,
 troca de técnico com "Guardar para depois" e com "Apagar alterações", e envio
-na ordem da faixa.
+na ordem da faixa. A observação escrita depois da resposta entra no mesmo
+comando, e o local corrigido antes do envio chega ao servidor numa só criação.
 
 Os demais cenários entram já com um técnico (`tests/support/technician.ts`).
 

@@ -1,8 +1,10 @@
 import {
   ArrowLeftIcon,
   CheckCircleIcon,
+  MapPinIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { useTechnicianSession } from '@modules/Technicians/hooks/use-technician-session';
@@ -11,18 +13,22 @@ import { Button } from '@shared/components/ui/button';
 import { Card, CardContent, CardHeader } from '@shared/components/ui/card';
 import { routes } from '@shared/config/Routes/routes';
 import { useIsOnline } from '@shared/hooks/use-is-online';
+import { filterBySubject } from '@shared/offline';
 
 import { ChecklistItemCard } from './components/checklist-item-card';
 import { InspectionFailures } from './components/inspection-failures';
 import { InspectionStatus } from './components/inspection-status';
+import { SitePickerSheet } from './components/site-picker-sheet';
 import {
   useAnswerItem,
+  useChangeInspectionSite,
   useCompleteInspection,
 } from './hooks/inspection-mutations';
 import { useChecklistItems, useSites } from './hooks/inspection-queries';
 import { useInspections } from './hooks/use-inspections';
-import { commandInspectionUid } from './lib/inspection-command-types';
+import { inspectionSubject } from './lib/inspection-command-types';
 import { formatDateTime } from './lib/inspection-labels';
+import { findUnsentCreation } from './lib/unsent-creation';
 import type { IAnswer } from './types';
 
 export function InspectionDetail() {
@@ -35,6 +41,8 @@ export function InspectionDetail() {
   const { inspections, commands, isLoading } = useInspections(technician);
   const answerItem = useAnswerItem();
   const completeInspection = useCompleteInspection();
+  const changeSite = useChangeInspectionSite();
+  const [isPickingSite, setIsPickingSite] = useState(false);
   const inspection = inspections.find((view) => view.uid === uid);
   const siteName = (siteId: string) =>
     sites.data?.find((site) => site.id === siteId)?.name ?? 'Local';
@@ -57,6 +65,8 @@ export function InspectionDetail() {
   const answered = checklist.filter(
     ({ id }) => inspection.answers[id] !== undefined,
   ).length;
+  const canChangeSite =
+    findUnsentCreation(commands, inspection.uid) !== undefined;
   const isCompleted = inspection.status === 'completed';
   const canComplete =
     !isCompleted && checklist.length > 0 && answered === checklist.length;
@@ -96,6 +106,19 @@ export function InspectionDetail() {
             ` · concluída em ${formatDateTime(inspection.completedAt)}`}
         </p>
         <InspectionStatus inspection={inspection} />
+        {canChangeSite && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              changeSite.reset();
+              setIsPickingSite(true);
+            }}
+          >
+            <MapPinIcon />
+            Trocar local
+          </Button>
+        )}
       </header>
 
       <Card className="gap-0 py-0">
@@ -107,14 +130,17 @@ export function InspectionDetail() {
         </CardHeader>
         <CardContent className="p-0">
           <InspectionFailures
-            commands={commands.filter(
-              (command) => commandInspectionUid(command) === uid,
+            commands={filterBySubject(
+              commands,
+              inspectionSubject(inspection.uid),
             )}
             isOnline={isOnline}
             inspections={inspections}
             siteName={siteName}
           />
-          {(answerItem.isError || completeInspection.isError) && (
+          {(answerItem.isError ||
+            completeInspection.isError ||
+            changeSite.isError) && (
             <div className="m-4 flex items-start gap-3 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
               <WarningCircleIcon className="mt-0.5 size-5 shrink-0" />
               <p>Não foi possível guardar a alteração. Tente novamente.</p>
@@ -154,6 +180,19 @@ export function InspectionDetail() {
           )}
         </div>
       )}
+
+      <SitePickerSheet
+        title="Trocar local"
+        description="A vistoria ainda não foi enviada, então o local pode ser corrigido."
+        open={isPickingSite}
+        sites={sites.data}
+        isLoading={sites.isLoading}
+        onOpenChange={setIsPickingSite}
+        onSelect={(site) => {
+          setIsPickingSite(false);
+          changeSite.mutate({ uid: inspection.uid, siteId: site.id });
+        }}
+      />
     </section>
   );
 }
