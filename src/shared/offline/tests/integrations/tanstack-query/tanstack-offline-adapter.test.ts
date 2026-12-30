@@ -394,4 +394,24 @@ describe('TanStackOfflineAdapter', () => {
       lane: 'visit:42',
     });
   });
+
+  it('compacts the writes of a mutation that declares it', async () => {
+    const { adapter, engine } = setup();
+    adapter.mutationOptions({
+      mutationKey: ['visits', 'answer'],
+      mutationFn: async (payload: { uid: string; value: number }) => payload,
+      offline: {
+        subject: ({ uid }) => ({ entity: 'visit', id: uid }),
+        compact: (previous, next) => {
+          expectTypeOf(next).toEqualTypeOf<{ uid: string; value: number }>();
+          return { ...next, value: previous.value + next.value };
+        },
+      },
+    });
+    await engine.enqueue('visits.answer', { uid: '42', value: 1 });
+    await engine.enqueue('visits.answer', { uid: '42', value: 2 });
+    expect(engine.queue.list().map(({ payload }) => payload)).toEqual([
+      { uid: '42', value: 3 },
+    ]);
+  });
 });

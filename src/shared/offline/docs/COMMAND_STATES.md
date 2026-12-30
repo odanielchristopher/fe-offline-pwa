@@ -31,6 +31,10 @@ um ID novo e volta a zero tentativas. O motor grava o comando novo, com o ID
 antigo em `supersedes`, e depois apaga o antigo. Se a página fechar entre as duas
 gravações, a restauração carrega só o novo e apaga o antigo.
 
+Um tipo com `compact` pode juntar uma escrita nova a um comando `pending` que
+nunca foi enviado. O comando continua no mesmo estado, com o mesmo ID e a mesma
+posição.
+
 Com validade configurada, um comando pendente que passa da idade máxima é
 removido, se for o último da sua faixa, ou vai para `failed` com o tipo de
 falha `expired`. Um comando vencido só sai por descarte. Uma falha de outro

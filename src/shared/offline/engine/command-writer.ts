@@ -1,6 +1,7 @@
 import type { Command } from '../commands/command';
 import type { CommandQueue } from '../commands/command-queue';
 
+import type { CommandCompactor } from './command-compactor';
 import { addressSelectors, type CommandRegistry } from './command-registry';
 import type { EngineEvent } from './engine-events';
 import { definitionVersion } from './lifecycle/command-migrator';
@@ -13,6 +14,7 @@ export type CommandWriterOptions = Readonly<{
   queue: CommandQueue;
   registry: CommandRegistry;
   callers: PendingCallers;
+  compactor: CommandCompactor;
   synchronization: Pick<
     SyncEngine,
     'checkExpiry' | 'triggerAutomatic' | 'trigger'
@@ -31,6 +33,7 @@ export class CommandWriter {
   private readonly queue: CommandQueue;
   private readonly registry: CommandRegistry;
   private readonly callers: PendingCallers;
+  private readonly compactor: CommandCompactor;
   private readonly synchronization: CommandWriterOptions['synchronization'];
   private readonly syncMode: 'automatic' | 'manual';
   private readonly owner?: OwnerTransitions;
@@ -42,6 +45,7 @@ export class CommandWriter {
     this.queue = options.queue;
     this.registry = options.registry;
     this.callers = options.callers;
+    this.compactor = options.compactor;
     this.synchronization = options.synchronization;
     this.syncMode = options.syncMode;
     this.owner = options.owner;
@@ -85,12 +89,17 @@ export class CommandWriter {
       }
       const wasEmpty = this.queue.list().length === 0;
       const definition = this.registry.get(type);
-      const command = await this.queue.enqueue(type, payload, {
-        version: definition ? definitionVersion(definition) : 1,
-        ...(definition ? addressSelectors(definition) : {}),
-      });
+      const compacted = (await this.compactor.compact(type, payload)) as
+        Command<P> | undefined;
+      const command =
+        compacted ??
+        (await this.queue.enqueue(type, payload, {
+          version: definition ? definitionVersion(definition) : 1,
+          ...(definition ? addressSelectors(definition) : {}),
+        }));
       // Dispatch and discard wait for this operation, including waiter registration.
       onPersisted?.(command);
+      if (compacted) this.emit({ type: 'compacted', command });
       if (!definition) {
         this.emit({
           type: 'waitingForHandler',

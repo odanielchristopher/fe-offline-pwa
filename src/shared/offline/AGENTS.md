@@ -70,6 +70,7 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `engine/offline-engine.ts`             | Fachada: monta as peças e expõe a API pública do motor                |
 | `engine/command-writer.ts`             | `enqueue` e `send`: grava o comando e dispara o sync                  |
 | `engine/command-editor.ts`             | `edit`: troca o conteúdo de um comando que ainda está na fila         |
+| `engine/command-compactor.ts`          | `compact`: junta uma escrita nova a um comando que espera o envio     |
 | `engine/pending-callers.ts`            | Quem chamou `send()` e espera o resultado, por ID                     |
 | `engine/errors.ts`                     | Erros entregues aos chamadores ou gravados no comando                 |
 | `engine/lifecycle/`                    | Preparo, migração, tipos aposentados e validade do registro           |

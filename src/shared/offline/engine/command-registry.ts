@@ -22,6 +22,17 @@ export type CommandMigrations = Readonly<
   Record<number, (payload: never) => unknown>
 >;
 
+/**
+ * How a write joins a command of the same type and subject never sent.
+ *
+ * @remarks
+ * `latest` keeps the newest payload. A function, pure and synchronous, returns
+ * the final payload, or `undefined` to keep both writes: the search then goes
+ * on to the commands before `previous`, so `next` may be sent ahead of it.
+ */
+export type CommandCompaction<P = unknown> =
+  'latest' | ((previous: P, next: P) => P | undefined);
+
 /** The sole declaration of a stable command type and its execution function. */
 export type CommandDefinition<P = unknown, R = unknown> = {
   type: string;
@@ -37,6 +48,11 @@ export type CommandDefinition<P = unknown, R = unknown> = {
   subject?: (payload: P, context: CommandContext) => CommandSubject;
   /** The lane of a command, when its order does not follow the subject. */
   lane?: (payload: P, context: CommandContext) => string;
+  /**
+   * Joins repeated writes about a subject while they wait. Needs `subject`.
+   * Without it, every command is kept.
+   */
+  compact?: CommandCompaction<P>;
   execute: (payload: P, context: CommandContext) => R | Promise<R>;
 };
 
@@ -97,6 +113,11 @@ export class CommandRegistry {
       validateExpiry(
         definition.expiry,
         `Expiry of offline command type "${type}"`,
+      );
+    }
+    if (definition.compact && !definition.subject) {
+      throw new Error(
+        `Offline command type "${type}" declares compact without a subject.`,
       );
     }
     if (definition.replaces?.includes(type)) {

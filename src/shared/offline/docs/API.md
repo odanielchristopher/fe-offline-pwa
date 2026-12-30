@@ -59,7 +59,7 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   registra uma definição por tipo. `execute(payload, { commandId })` recebe a identidade
   persistida. `subject(payload, { commandId })` diz qual entidade
   o comando altera (ver [Assunto](#assunto)). `lane(payload, { commandId })`
-  seleciona a faixa como texto.
+  seleciona a faixa como texto. `compact` está em [Compactação](#compactação).
   `version`, `migrate` e `replaces` estão em
   [Versão do payload](#versão-do-payload-e-migração) e
   [Tipos renomeados e aposentados](#tipos-renomeados-e-aposentados).
@@ -96,7 +96,7 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   combinar conectividade e pausa na aplicação. `subscribeSync(listener)`
   avisa sobre mudanças desse snapshot.
 - `subscribe(listener)` observa `dispatched`, `completed`, `networkError`,
-  `retryScheduled`, `failed`, `reopened`, `edited`, `discarded`, `waitingForHandler`,
+  `retryScheduled`, `failed`, `reopened`, `edited`, `compacted`, `discarded`, `waitingForHandler`,
   `handlerAvailable`, `migrated`, `retired`, `expired`, `ownerChanged`,
   `ownerCleared`, `syncCompleted` e `syncError`. `dispatched` traz `attempt`,
   o número da tentativa que começa, já gravado em `command.attempts`. `reopened` sai de `retry(id)`. Em
@@ -189,6 +189,42 @@ await engine.edit(create.id, { ...payload, siteId: '9' });
     e crie outro.
 - Um comando antigo que falhou porque `subject` ou `lane` lançou erro pode ser
   corrigido por aqui: o assunto e a faixa vêm do payload novo.
+
+#### Compactação
+
+Por padrão, cada escrita vira um comando. Um tipo com assunto pode juntar as
+escritas repetidas enquanto elas esperam o envio:
+
+```ts
+engine.define({
+  type: 'inspections.answer',
+  subject: ({ uid }) => ({ entity: 'inspection', id: uid }),
+  // Junta respostas do mesmo item e mantém as dos outros separadas.
+  compact: (previous, next) =>
+    previous.itemId === next.itemId ? next : undefined,
+  execute: answer,
+});
+```
+
+- `compact: 'latest'` fica sempre com o payload mais recente do assunto. Use-o
+  quando cada escrita leva o registro inteiro.
+- A função recebe o payload do comando na fila e o novo. Ela devolve o payload
+  final, ou `undefined` para não juntar e seguir para o comando anterior. Ao
+  devolver `undefined`, a aplicação aceita que a escrita nova passe à frente
+  daquele comando.
+- A função é pura e síncrona, de JSON para JSON. Se ela lança erro, ou se o
+  resultado muda o assunto ou a faixa, `enqueue` rejeita e a fila não muda.
+- O comando que já estava na fila mantém o ID e a posição. A validade passa a
+  contar da escrita nova. `enqueue` resolve com ele, e o evento `compacted` o
+  traz.
+- A busca vai do fim para o começo da faixa. Ela para, e a escrita ganha um
+  comando próprio, ao encontrar um comando de outro tipo ou assunto, já tentado,
+  em envio, com falha, vencido, em outra versão do payload ou, no modo por
+  faixas, que ainda espera o seu tipo e por isso não tem faixa.
+- No FIFO global, a fila inteira é uma faixa. Escritas de outros assuntos no meio
+  interrompem a busca, e menos comandos são juntados.
+- Todos os `send()` juntados recebem o mesmo resultado ou o mesmo erro.
+- `compact` sem `subject` lança erro na declaração.
 
 #### Versão do payload e migração
 

@@ -58,17 +58,11 @@ export class CommandEditor {
     const encoded = encodePayload(payload);
     await this.restore();
     return this.run(async () => {
-      const content = decodePayload<P>(encoded);
       const command = this.queue.get(id);
       if (!command) throw notQueued(id);
       const refusal = this.refusal(command);
       if (refusal) throw new Error(`Offline command "${id}" ${refusal}.`);
-      const edited = await this.queue.edit(id, {
-        payload: content,
-        createdAt: Date.now(),
-        address: this.address(command, content),
-      });
-      if (!edited) throw notQueued(id);
+      const edited = await this.replace(command, decodePayload<P>(encoded));
       const reissued = edited.id !== id;
       if (reissued) this.callers.move(id, edited.id);
       this.emit({
@@ -78,12 +72,29 @@ export class CommandEditor {
       });
       this.synchronization.checkExpiry();
       this.synchronization.triggerAutomatic();
-      return edited as Command<P>;
+      return edited;
     });
   }
 
+  /**
+   * Stores new content in a command that has no {@link refusal}, as long as it
+   * keeps the subject and lane.
+   *
+   * @remarks
+   * Runs inside the engine's operation queue; the caller wraps it.
+   */
+  async replace<P>(command: Command, payload: P): Promise<Command<P>> {
+    const edited = await this.queue.edit(command.id, {
+      payload,
+      createdAt: Date.now(),
+      address: this.address(command, payload),
+    });
+    if (!edited) throw notQueued(command.id);
+    return edited as Command<P>;
+  }
+
   /** Why the command cannot be edited, or `undefined` when it can. */
-  private refusal(command: Command): string | undefined {
+  refusal(command: Command): string | undefined {
     if (this.queue.getSnapshot().sendingIds.includes(command.id)) {
       return 'is already sending';
     }

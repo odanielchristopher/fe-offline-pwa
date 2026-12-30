@@ -113,6 +113,13 @@ restauração ou troca de dono
   regra que dá o assunto e a faixa de um comando, tanto ao enfileirar quanto ao
   completar registros antigos. Sem `lane` declarada, a faixa vem do assunto
   ([ADR-0015](./adr/0015-assunto-edicao-e-compactacao.md)).
+- **Edição e compactação.** `CommandEditor` diz quais comandos aceitam conteúdo
+  novo e o grava. `CommandCompactor` procura, na faixa, o comando que recebe uma
+  escrita repetida e usa o editor para gravá-la. `CommandWriter` só cria um
+  comando quando a busca não encontra nenhum. A busca percorre a fila em memória,
+  sem índice: com 5.000 comandos em 100 assuntos, juntar por função custou
+  0,2 ms a mais por escrita; com os 5.000 no mesmo assunto e nenhum par, 9 ms
+  (Node, `MemoryStorage`, máquina de desenvolvimento).
 - **Tipos aposentados.** `retiredTypes` diz se os comandos de um tipo removido
   são descartados ou falham. O descarte só remove o último comando da faixa,
   para não liberar os seguintes fora de ordem

@@ -9,6 +9,7 @@ import { ListenerSet } from '../shared/listener-set';
 import { SerialOperations } from '../shared/serial-operations';
 import { defaultIdGenerator } from '../shared/uuid';
 
+import { CommandCompactor } from './command-compactor';
 import { CommandEditor } from './command-editor';
 import { CommandRegistry, type CommandDefinition } from './command-registry';
 import { CommandWriter } from './command-writer';
@@ -57,8 +58,9 @@ export class OfflineEngine {
     const order = options.sync?.order ?? 'fifo';
     const retiredTypes = new RetiredTypes(options.retiredTypes);
     this.syncMode = options.sync?.mode ?? 'automatic';
+    const generateId = options.generateId ?? defaultIdGenerator();
     this.queue = new CommandQueue(options.storage, {
-      generateId: options.generateId ?? defaultIdGenerator(),
+      generateId,
       // With an owner, no collection is open until setOwner names one.
       ...(options.owner ? { collection: null } : {}),
     });
@@ -112,23 +114,31 @@ export class OfflineEngine {
           emit,
         })
       : undefined;
-    this.writer = new CommandWriter({
-      queue: this.queue,
-      registry: this.registry,
-      callers: this.callers,
-      synchronization: this.synchronization,
-      syncMode: this.syncMode,
-      owner: this.owner,
-      run: (operation) => this.run(operation),
-      restore: () => this.restore(),
-      emit,
-    });
     this.editor = new CommandEditor({
       queue: this.queue,
       registry: this.registry,
       callers: this.callers,
       lifecycle: this.lifecycle,
       synchronization: this.synchronization,
+      run: (operation) => this.run(operation),
+      restore: () => this.restore(),
+      emit,
+    });
+    this.writer = new CommandWriter({
+      queue: this.queue,
+      registry: this.registry,
+      callers: this.callers,
+      compactor: new CommandCompactor({
+        queue: this.queue,
+        registry: this.registry,
+        editor: this.editor,
+        lifecycle: this.lifecycle,
+        order,
+        generateId,
+      }),
+      synchronization: this.synchronization,
+      syncMode: this.syncMode,
+      owner: this.owner,
       run: (operation) => this.run(operation),
       restore: () => this.restore(),
       emit,
@@ -197,7 +207,13 @@ export class OfflineEngine {
     return this.owner ? this.owner.clear(owner) : withoutOwnerOption();
   }
 
-  /** Resolves as soon as the command is durably enqueued. */
+  /**
+   * Resolves as soon as the command is durably enqueued.
+   *
+   * @remarks
+   * When its type declares `compact`, the write may join a waiting command,
+   * and resolves with that one.
+   */
   enqueue<P>(type: string, payload: P): Promise<Command<P>> {
     return this.writer.enqueue(type, payload);
   }

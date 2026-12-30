@@ -48,6 +48,14 @@ describe('CommandRegistry', () => {
     ]);
   });
 
+  it('refuses compact without a subject', () => {
+    const registry = new CommandRegistry(() => undefined);
+    expect(() =>
+      registry.define({ type: 'x', compact: 'latest', execute }),
+    ).toThrow('declares compact without a subject');
+    expect(registry.get('x')).toBeUndefined();
+  });
+
   it('refuses to declare or replace a retired type, or to replace itself', () => {
     const registry = new CommandRegistry(() => undefined, {
       retiredTypes: ['users.archive'],

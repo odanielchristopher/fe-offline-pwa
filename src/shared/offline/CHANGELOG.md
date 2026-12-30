@@ -21,6 +21,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   comando na fila, na mesma posição, e renova a validade. Depois de uma
   tentativa, o comando recebe um ID novo e guarda o anterior em `supersedes`.
   Evento `edited`, com `previousId` quando o ID muda.
+- Compactação (Fase 6): `compact` em `engine.define` e em `offline` do adaptador
+  TanStack junta escritas repetidas do mesmo assunto antes do envio, com
+  `'latest'` ou uma função da aplicação. Evento `compacted`. Todos os `send()` do
+  comando recebem o mesmo resultado.
 - Teste que fixa a receita mínima
   ([princípio 10](./docs/PRINCIPLES.md#10-simples-por-padrão)).
 - Versão do payload e migração por tipo (Fase 5,

@@ -8,35 +8,38 @@ export type PendingCaller = Readonly<{
  * Callers of `send()` waiting for their command's outcome, by command ID.
  *
  * @remarks
- * Each caller is settled at most once: resolving or rejecting removes it.
+ * A command that joined several writes has several callers, and all receive
+ * the same outcome. Each is settled at most once: resolving or rejecting
+ * removes it.
  */
 export class PendingCallers {
-  private readonly callers = new Map<string, PendingCaller>();
+  private readonly callers = new Map<string, readonly PendingCaller[]>();
 
-  add(commandId: string, caller: PendingCaller): void {
-    this.callers.set(commandId, caller);
+  add(commandId: string, ...callers: readonly PendingCaller[]): void {
+    const waiting = this.callers.get(commandId) ?? [];
+    this.callers.set(commandId, [...waiting, ...callers]);
   }
 
   has(commandId: string): boolean {
     return this.callers.has(commandId);
   }
 
-  /** Makes the caller of a command wait for the ID that replaced it. */
+  /** Makes the callers of a command wait for the ID that replaced it. */
   move(commandId: string, nextId: string): void {
-    const caller = this.take(commandId);
-    if (caller) this.add(nextId, caller);
+    const callers = this.take(commandId);
+    if (callers.length) this.add(nextId, ...callers);
   }
 
   /** Delivers the result. Returns whether someone was waiting for it. */
   resolve(commandId: string, value: unknown): boolean {
-    const caller = this.take(commandId);
-    caller?.resolve(value);
-    return caller !== undefined;
+    const callers = this.take(commandId);
+    for (const { resolve } of callers) resolve(value);
+    return callers.length > 0;
   }
 
-  /** Delivers the error, if someone is waiting. */
+  /** Delivers the error to whoever is waiting. */
   reject(commandId: string, error: unknown): void {
-    this.take(commandId)?.reject(error);
+    for (const { reject } of this.take(commandId)) reject(error);
   }
 
   /** Rejects every waiting caller with the error made for its command. */
@@ -46,9 +49,9 @@ export class PendingCallers {
     }
   }
 
-  private take(commandId: string): PendingCaller | undefined {
-    const caller = this.callers.get(commandId);
+  private take(commandId: string): readonly PendingCaller[] {
+    const callers = this.callers.get(commandId) ?? [];
     this.callers.delete(commandId);
-    return caller;
+    return callers;
   }
 }

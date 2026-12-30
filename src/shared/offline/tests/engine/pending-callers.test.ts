@@ -19,6 +19,18 @@ describe('PendingCallers', () => {
     expect(waiting.resolve).toHaveBeenCalledExactlyOnceWith('result');
   });
 
+  it('gives every caller of a command the same outcome', () => {
+    const callers = new PendingCallers();
+    const [first, second] = [caller(), caller()];
+    callers.add('a', first);
+    callers.add('a', second);
+    callers.move('a', 'b');
+
+    expect(callers.resolve('b', 'result')).toBe(true);
+    expect(first.resolve).toHaveBeenCalledExactlyOnceWith('result');
+    expect(second.resolve).toHaveBeenCalledExactlyOnceWith('result');
+  });
+
   it('moves a caller to another command', () => {
     const callers = new PendingCallers();
     const waiting = caller();

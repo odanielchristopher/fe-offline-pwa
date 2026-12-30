@@ -99,6 +99,7 @@ export {
   CommandRetiredError,
 } from './engine/errors';
 export type {
+  CommandCompaction,
   CommandContext,
   CommandDefinition,
   CommandMigrations,

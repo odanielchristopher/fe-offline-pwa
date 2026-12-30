@@ -23,6 +23,8 @@ export type EngineEvent =
    * when the command had already been sent and got a new ID.
    */
   | { type: 'edited'; command: Command; previousId?: string }
+  /** A write joined this command, which was waiting to be sent. */
+  | { type: 'compacted'; command: Command }
   | { type: 'waitingForHandler'; command: Command; reason: WaitingReason }
   | {
       type: 'migrated';
