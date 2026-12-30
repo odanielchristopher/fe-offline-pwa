@@ -73,6 +73,25 @@ describe('OfflineEngine', () => {
     expect(await storage.list('commands')).toEqual([]);
   });
 
+  it('stores the payload as it was when the write was requested', async () => {
+    const { engine } = setup();
+    engine.define({ type: 'write', execute: vi.fn() });
+    const enqueued = { name: 'before' };
+    const sent = { name: 'before' };
+
+    const stored = engine.enqueue('write', enqueued);
+    void engine.send('write', sent).catch(() => {});
+    enqueued.name = 'after';
+    sent.name = 'after';
+
+    await stored;
+    await pending(engine, 2);
+    expect(engine.queue.list().map(({ payload }) => payload)).toEqual([
+      { name: 'before' },
+      { name: 'before' },
+    ]);
+  });
+
   it('keeps the head pending on network failure and blocks subsequent commands', async () => {
     const networkError = new Error('Network error');
     const validation = new Error('Invalid input');

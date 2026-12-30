@@ -186,6 +186,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Corrigido
 
+- `engine.enqueue` e `engine.send` copiam o payload no momento da chamada. Antes,
+  uma alteração feita no objeto enquanto a fila era restaurada chegava ao
+  comando gravado.
 - Revisão da Fase 5:
   - reenviar uma falha mais velha que a validade a vencia na hora, e com
     `discard` ela sumia sem aviso. Agora `canRetry` é falso e `retry` rejeita

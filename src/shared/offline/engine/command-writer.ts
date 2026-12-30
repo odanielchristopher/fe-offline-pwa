@@ -1,5 +1,6 @@
 import type { Command } from '../commands/command';
 import type { CommandQueue } from '../commands/command-queue';
+import { decodePayload, encodePayload } from '../commands/command-records';
 
 import type { CommandCompactor } from './command-compactor';
 import { addressSelectors, type CommandRegistry } from './command-registry';
@@ -79,6 +80,8 @@ export class CommandWriter {
     if (this.registry.isRetired(type)) {
       throw new Error(`Offline command type "${type}" is retired.`);
     }
+    // Copied now, so later changes to the caller's object do not matter.
+    const content = decodePayload<P>(encodePayload(payload));
     await this.restore();
     await this.owner?.settled();
     return this.run(async () => {
@@ -89,11 +92,11 @@ export class CommandWriter {
       }
       const wasEmpty = this.queue.list().length === 0;
       const definition = this.registry.get(type);
-      const compacted = (await this.compactor.compact(type, payload)) as
+      const compacted = (await this.compactor.compact(type, content)) as
         Command<P> | undefined;
       const command =
         compacted ??
-        (await this.queue.enqueue(type, payload, {
+        (await this.queue.enqueue(type, content, {
           version: definition ? definitionVersion(definition) : 1,
           ...(definition ? addressSelectors(definition) : {}),
         }));
