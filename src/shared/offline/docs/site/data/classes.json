@@ -57,7 +57,7 @@
       "layer": "app",
       "kind": "funcionalidade",
       "file": "src/modules/Users/",
-      "does": "Declara as operações de usuário como comandos e mostra pendências, falhas e ações por registro.",
+      "does": "Declara as operações de usuário como comandos, com o usuário como assunto, e mostra pendências, falhas e ações por registro.",
       "uses": ["TanStackOfflineAdapter", "useCommands", "OfflineEngine"],
       "phase": 2
     },
@@ -67,7 +67,7 @@
       "layer": "app",
       "kind": "funcionalidade",
       "file": "src/modules/Inspections/",
-      "does": "Módulo de campo: escritas com confirmação local numa faixa por vistoria e projeção das pendências sobre a lista do servidor.",
+      "does": "Módulo de campo: escritas com confirmação local e a vistoria como assunto, respostas compactadas por item, local corrigível antes do envio e projeção das pendências sobre a lista do servidor.",
       "uses": ["TanStackOfflineAdapter", "useCommands", "OfflineEngine"],
       "phase": 5
     },
@@ -152,7 +152,7 @@
       "layer": "devtools",
       "kind": "classe",
       "file": "devtools/inspection-history.ts",
-      "does": "Guarda até 200 eventos do motor nesta sessão, só em memória.",
+      "does": "Guarda até 200 eventos do motor nesta sessão, só em memória, inclusive edições e compactações.",
       "uses": ["OfflineEngine"],
       "phase": 4,
       "isNew": true
@@ -185,11 +185,13 @@
       "layer": "engine",
       "kind": "fachada",
       "file": "engine/offline-engine.ts",
-      "does": "Fachada do motor: monta as peças e expõe define, enqueue, send, sync, retry, discard, dono, inspeção e eventos.",
+      "does": "Fachada do motor: monta as peças e expõe define, enqueue, send, edit, sync, retry, discard, consulta e descarte por assunto, dono, inspeção e eventos.",
       "uses": [
         "CommandQueue",
         "CommandRegistry",
         "CommandWriter",
+        "CommandEditor",
+        "CommandCompactor",
         "RecordLifecycle",
         "CommandUpgrader",
         "OwnerTransitions",
@@ -207,12 +209,46 @@
       "layer": "engine",
       "kind": "classe",
       "file": "engine/command-writer.ts",
-      "does": "Grava os comandos de enqueue e send depois da restauração e da troca de dono, registra quem espera e dispara a sincronização.",
+      "does": "Grava os comandos de enqueue e send depois da restauração e da troca de dono: junta a escrita a um comando que espera, se o tipo permitir, ou cria outro. Registra quem espera e dispara a sincronização.",
       "uses": [
         "CommandQueue",
         "CommandRegistry",
+        "CommandCompactor",
         "PendingCallers",
         "OwnerTransitions",
+        "SyncEngine"
+      ],
+      "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "CommandCompactor",
+      "name": "CommandCompactor",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/command-compactor.ts",
+      "does": "Procura, do fim da faixa para o começo, um comando nunca enviado que possa receber a escrita nova, e aplica a regra compact do tipo.",
+      "uses": [
+        "CommandEditor",
+        "CommandQueue",
+        "CommandRegistry",
+        "RecordLifecycle"
+      ],
+      "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "CommandEditor",
+      "name": "CommandEditor",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/command-editor.ts",
+      "does": "Troca o conteúdo de um comando na fila, sem mudar posição, assunto nem faixa, e diz por que uma edição é recusada.",
+      "uses": [
+        "CommandQueue",
+        "CommandRegistry",
+        "RecordLifecycle",
+        "PendingCallers",
         "SyncEngine"
       ],
       "phase": 6,
@@ -224,7 +260,7 @@
       "layer": "engine",
       "kind": "classe",
       "file": "engine/pending-callers.ts",
-      "does": "Guarda quem chamou send() e espera o resultado, e liquida cada um uma única vez.",
+      "does": "Guarda quem chamou send() e espera o resultado, um ou mais por comando, e liquida cada um uma única vez. Acompanha o comando quando uma edição troca o ID.",
       "uses": [],
       "phase": 6,
       "isNew": true
@@ -264,7 +300,7 @@
       "layer": "engine",
       "kind": "classe",
       "file": "engine/lifecycle/command-upgrader.ts",
-      "does": "Leva o comando gravado ao nome, à versão e à faixa declarados, ou o marca como falha de migração.",
+      "does": "Leva o comando gravado ao nome, à versão, ao assunto e à faixa declarados, ou o marca como falha de migração.",
       "uses": [
         "CommandMigrator",
         "CommandRegistry",
@@ -453,7 +489,7 @@
       "layer": "engine",
       "kind": "classe",
       "file": "engine/command-registry.ts",
-      "does": "Liga cada tipo de comando ao handler, à faixa e à versão do payload, resolve nomes antigos e recusa tipos aposentados. Declarar a operação é registrá-la.",
+      "does": "Liga cada tipo de comando ao handler, ao assunto, à faixa, à compactação e à versão do payload, resolve nomes antigos e recusa tipos aposentados. Declarar a operação é registrá-la.",
       "uses": [],
       "phase": 2
     },
@@ -484,7 +520,7 @@
       "layer": "engine",
       "kind": "classe",
       "file": "commands/command-store.ts",
-      "does": "Lê e grava os comandos de uma coleção do armazenamento por vez; sem coleção, a leitura volta vazia e a gravação rejeita.",
+      "does": "Lê e grava os comandos de uma coleção do armazenamento por vez; sem coleção, a leitura volta vazia e a gravação rejeita. Ao editar com ID novo, apaga sempre o comando antigo antes do seu sucessor.",
       "uses": ["OfflineStorage"],
       "phase": 6,
       "isNew": true

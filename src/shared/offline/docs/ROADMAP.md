@@ -172,7 +172,7 @@ Decisões na [ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md).
 - o módulo de campo, **Vistorias** (locais, itens de checklist e fotos), nasce
   com a fila separada por usuário (feito, sem fotos: anexos são a Fase 11).
 
-### Fase 6 — Assunto, edição e compactação 🔄
+### Fase 6 — Assunto, edição e compactação ✅
 
 **Problema:** a aplicação não consegue perguntar se um registro tem
 pendências, nem corrigir um comando antes do envio, e cada edição do mesmo
@@ -186,7 +186,12 @@ Decisões na [ADR-0015](./adr/0015-assunto-edicao-e-compactacao.md).
 - editar o payload de um comando ainda não enviado. Um comando que já teve
   tentativa recebe um novo ID, para a idempotência continuar correta;
 - compactação opcional por tipo: substituir, combinar com uma função da
-  aplicação ou manter todos (padrão).
+  aplicação ou manter todos (padrão);
+- a tentativa é gravada antes do envio, então zero tentativas significa que o
+  comando nunca saiu do aparelho;
+- a [receita do servidor](./IDEMPOTENCY.md) guarda só os resultados de sucesso;
+- Vistorias junta as respostas do mesmo item e permite corrigir o local antes do
+  primeiro envio. O DevTools mostra o assunto e registra edições e compactações.
 
 ### Fase 7 — Dependências e IDs temporários ⏳
 

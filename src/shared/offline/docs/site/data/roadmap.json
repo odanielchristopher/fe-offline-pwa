@@ -1,5 +1,5 @@
 {
-  "current": 6,
+  "current": 7,
   "summary": "Motor offline genérico para aplicações web, do CRUD simples à aplicação de campo: registra escritas feitas sem conexão, mostra o que está pendente, envia quando possível e mantém os dados já obtidos.",
   "phases": [
     {
@@ -177,13 +177,57 @@
     {
       "id": 6,
       "name": "Assunto, edição e compactação",
-      "status": "planned",
+      "status": "done",
       "problem": "A aplicação não consegue perguntar se um registro tem pendências, nem corrigir um comando antes do envio.",
       "items": [
         "Assunto declarado no tipo; faixa derivada dele",
         "Consultar e descartar por assunto",
-        "Editar o payload de um comando não enviado",
-        "Compactação opcional por tipo"
+        "Editar um comando na fila, com ID novo depois de uma tentativa",
+        "Compactação opcional por tipo",
+        "Tentativa gravada antes do envio",
+        "Servidor guarda só os resultados de sucesso"
+      ],
+      "checklist": [
+        {
+          "label": "ADR-0015: assunto, edição e compactação",
+          "status": "done"
+        },
+        {
+          "label": "Tentativa contada no envio",
+          "status": "done"
+        },
+        {
+          "label": "Assunto e faixa derivada",
+          "status": "done"
+        },
+        {
+          "label": "Consulta e descarte por assunto",
+          "status": "done"
+        },
+        {
+          "label": "Edição, com troca de ID",
+          "status": "done"
+        },
+        {
+          "label": "Compactação",
+          "status": "done"
+        },
+        {
+          "label": "Receita do servidor",
+          "status": "done"
+        },
+        {
+          "label": "Usuários e Vistorias com assunto",
+          "status": "done"
+        },
+        {
+          "label": "Assunto e eventos novos no DevTools",
+          "status": "done"
+        },
+        {
+          "label": "Documentação e revisão",
+          "status": "done"
+        }
       ]
     },
     {

@@ -34,7 +34,7 @@
           "from": "OfflineEngine",
           "to": "CommandQueue",
           "label": "enqueue",
-          "text": "O motor calcula a faixa do comando (por exemplo user:7) e pede a gravação."
+          "text": "O motor calcula o assunto do comando (o usuário 7), que dá a faixa user:7, e pede a gravação."
         },
         {
           "from": "CommandQueue",
@@ -58,7 +58,7 @@
           "from": "SyncEngine",
           "to": "CommandQueue",
           "label": "relê e marca envio",
-          "text": "A conexão voltou e a sincronização começou (reconexão no modo automático, botão no manual). Só a cabeça de cada faixa sai; o registro é relido e o motor emite dispatched."
+          "text": "A conexão voltou e a sincronização começou (reconexão no modo automático, botão no manual). Só a cabeça de cada faixa sai; o registro é relido, a tentativa é gravada e o motor emite dispatched."
         },
         {
           "from": "SyncEngine",
@@ -83,6 +83,81 @@
           "to": "TanStackOfflineAdapter",
           "label": "completed",
           "text": "A promessa resolve com o resultado e a aplicação invalida o cache da entidade. O próximo comando da faixa vira a cabeça."
+        }
+      ]
+    },
+    {
+      "id": "edicao",
+      "title": "Compactar e editar antes do envio",
+      "summary": "Sem conexão, o técnico muda uma resposta e corrige o local da vistoria; a fila não cresce.",
+      "actors": [
+        "Inspections",
+        "OfflineEngine",
+        "CommandWriter",
+        "CommandCompactor",
+        "CommandEditor",
+        "CommandQueue"
+      ],
+      "steps": [
+        {
+          "from": "Inspections",
+          "to": "OfflineEngine",
+          "label": "enqueue(resposta)",
+          "text": "O técnico responde de novo o item 1. A primeira resposta ainda espera o envio."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "CommandWriter",
+          "label": "write",
+          "text": "O payload é copiado na hora da chamada."
+        },
+        {
+          "from": "CommandWriter",
+          "to": "CommandCompactor",
+          "label": "compact",
+          "text": "O tipo declara compact: respostas do mesmo item se juntam, as de itens diferentes não."
+        },
+        {
+          "from": "CommandCompactor",
+          "to": "CommandQueue",
+          "label": "procura na faixa",
+          "text": "Vai do fim para o começo e para num comando de outro tipo ou assunto, já tentado, em envio ou com falha."
+        },
+        {
+          "from": "CommandCompactor",
+          "to": "CommandEditor",
+          "label": "replace",
+          "text": "Achou a resposta anterior ao item 1: o comando recebe o conteúdo novo."
+        },
+        {
+          "from": "CommandEditor",
+          "to": "CommandQueue",
+          "label": "uma gravação",
+          "text": "Mesmo ID e mesma posição. O motor emite compacted, e a fila continua com um comando para o item."
+        },
+        {
+          "from": "Inspections",
+          "to": "OfflineEngine",
+          "label": "commandsOf(vistoria)",
+          "text": "O local está errado. O módulo acha a criação pelo assunto e confere que ela nunca foi enviada."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "CommandEditor",
+          "label": "edit(id, payload)",
+          "text": "O payload inteiro é trocado. Se o comando já tivesse tentativa, receberia um ID novo, para o servidor não o confundir com uma repetição."
+        },
+        {
+          "from": "CommandEditor",
+          "to": "CommandQueue",
+          "label": "grava",
+          "text": "O comando fica pendente na mesma posição, e o motor emite edited."
+        },
+        {
+          "from": "CommandQueue",
+          "to": "Inspections",
+          "label": "novo snapshot",
+          "text": "useCommands atualiza a tela com o local corrigido, sem nenhuma requisição."
         }
       ]
     },
@@ -313,7 +388,7 @@
           "from": "InspectionHistory",
           "to": "OfflineDevTools",
           "label": "eventos",
-          "text": "O histórico registra só o que o motor emite: enfileirado, envio iniciado, concluído, nova tentativa, falha, reaberto e descartado."
+          "text": "O histórico registra só o que o motor emite: enfileirado, compactado, editado, envio iniciado, concluído, nova tentativa, falha, reaberto e descartado, entre outros."
         },
         {
           "from": "Dev",

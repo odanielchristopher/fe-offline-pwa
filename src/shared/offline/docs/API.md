@@ -55,7 +55,7 @@ de ID usa `crypto.randomUUID()` e, sem ele, um UUID v4 de
 pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
 [idempotência no servidor](./IDEMPOTENCY.md).
 
-- `define({ type, execute, subject?, lane?, version?, migrate?, replaces?, expiry? })`
+- `define({ type, execute, subject?, lane?, compact?, version?, migrate?, replaces?, expiry? })`
   registra uma definição por tipo. `execute(payload, { commandId })` recebe a identidade
   persistida. `subject(payload, { commandId })` diz qual entidade
   o comando altera (ver [Assunto](#assunto)). `lane(payload, { commandId })`

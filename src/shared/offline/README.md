@@ -76,12 +76,19 @@ adapter.mutationOptions({
     confirmation: 'local',
     // A visita que a resposta altera. A ordem de envio segue o assunto.
     subject: (payload) => ({ entity: 'visit', id: payload.visitId }),
+    // Responder de novo a mesma pergunta atualiza o comando que ainda não saiu.
+    compact: (previous, next) =>
+      previous.questionId === next.questionId ? next : undefined,
     // O formato mudou: comandos gravados na versão 1 são convertidos.
     version: 2,
     migrate: { 1: (old: AnswerV1) => ({ ...old, note: '' }) },
   },
 });
 ```
+
+Com o assunto, a aplicação consulta e descarta as pendências de um registro
+(`engine.commandsOf`, `engine.discardSubject`) e corrige um comando na fila com
+`engine.edit(id, payload)`.
 
 `engine.sync()` resolve com o relatório da passagem. O motor envia cada comando
 pelo menos uma vez; use o `commandId` como chave de idempotência e siga a

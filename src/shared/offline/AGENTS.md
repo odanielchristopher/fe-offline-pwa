@@ -8,7 +8,7 @@ agente de IA. Leia antes de mudar qualquer arquivo deste diretório.
 Infraestrutura reutilizável para aplicações React com TanStack Query v5
 funcionarem sem conexão. A v1 persiste queries e mutations pausadas. A Fase 2
 entrega o motor sem dependências, com armazenamento trocável e fila de comandos.
-Usuários usa o motor. Empresas segue na v1. Antes de propor algo novo, leia:
+Usuários e Vistorias usam o motor. Empresas segue na v1. Antes de propor algo novo, leia:
 
 1. [`docs/PRINCIPLES.md`](./docs/PRINCIPLES.md): o que o pacote quer ser e como
    julgar uma decisão;
