@@ -6,6 +6,8 @@ export type InspectionEvent = Readonly<{
   at: number;
   action:
     | 'enqueued'
+    | 'compacted'
+    | 'edited'
     | 'dispatched'
     | 'completed'
     | 'retry-scheduled'
@@ -16,6 +18,8 @@ export type InspectionEvent = Readonly<{
     | 'expired'
     | 'discarded';
   commandId: string;
+  /** The ID before an edit that gave the command a new one. */
+  previousId?: string;
   commandSequence: number;
   commandType: string;
   lane: string | null;
@@ -51,6 +55,7 @@ export class InspectionHistory {
     action: InspectionEvent['action'],
     command: Command,
     at: number,
+    previousId?: string,
   ): void {
     this.entries = [
       ...this.entries.slice(1 - this.limit),
@@ -59,6 +64,7 @@ export class InspectionHistory {
         at,
         action,
         commandId: command.id,
+        ...(previousId === undefined ? {} : { previousId }),
         commandSequence: command.sequence,
         commandType: command.type,
         lane: this.order === 'lanes' ? (command.lane ?? null) : null,

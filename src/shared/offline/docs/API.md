@@ -556,11 +556,14 @@ próprio estilo (ver [ADR-0008](./adr/0008-estilo-do-devtools-com-tailwind-isola
 - **Fila:** visão por faixas, da mais grave para a mais saudável, com a trilha
   de envio de cada uma (cabeça, dois seguintes, `⋯ N` e o último). `⋯ N` abre
   a lista de comandos filtrada por aquela faixa. No FIFO global há uma única
-  faixa. O detalhe explica por que o comando ainda não saiu e oferece copiar
-  ID e payload, reenviar e descartar com confirmação.
+  faixa. O detalhe explica por que o comando ainda não saiu, mostra o assunto e
+  oferece copiar ID e payload, reenviar e descartar com confirmação. O painel
+  não edita comandos.
 - **Avisos:** faixas bloqueadas, handlers ausentes, comandos antigos e
   durabilidade abaixo do mínimo, cada um com como resolver.
-- **Histórico:** transições da sessão, da mais recente para a mais antiga.
+- **Histórico:** transições da sessão, da mais recente para a mais antiga,
+  inclusive escritas compactadas e edições. Uma edição que troca o ID mostra o
+  ID anterior.
 - **Armazenamento:** leitura da coleção e comparação com a fila em memória.
 
 Com o painel a partir de 760 px, lista e detalhe ficam lado a lado. Abaixo

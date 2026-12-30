@@ -78,6 +78,7 @@ test('inspects queued and persisted commands while legacy writes remain online',
   const detail = panel.getByRole('region', { name: 'Detalhes do comando' });
   await expect(detail).toContainText('Envios pausados');
   await expect(detail.getByText(/Valor para inspecionar/)).toBeVisible();
+  await expect(detail.getByText(/^user · /)).toBeVisible();
 
   await panel.getByRole('tab', { name: /Armazenamento/ }).click();
   await expect(

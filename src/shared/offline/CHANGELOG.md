@@ -28,6 +28,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 - Assunto, compactação e edição na demonstração (Fase 6): Usuários e Vistorias
   declaram `subject` no lugar de `lane`; Vistorias junta as respostas do mesmo
   item e permite corrigir o local de uma vistoria que nunca foi enviada.
+- Assunto, edição e compactação no DevTools (Fase 6): o detalhe mostra o assunto
+  do comando, e o histórico registra `compacted` e `edited`, com `previousId`
+  quando a edição troca o ID. "Enfileirado em" virou "Gravado em", porque uma
+  edição ou compactação renova essa data.
 - Teste que fixa a receita mínima
   ([princípio 10](./docs/PRINCIPLES.md#10-simples-por-padrão)).
 - Versão do payload e migração por tipo (Fase 5,

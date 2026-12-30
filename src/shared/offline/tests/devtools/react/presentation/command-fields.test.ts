@@ -56,6 +56,19 @@ describe('commandFields', () => {
     expect(field(fields, 'Próxima tentativa')?.[1]).toMatch(/^em 30 s · /);
   });
 
+  it('shows the subject only when the command has one', () => {
+    const subject = { entity: 'user', id: '7' };
+    const fields = commandFields(
+      entry(1, 'ready', { subject }),
+      inspection('fifo'),
+      0,
+    );
+    const without = commandFields(entry(1, 'ready'), inspection('fifo'), 0);
+
+    expect(field(fields, 'Assunto')).toEqual(['Assunto', 'user · 7', true]);
+    expect(field(without, 'Assunto')).toBeUndefined();
+  });
+
   it('sets a named lane in monospace only when lanes are in use', () => {
     const named = commandFields(entry(1, 'ready'), inspection('lanes'), 0);
     const fifo = commandFields(entry(1, 'ready'), inspection('fifo'), 0);

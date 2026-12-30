@@ -295,6 +295,43 @@ describe('command inspection', () => {
     });
   });
 
+  it('records merged writes and edits, with the ID an edit replaced', async () => {
+    const { engine, inspector, connectivity } = setup({ mode: 'manual' });
+    engine.define({
+      type: 'save',
+      subject: ({ id }: { id: string; note: string }) => ({
+        entity: 'user',
+        id,
+      }),
+      compact: 'latest',
+      execute: () => Promise.reject(new Error('refused')),
+    });
+    const first = await engine.enqueue('save', { id: '7', note: 'hidden 1' });
+    await engine.enqueue('save', { id: '7', note: 'hidden 2' });
+    await engine.edit(first.id, { id: '7', note: 'hidden 3' });
+    connectivity.set('online');
+    await engine.sync();
+    const edited = await engine.edit(first.id, { id: '7', note: 'hidden 4' });
+    await Promise.resolve();
+
+    const { history } = inspector.getSnapshot();
+    expect(
+      history.map(({ action, commandId, previousId }) => [
+        action,
+        commandId,
+        previousId,
+      ]),
+    ).toEqual([
+      ['enqueued', first.id, undefined],
+      ['compacted', first.id, undefined],
+      ['edited', first.id, undefined],
+      ['dispatched', first.id, undefined],
+      ['failed', first.id, undefined],
+      ['edited', edited.id, first.id],
+    ]);
+    expect(JSON.stringify(history)).not.toContain('hidden');
+  });
+
   it('keeps at most 200 metadata events and stops observing after disposal', async () => {
     const { engine, inspector, connectivity } = setup({ mode: 'manual' });
     engine.define({ type: 'save', execute: () => undefined });

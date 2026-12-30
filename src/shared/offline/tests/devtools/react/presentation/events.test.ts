@@ -29,6 +29,14 @@ describe('eventMeta', () => {
     );
   });
 
+  it('tells when an edit gave the command a new ID', () => {
+    const edited = event({ action: 'edited', attempts: 0 });
+    expect(eventMeta({ ...edited, previousId: 'b' }, 'lanes')).toBe(
+      'user:7 · ID novo, antes b',
+    );
+    expect(eventMeta(edited, 'lanes')).toBe('user:7');
+  });
+
   it('leaves the attempt out of an enqueue and of a first attempt', () => {
     expect(eventMeta(event({ action: 'enqueued' }), 'lanes')).toBe('user:7');
     expect(eventMeta(event({ attempts: 0 }), 'lanes')).toBe('user:7');

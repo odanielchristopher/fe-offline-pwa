@@ -8,6 +8,12 @@ export const EVENTS: Record<
   Readonly<{ label: string; icon: IconName; tone: string }>
 > = {
   enqueued: { label: 'Enfileirado', icon: 'enqueued', tone: TONES.queued.text },
+  compacted: {
+    label: 'Compactado',
+    icon: 'compacted',
+    tone: TONES.queued.text,
+  },
+  edited: { label: 'Editado', icon: 'edited', tone: TONES.handler.text },
   dispatched: {
     label: 'Envio iniciado',
     icon: 'send',
@@ -35,7 +41,7 @@ export const EVENTS: Record<
   },
 };
 
-/** Lane, attempt and failure kind under an event in the timeline. */
+/** Lane, attempt, failure kind and change of ID under an event in the timeline. */
 export function eventMeta(event: InspectionEvent, order: 'fifo' | 'lanes') {
   const parts = [
     order === 'fifo' ? 'Fila global' : (event.lane ?? 'Faixa padrão'),
@@ -44,5 +50,6 @@ export function eventMeta(event: InspectionEvent, order: 'fifo' | 'lanes') {
     parts.push(`tentativa ${event.attempts}`);
   }
   if (event.failureKind) parts.push(event.failureKind);
+  if (event.previousId) parts.push(`ID novo, antes ${event.previousId}`);
   return parts.join(' · ');
 }

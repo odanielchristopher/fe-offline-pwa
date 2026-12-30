@@ -37,6 +37,18 @@ describe('InspectionHistory', () => {
     expect(JSON.stringify(history.list())).not.toContain('hidden');
   });
 
+  it('keeps the previous ID of an edited command', () => {
+    const history = new InspectionHistory('lanes');
+    history.record('edited', command, 10, 'c0');
+    expect(history.list()).toEqual([
+      expect.objectContaining({
+        action: 'edited',
+        commandId: 'c1',
+        previousId: 'c0',
+      }),
+    ]);
+  });
+
   it('drops the oldest entries beyond the limit and hides lanes in FIFO', () => {
     const history = new InspectionHistory('fifo', 3);
     const before = history.list();

@@ -6,14 +6,18 @@ import { age, formatDateTime, until } from './format';
 /** Label, value and whether the value is code, set in monospace. */
 export type CommandField = readonly [string, string, boolean?];
 
-/** Fields of the detail: lane, position, enqueue time, attempts and next try. */
+/** Fields of the detail: subject, lane, position, age, attempts and next try. */
 export function commandFields(
   entry: Entry,
   inspection: EngineInspection,
   now: number,
 ): readonly CommandField[] {
   const { command, eligibility } = entry;
+  const { subject } = command;
   const fields: CommandField[] = [
+    ...(subject
+      ? [['Assunto', `${subject.entity} · ${subject.id}`, true] as const]
+      : []),
     ['Faixa', entry.label, inspection.order === 'lanes' && entry.lane !== null],
     [
       'Posição na faixa',
@@ -22,7 +26,8 @@ export function commandFields(
         : `Atrás de #${entry.blockerSequence}`,
     ],
     [
-      'Enfileirado em',
+      // An edit or a merged write renews it, so it is not the first enqueue.
+      'Gravado em',
       `${formatDateTime(command.createdAt)} (${age(command.createdAt, now)})`,
     ],
     [
