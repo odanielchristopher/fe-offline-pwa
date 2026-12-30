@@ -35,6 +35,10 @@ verifica que uma escrita migrada não entra no snapshot da v1.
 CRUD simples e os campos que ela grava. Uma mudança que precise alterar esse
 teste contraria o [princípio 10](./PRINCIPLES.md#10-simples-por-padrão).
 
+`pnpm test` também roda os testes de `server/`, a API de demonstração.
+`server/idempotency-store.test.ts` verifica que só os resultados de sucesso são
+guardados e repetidos ([receita](./IDEMPOTENCY.md)).
+
 ## Teste de navegador
 
 Local: `tests/browser/offline-discard.spec.ts`.

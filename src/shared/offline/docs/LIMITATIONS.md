@@ -23,7 +23,8 @@ Editar um comando que já teve tentativa gera um ID novo. Se era uma criação e
 servidor a aplicou sem o aparelho saber, o comando editado pode criar um segundo
 registro. O motor não sabe quais tipos criam registros e não bloqueia a edição.
 A aplicação evita a duplicação de duas formas: reenviar antes de alterar, ou
-gerar o ID do registro no aparelho, se a API aceitar.
+gerar o ID do registro no aparelho, se a API aceitar
+([detalhes](./IDEMPOTENCY.md#criação-editada-depois-de-uma-resposta-perdida)).
 
 ### Uma aba sincronizando
 

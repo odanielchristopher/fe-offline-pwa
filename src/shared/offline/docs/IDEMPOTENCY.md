@@ -53,8 +53,8 @@ Para cada requisição com a chave:
    transitória; o motor tenta de novo com backoff.
 4. **Se a chave é nova**, registre-a como "em processamento" com uma restrição
    de unicidade, para que duas tentativas simultâneas não passem as duas.
-   Execute a escrita e guarde o status e o corpo da resposta **na mesma
-   transação** da escrita.
+   Execute a escrita e, se ela teve sucesso, guarde o status e o corpo da
+   resposta **na mesma transação** da escrita. Se não teve, esqueça a chave.
 
 Esboço, independente de framework:
 
@@ -67,7 +67,8 @@ async function handleIdempotent(key, scope, execute) {
   return transaction(async (tx) => {
     await keys.insertRunning(tx, scope, key); // unique (scope, key)
     const response = await execute(tx);
-    await keys.markDone(tx, scope, key, response);
+    if (isSuccess(response)) await keys.markDone(tx, scope, key, response);
+    else await keys.remove(tx, scope, key);
     return response;
   });
 }
@@ -75,9 +76,11 @@ async function handleIdempotent(key, scope, execute) {
 
 ### Regras que costumam ser esquecidas
 
-- **Guarde só resultados definitivos.** Sucesso e erros de validação são
-  guardados. Erros temporários (5xx) não: a próxima tentativa deve executar de
-  novo.
+- **Guarde só os resultados de sucesso.** Uma recusa, como um erro de validação,
+  ou um erro temporário não aplicou nada. Um novo envio com a mesma chave deve
+  ser avaliado outra vez, porque a causa pode ter sido resolvida no servidor.
+  Para isso valer, uma recusa não pode deixar efeito: desfaça na transação o
+  que a escrita já tiver feito.
 - **A chave manda, não o corpo.** Um comando pode chegar com a mesma chave e
   um corpo em outro formato quando foi migrado entre versões do app depois de
   uma tentativa ([ADR-0010](./adr/0010-formato-e-ciclo-de-vida-do-registro.md)).
@@ -93,6 +96,27 @@ async function handleIdempotent(key, scope, execute) {
 - **Em lote**, cada item carrega a sua chave e o seu resultado é guardado
   separadamente. Repetir o lote repete só os itens sem resultado.
 
+## Criação editada depois de uma resposta perdida
+
+A chave não evita a duplicação neste caso:
+
+1. O servidor grava a Ana, e a resposta se perde.
+2. A pessoa corrige o nome antes do reenvio, e a aplicação edita o comando.
+3. O comando recebe um ID novo, porque o conteúdo mudou.
+4. O servidor não conhece a chave nova e grava um segundo registro.
+
+Sem o ID novo, o servidor devolveria o resultado antigo e a correção se perderia
+sem aviso. A biblioteca não sabe quais tipos criam registros e não bloqueia a
+edição. A aplicação tem duas saídas:
+
+- **Reenviar antes de alterar.** Se o comando já teve tentativa
+  (`attempts > 0`), envie-o como está. Com a mesma chave, o servidor devolve o
+  registro sem duplicar, e a correção segue como uma edição dele.
+- **Gerar o ID do registro no aparelho**, se a API aceitar. O ID vai no payload e
+  continua o mesmo na edição do comando. O servidor precisa de uma restrição de
+  unicidade sobre ele e deve tratar a segunda criação como atualização, ou
+  recusá-la para a aplicação decidir.
+
 ## Demonstração
 
 A PWA de demonstração aplica esta receita. O json-server não aceita
@@ -106,8 +130,9 @@ interna livre.
   demais `409` continuam como conflito.
 - **Servidor:** o escopo é o método e o caminho, porque a demonstração não tem
   autenticação. Um resultado repetido volta com o cabeçalho
-  `Idempotent-Replayed: true`. Respostas 5xx não são guardadas.
-- **Teste:** `tests/browser/offline-users-idempotency.spec.ts` deixa o servidor
+  `Idempotent-Replayed: true`. Só respostas 2xx são guardadas.
+- **Teste:** `server/idempotency-store.test.ts` cobre o que é guardado.
+  `tests/browser/offline-users-idempotency.spec.ts` deixa o servidor
   gravar o usuário e derruba a resposta antes de ela chegar à aplicação. A
   nova tentativa leva a mesma chave, recebe o resultado repetido, e a API
   termina com um único registro.

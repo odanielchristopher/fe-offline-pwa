@@ -114,6 +114,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Alterado
 
+- A [receita de idempotência](./docs/IDEMPOTENCY.md) e a API de demonstração
+  guardam só os resultados de sucesso (Fase 6). Uma recusa é avaliada outra vez
+  quando o comando é reenviado com a mesma chave. A receita passa a descrever
+  como evitar a duplicação ao editar uma criação cuja resposta se perdeu.
 - Um seletor de faixa que lança erro num comando já gravado passa a falhar só
   esse comando. Antes, a restauração inteira era rejeitada.
 - `attempts` conta o envio, não o resultado (Fase 6,

@@ -37,15 +37,15 @@ export class IdempotencyStore {
   }
 
   /**
-   * Keeps a definitive result. A 5xx is not kept: the next attempt must run
-   * the write again.
+   * Keeps a success. Any other result applied nothing, so its key is
+   * forgotten and the next attempt runs the write again.
    */
   complete(scope: string, key: string, response: StoredResponse): void {
     const id = `${scope}\n${key}`;
-    if (response.status >= 500) {
-      this.entries.delete(id);
-    } else {
+    if (response.status >= 200 && response.status < 300) {
       this.entries.set(id, { state: 'done', response });
+    } else {
+      this.entries.delete(id);
     }
   }
 
