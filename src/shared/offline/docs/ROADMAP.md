@@ -193,7 +193,7 @@ Decisões na [ADR-0015](./adr/0015-assunto-edicao-e-compactacao.md).
 - Vistorias junta as respostas do mesmo item e permite corrigir o local antes do
   primeiro envio. O DevTools mostra o assunto e registra edições e compactações.
 
-### Fase 7 — Dependências e IDs temporários 🔄
+### Fase 7 — Dependências e IDs temporários ✅
 
 **Problema:** por faixas, um comando pode sair antes do registro que ele cita, e
 um registro criado sem conexão ainda não tem o ID do servidor.

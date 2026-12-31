@@ -1,5 +1,5 @@
 {
-  "current": 7,
+  "current": 8,
   "summary": "Motor offline genérico para aplicações web, do CRUD simples à aplicação de campo: registra escritas feitas sem conexão, mostra o que está pendente, envia quando possível e mantém os dados já obtidos.",
   "phases": [
     {
@@ -233,11 +233,65 @@
     {
       "id": 7,
       "name": "Dependências e IDs temporários",
-      "status": "planned",
-      "problem": "Um comando pode depender de outro, e IDs criados offline precisam virar os do servidor.",
+      "status": "done",
+      "problem": "Por faixas, um comando pode sair antes do registro que ele cita, e um registro criado sem conexão ainda não tem o ID do servidor.",
       "items": [
-        "Comandos declaram dependências, apoiados no assunto",
-        "IdMapper troca IDs temporários nos comandos seguintes"
+        "O tipo declara de quais registros o comando depende",
+        "ID do servidor lido da resposta e guardado por dono",
+        "O handler converte os IDs no envio, sem reescrever a fila",
+        "ID temporário e do servidor contam como um registro",
+        "Sem o ID, os dependentes viram falha, à espera de uma decisão",
+        "Editar recupera um comando vencido"
+      ],
+      "checklist": [
+        {
+          "label": "ADR-0016: dependências e IDs temporários",
+          "status": "done"
+        },
+        {
+          "label": "Ouvinte por tipo de evento (engine.on)",
+          "status": "done"
+        },
+        {
+          "label": "Edição de um comando vencido",
+          "status": "done"
+        },
+        {
+          "label": "Dependência e espera",
+          "status": "done"
+        },
+        {
+          "label": "Edição e compactação com dependências",
+          "status": "done"
+        },
+        {
+          "label": "ID do servidor",
+          "status": "done"
+        },
+        {
+          "label": "Conversão de IDs",
+          "status": "done"
+        },
+        {
+          "label": "Um registro com dois IDs",
+          "status": "done"
+        },
+        {
+          "label": "ID que nunca chega",
+          "status": "done"
+        },
+        {
+          "label": "Vistorias: cadastrar local sem conexão",
+          "status": "done"
+        },
+        {
+          "label": "Dependências e ID recebido no DevTools",
+          "status": "done"
+        },
+        {
+          "label": "Documentação e revisão",
+          "status": "done"
+        }
       ]
     },
     {

@@ -90,6 +90,35 @@ Com o assunto, a aplicação consulta e descarta as pendências de um registro
 (`engine.commandsOf`, `engine.discardSubject`) e corrige um comando na fila com
 `engine.edit(id, payload)`.
 
+Um registro criado sem conexão pode ser citado antes de existir no servidor. O tipo que o
+cria diz onde vem o ID definitivo, e o que o cita declara a dependência:
+
+```ts
+adapter.mutationOptions({
+  mutationKey: ['sites', 'create'],
+  mutationFn: (site: NewSite) => api.createSite(site),
+  offline: {
+    confirmation: 'local',
+    subject: ({ id }) => ({ entity: 'site', id }), // ID temporário
+    serverId: (created) => created.id,
+  },
+});
+
+adapter.mutationOptions({
+  mutationKey: ['visits', 'create'],
+  mutationFn: (visit: NewVisit, { resolveId }) =>
+    api.createVisit({ ...visit, siteId: resolveId('site', visit.siteId) }),
+  offline: {
+    confirmation: 'local',
+    subject: ({ id }) => ({ entity: 'visit', id }),
+    dependsOn: ({ siteId }) => [{ entity: 'site', id: siteId }],
+  },
+});
+```
+
+Com `sync: { order: 'lanes' }`, a visita espera só o local dela. A API explica a
+[fila e as faixas](./docs/API.md#fila-posição-e-faixas) com um exemplo.
+
 `engine.sync()` resolve com o relatório da passagem. O motor envia cada comando
 pelo menos uma vez; use o `commandId` como chave de idempotência e siga a
 [receita do servidor](./docs/IDEMPOTENCY.md). O módulo Vistorias da

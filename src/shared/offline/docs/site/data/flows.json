@@ -162,6 +162,94 @@
       ]
     },
     {
+      "id": "dependencia",
+      "title": "Vistoria num local criado sem conexão",
+      "summary": "O local tem um ID temporário; a vistoria espera por ele e chega à API com o ID do servidor.",
+      "actors": [
+        "Inspections",
+        "OfflineEngine",
+        "CommandQueue",
+        "SyncEngine",
+        "ServerIdAssigner",
+        "IdResolver",
+        "API"
+      ],
+      "steps": [
+        {
+          "from": "Inspections",
+          "to": "OfflineEngine",
+          "label": "enqueue(local tmp-1)",
+          "text": "O técnico cadastra o local sem conexão. O aparelho gera o ID temporário."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "CommandQueue",
+          "label": "posição 2",
+          "text": "A fila é uma só, com numeração única. A faixa site:tmp-1 é uma etiqueta gravada no comando."
+        },
+        {
+          "from": "Inspections",
+          "to": "OfflineEngine",
+          "label": "enqueue(vistoria)",
+          "text": "A vistoria cita tmp-1, e o tipo declara dependsOn com esse local."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "CommandQueue",
+          "label": "posição 3",
+          "text": "O comando grava a dependência: local tmp-1, até a posição 2. Escritas posteriores do local não o seguram."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "CommandQueue",
+          "label": "cabeças prontas",
+          "text": "A conexão voltou. A vistoria é a cabeça da sua faixa, mas espera a posição 2, que está em outra faixa."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "API",
+          "label": "POST /sites",
+          "text": "Só o local sai nesta rodada."
+        },
+        {
+          "from": "API",
+          "to": "SyncEngine",
+          "label": "id: 42",
+          "text": "O servidor cria o local com o próprio ID."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "ServerIdAssigner",
+          "label": "assign",
+          "text": "serverId lê o 42 na resposta. A ligação tmp-1 → 42 é gravada antes de o comando sair da fila, e o motor emite serverIdAssigned."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "CommandQueue",
+          "label": "remove",
+          "text": "O local sai da fila, e a vistoria fica pronta."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "IdResolver",
+          "label": "resolveId",
+          "text": "O payload gravado continua com tmp-1. O handler pede a conversão e recebe 42."
+        },
+        {
+          "from": "SyncEngine",
+          "to": "API",
+          "label": "POST /inspections",
+          "text": "A vistoria chega com siteId 42."
+        },
+        {
+          "from": "OfflineEngine",
+          "to": "Inspections",
+          "label": "completed",
+          "text": "A tela que ainda guarda tmp-1 usa engine.resolveId para achar o nome do local."
+        }
+      ]
+    },
+    {
       "id": "retry",
       "title": "Falha transitória e nova tentativa",
       "summary": "A API responde 503; o motor espera, tenta de novo e desiste depois de 5 tentativas.",
@@ -388,7 +476,7 @@
           "from": "InspectionHistory",
           "to": "OfflineDevTools",
           "label": "eventos",
-          "text": "O histórico registra só o que o motor emite: enfileirado, compactado, editado, envio iniciado, concluído, nova tentativa, falha, reaberto e descartado, entre outros."
+          "text": "O histórico registra só o que o motor emite: enfileirado, compactado, editado, envio iniciado, concluído, nova tentativa, falha, reaberto, descartado e ID do servidor recebido, entre outros."
         },
         {
           "from": "Dev",

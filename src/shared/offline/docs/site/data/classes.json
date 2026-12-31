@@ -67,7 +67,7 @@
       "layer": "app",
       "kind": "funcionalidade",
       "file": "src/modules/Inspections/",
-      "does": "Módulo de campo: escritas com confirmação local e a vistoria como assunto, respostas compactadas por item, local corrigível antes do envio e projeção das pendências sobre a lista do servidor.",
+      "does": "Módulo de campo: escritas com confirmação local e a vistoria como assunto, respostas compactadas por item, projeção das pendências e local cadastrado sem conexão, que a vistoria espera.",
       "uses": ["TanStackOfflineAdapter", "useCommands", "OfflineEngine"],
       "phase": 5
     },
@@ -152,7 +152,7 @@
       "layer": "devtools",
       "kind": "classe",
       "file": "devtools/inspection-history.ts",
-      "does": "Guarda até 200 eventos do motor nesta sessão, só em memória, inclusive edições e compactações.",
+      "does": "Guarda até 200 eventos do motor nesta sessão, só em memória, inclusive edições, compactações e o ID que o servidor deu a um registro.",
       "uses": ["OfflineEngine"],
       "phase": 4,
       "isNew": true
@@ -185,7 +185,7 @@
       "layer": "engine",
       "kind": "fachada",
       "file": "engine/offline-engine.ts",
-      "does": "Fachada do motor: monta as peças e expõe define, enqueue, send, edit, sync, retry, discard, consulta e descarte por assunto, dono, inspeção e eventos.",
+      "does": "Fachada do motor: monta as peças e expõe define, enqueue, send, edit, sync, retry, discard, on, resolveId, consulta e descarte por assunto, dono, inspeção e eventos.",
       "uses": [
         "CommandQueue",
         "CommandRegistry",
@@ -199,7 +199,13 @@
         "SyncOutcomes",
         "PendingCallers",
         "SerialOperations",
-        "ListenerSet"
+        "ListenerSet",
+        "CommandSelectors",
+        "ServerIds",
+        "ServerIdAssigner",
+        "IdResolver",
+        "SubjectAligner",
+        "MissingServerIds"
       ],
       "phase": 2
     },
@@ -216,7 +222,8 @@
         "CommandCompactor",
         "PendingCallers",
         "OwnerTransitions",
-        "SyncEngine"
+        "SyncEngine",
+        "CommandSelectors"
       ],
       "phase": 6,
       "isNew": true
@@ -232,7 +239,8 @@
         "CommandEditor",
         "CommandQueue",
         "CommandRegistry",
-        "RecordLifecycle"
+        "RecordLifecycle",
+        "CommandSelectors"
       ],
       "phase": 6,
       "isNew": true
@@ -243,15 +251,110 @@
       "layer": "engine",
       "kind": "classe",
       "file": "engine/command-editor.ts",
-      "does": "Troca o conteúdo de um comando na fila, sem mudar posição, assunto nem faixa, e diz por que uma edição é recusada.",
+      "does": "Troca o conteúdo de um comando na fila, sem mudar posição, assunto nem faixa, recalcula as dependências e diz por que uma edição é recusada, como uma espera em círculo.",
       "uses": [
         "CommandQueue",
         "CommandRegistry",
         "RecordLifecycle",
         "PendingCallers",
-        "SyncEngine"
+        "SyncEngine",
+        "CommandSelectors",
+        "ServerIds",
+        "MissingServerIds"
       ],
       "phase": 6,
+      "isNew": true
+    },
+    {
+      "id": "CommandSelectors",
+      "name": "CommandSelectors",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/command-selectors.ts",
+      "does": "Lê o assunto, a faixa e as dependências que o tipo declara e troca o ID do servidor pelo do aparelho, para os dois darem o mesmo assunto.",
+      "uses": ["CommandRegistry"],
+      "phase": 7,
+      "isNew": true
+    },
+    {
+      "id": "ServerIds",
+      "name": "ServerIds",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/identity/server-ids.ts",
+      "does": "Tabela que liga o ID do aparelho ao do servidor, gravada por dono e lida da memória.",
+      "uses": ["OfflineStorage"],
+      "phase": 7,
+      "isNew": true
+    },
+    {
+      "id": "ServerIdAssigner",
+      "name": "ServerIdAssigner",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/identity/server-id-assigner.ts",
+      "does": "Lê o ID do servidor na resposta e o grava antes de o comando sair da fila.",
+      "uses": [
+        "CommandRegistry",
+        "ServerIds",
+        "SubjectAligner",
+        "MissingServerIds"
+      ],
+      "phase": 7,
+      "isNew": true
+    },
+    {
+      "id": "IdResolver",
+      "name": "IdResolver",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/identity/id-resolver.ts",
+      "does": "Converte IDs no envio e nas telas. No envio, acusa um ID que ainda vai chegar e avisa sobre um que o handler esqueceu de converter.",
+      "uses": [
+        "ServerIds",
+        "CommandQueue",
+        "CommandRegistry",
+        "CommandSelectors"
+      ],
+      "phase": 7,
+      "isNew": true
+    },
+    {
+      "id": "SubjectAligner",
+      "name": "SubjectAligner",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/identity/subject-aligner.ts",
+      "does": "Leva para a faixa do ID temporário os comandos gravados com o ID do servidor antes de o motor conhecê-lo.",
+      "uses": ["CommandQueue", "ServerIds"],
+      "phase": 7,
+      "isNew": true
+    },
+    {
+      "id": "MissingServerIds",
+      "name": "MissingServerIds",
+      "layer": "engine",
+      "kind": "classe",
+      "file": "engine/identity/missing-server-ids.ts",
+      "does": "Marca como falha os comandos que precisam de um ID que não vai mais chegar e diz quais não podem ser reenviados.",
+      "uses": [
+        "CommandQueue",
+        "CommandRegistry",
+        "ServerIds",
+        "PendingCallers"
+      ],
+      "phase": 7,
+      "isNew": true
+    },
+    {
+      "id": "DependentTracker",
+      "name": "DependentTracker",
+      "layer": "engine",
+      "kind": "classe pura",
+      "file": "engine/lifecycle/dependent-tracker.ts",
+      "does": "Diz se um comando que vai sair ainda faz falta a outro da fila, em tempo constante por pergunta.",
+      "uses": [],
+      "phase": 7,
       "isNew": true
     },
     {
@@ -289,7 +392,10 @@
         "ExpiryEvaluator",
         "CommandRegistry",
         "CommandQueue",
-        "PendingCallers"
+        "PendingCallers",
+        "SubjectAligner",
+        "MissingServerIds",
+        "ServerIds"
       ],
       "phase": 6,
       "isNew": true
@@ -300,12 +406,13 @@
       "layer": "engine",
       "kind": "classe",
       "file": "engine/lifecycle/command-upgrader.ts",
-      "does": "Leva o comando gravado ao nome, à versão, ao assunto e à faixa declarados, ou o marca como falha de migração.",
+      "does": "Leva o comando gravado ao nome, à versão, ao assunto, à faixa e às dependências declarados, ou o marca como falha de migração.",
       "uses": [
         "CommandMigrator",
         "CommandRegistry",
         "CommandQueue",
-        "PendingCallers"
+        "PendingCallers",
+        "CommandSelectors"
       ],
       "phase": 6,
       "isNew": true
@@ -363,7 +470,11 @@
         "TransportDispatcher",
         "CommandSettler",
         "CommandQueue",
-        "SyncReportBuilder"
+        "SyncReportBuilder",
+        "ServerIdAssigner",
+        "IdResolver",
+        "MissingServerIds",
+        "ServerIds"
       ],
       "phase": 3
     },
@@ -401,7 +512,7 @@
       "layer": "engine",
       "kind": "classe pura",
       "file": "engine/sync/eligibility-evaluator.ts",
-      "does": "Decide o estado de cada comando e de cada faixa: cabeça, bloqueio, backoff, pausa ou pronto.",
+      "does": "Decide o estado de cada comando e de cada faixa: cabeça, espera por outro registro, bloqueio, backoff, pausa ou pronto.",
       "uses": ["CommandRegistry"],
       "phase": 4,
       "isNew": true
@@ -423,8 +534,8 @@
       "layer": "engine",
       "kind": "classe pura",
       "file": "engine/lifecycle/expiry-evaluator.ts",
-      "does": "Decide quais comandos pendentes venceram e se são descartados ou viram falha, respeitando a faixa, e informa o próximo vencimento.",
-      "uses": ["CommandRegistry"],
+      "does": "Decide quais comandos pendentes venceram e se são descartados ou viram falha, respeitando a faixa e quem depende deles, e informa o próximo vencimento.",
+      "uses": ["CommandRegistry", "DependentTracker"],
       "phase": 5,
       "isNew": true
     },
@@ -489,7 +600,7 @@
       "layer": "engine",
       "kind": "classe",
       "file": "engine/command-registry.ts",
-      "does": "Liga cada tipo de comando ao handler, ao assunto, à faixa, à compactação e à versão do payload, resolve nomes antigos e recusa tipos aposentados. Declarar a operação é registrá-la.",
+      "does": "Liga cada tipo de comando ao handler, ao assunto, à faixa, às dependências, ao ID do servidor, à compactação e à versão do payload, resolve nomes antigos e recusa tipos aposentados. Declarar a operação é registrá-la.",
       "uses": [],
       "phase": 2
     },

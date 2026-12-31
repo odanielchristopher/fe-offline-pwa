@@ -121,6 +121,41 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
 - `dispose()` cancela os timers e inscrições. Um envio que já iniciou ainda
   pode registrar seu resultado.
 
+#### Fila, posição e faixas
+
+O motor tem **uma fila só**. Cada comando recebe uma posição (`sequence`) ao entrar, numa
+numeração única para a fila inteira, e a mantém até sair. A **faixa** é só uma etiqueta
+gravada no comando: não é outra fila e não tem numeração própria.
+
+Sem conexão, o técnico responde um item da vistoria A, cadastra um local, abre a vistoria
+B nele, responde um item dela e corrige o nome do local:
+
+| Posição | Comando                      | Faixa (etiqueta) | Depende de             |
+| ------- | ---------------------------- | ---------------- | ---------------------- |
+| 1       | responder item da vistoria A | `inspection:A`   |                        |
+| 2       | criar local `tmp-1`          | `site:tmp-1`     |                        |
+| 3       | criar vistoria B no `tmp-1`  | `inspection:B`   | local `tmp-1`, até a 2 |
+| 4       | responder item da vistoria B | `inspection:B`   |                        |
+| 5       | renomear local `tmp-1`       | `site:tmp-1`     |                        |
+
+`sync.order` decide como a etiqueta é usada no envio:
+
+| Rodada | `fifo` (padrão) | `lanes`                                                       |
+| ------ | --------------- | ------------------------------------------------------------- |
+| 1      | 1               | 1 e 2: a menor posição de cada faixa; a 3 espera a 2          |
+| 2      | 2               | 3 e 5: o local já existe, e a 5 virou a primeira da sua faixa |
+| 3      | 3               | 4: a vistoria B já existe                                     |
+| 4      | 4               |                                                               |
+| 5      | 5               |                                                               |
+
+- No `fifo`, a etiqueta é ignorada, e uma falha na posição 1 segura todas as outras.
+- Em `lanes`, uma falha na posição 1 segura só a faixa `inspection:A`.
+- A posição 3 espera a 2, de **outra faixa**. As duas podem ser comparadas porque a
+  numeração é a mesma para a fila inteira. É assim que [`dependsOn`](#dependências)
+  funciona.
+- "Até a 2" (`upTo`) é a última posição da fila quando a vistoria foi gravada. Por isso a
+  5, escrita depois sobre o mesmo local, não segura a vistoria.
+
 #### Assunto
 
 O assunto é a entidade que um comando altera. Ele é opcional:
