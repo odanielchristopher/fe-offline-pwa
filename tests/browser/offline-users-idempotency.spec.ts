@@ -40,9 +40,11 @@ test('a lost response does not create the user twice', async ({
     await page.goto('/usuarios');
     await expect(page.getByRole('status')).toContainText('Online');
 
+    await page.getByRole('button', { name: 'Novo usuário' }).click();
+    // Offline, the form only offers the companies already read.
+    await expect(page.getByLabel('Empresa')).toBeEnabled();
     await context.setOffline(true);
     await expect(page.getByRole('status')).toContainText('Offline');
-    await page.getByRole('button', { name: 'Novo usuário' }).click();
     await page.getByLabel('Nome').fill(name);
     await page.getByLabel('E-mail').fill('idempotente@example.com');
     await page.getByLabel('Empresa').selectOption({ index: 1 });
