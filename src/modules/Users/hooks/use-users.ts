@@ -27,7 +27,7 @@ export function useUsers({ page, perPage }: UseUsersParams) {
     },
     placeholderData: (previousData) => previousData,
     meta: {
-      entities: [Entity.USER, Entity.COMPANY],
+      dependsOn: [Entity.USER, Entity.COMPANY],
       offline: { persist: true },
     },
     staleTime: 1000 * 60 * 5, // 5 minutes

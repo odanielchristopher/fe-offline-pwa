@@ -768,7 +768,7 @@ O pacote exporta `OfflineQueryMeta` e `OfflineMutationMeta`. A aplicação os
 combina com seus próprios campos no `Register` do TanStack Query:
 
 ```ts
-queryMeta: OfflineQueryMeta & { entities?: Entity[] };
+queryMeta: OfflineQueryMeta & { dependsOn?: Entity[] };
 mutationMeta: OfflineMutationMeta & { invalidates?: Entity[] };
 ```
 

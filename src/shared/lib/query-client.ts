@@ -36,7 +36,7 @@ async function invalidateEntities(
   if (invalidates?.length) {
     await client.invalidateQueries({
       predicate: (query) =>
-        query.meta?.entities?.some((entity) => invalidates.includes(entity)) ??
+        query.meta?.dependsOn?.some((entity) => invalidates.includes(entity)) ??
         false,
     });
   }

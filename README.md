@@ -258,7 +258,7 @@ import type { OfflineMutationMeta, OfflineQueryMeta } from '@shared/offline';
 
 declare module '@tanstack/react-query' {
   interface Register {
-    queryMeta: OfflineQueryMeta & { entities?: Entity[] };
+    queryMeta: OfflineQueryMeta & { dependsOn?: Entity[] };
     mutationMeta: OfflineMutationMeta & { invalidates?: Entity[] };
   }
 }
@@ -311,7 +311,7 @@ anterior.
 O cabeçalho reúne as pendências dos fluxos e o botão **Sincronizar**
 aciona ambos. A configuração concreta fica em
 [`src/shared/lib/query-client.ts`](./src/shared/lib/query-client.ts), incluindo
-a política de invalidação por entidade (`meta.invalidates` / `meta.entities`),
+a política de invalidação por entidade (`meta.invalidates` / `meta.dependsOn`),
 que pertence à aplicação e não ao pacote.
 
 A API simulada usa `json-server` sobre `database.json`. Cada usuário guarda só o

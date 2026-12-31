@@ -38,7 +38,7 @@ export function useServerInspections(technicianId: string) {
   return useQuery({
     queryKey: QueryKeys.INSPECTIONS(technicianId),
     queryFn: () => inspectionsApi.list(technicianId),
-    meta: { entities: [Entity.INSPECTION], offline: { persist: true } },
+    meta: { dependsOn: [Entity.INSPECTION], offline: { persist: true } },
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 }

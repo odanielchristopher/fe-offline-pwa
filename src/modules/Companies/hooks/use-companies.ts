@@ -25,7 +25,7 @@ export function useCompanies({ page, perPage }: UseCompaniesParams) {
     },
     placeholderData: (previousData) => previousData,
     meta: {
-      entities: [Entity.COMPANY],
+      dependsOn: [Entity.COMPANY],
       offline: { persist: true },
     },
     staleTime: 1000 * 60 * 10, // 10 minutes

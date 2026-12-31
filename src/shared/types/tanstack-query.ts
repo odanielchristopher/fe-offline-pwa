@@ -7,8 +7,8 @@ import type { OfflineMutationMeta, OfflineQueryMeta } from '@shared/offline';
 declare module '@tanstack/react-query' {
   interface Register {
     queryMeta: OfflineQueryMeta & {
-      /** Semantic entities represented by this query (application-owned). */
-      entities?: Entity[];
+      /** Entities whose data this query shows, so their writes invalidate it (application-owned). */
+      dependsOn?: Entity[];
     };
 
     mutationMeta: OfflineMutationMeta & {
