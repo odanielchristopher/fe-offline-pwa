@@ -15,6 +15,7 @@ import {
 } from '../lib/inspection-command-types';
 import { InspectionsApi } from '../lib/inspections-api';
 import { upsertInspection } from '../lib/inspections-cache';
+import { siteSubject } from '../lib/site-commands';
 import { findUnsentCreation } from '../lib/unsent-creation';
 import type {
   AnswerItemPayload,
@@ -33,8 +34,15 @@ export const inspectionsApi = new InspectionsApi(httpClient);
 export const createInspectionMutationOptions =
   tanStackOfflineAdapter.mutationOptions({
     mutationKey: QueryKeys.INSPECTIONS('create'),
-    mutationFn: async (payload: CreateInspectionPayload, { commandId }) => {
-      const inspection = await inspectionsApi.create(payload, commandId);
+    mutationFn: async (
+      payload: CreateInspectionPayload,
+      { commandId, resolveId },
+    ) => {
+      const inspection = await inspectionsApi.create(
+        // The site may have been created offline, under a temporary ID.
+        { ...payload, siteId: resolveId(Entity.SITE, payload.siteId) },
+        commandId,
+      );
       upsertInspection(queryClient, inspection);
       return inspection;
     },
@@ -42,6 +50,7 @@ export const createInspectionMutationOptions =
       type: InspectionCommandType.CREATE,
       confirmation: 'local',
       subject: ({ uid }) => inspectionSubject(uid),
+      dependsOn: ({ siteId }) => [siteSubject(siteId)],
     },
     meta: { invalidates: [Entity.INSPECTION] },
   });

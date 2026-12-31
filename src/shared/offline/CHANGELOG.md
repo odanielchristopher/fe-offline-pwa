@@ -36,6 +36,8 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   `lastError.missing`. `retry` os recusa, e `edit` os aceita se deixarem de citar o
   registro. `CommandDependencyError` é exportado. `FailureKind` ganhou um valor: um
   `Record<FailureKind, …>` da aplicação precisa incluí-lo.
+- Dependência e ID temporário na demonstração (Fase 7): Vistorias cadastra um local
+  sem conexão e abre uma vistoria nele, enviada com o ID que o servidor deu ao local.
 - `engine.edit` recupera um comando vencido ou uma falha que passou da validade
   (Fase 7). `retry` continua recusando os dois.
 - Assunto do comando (Fase 6,

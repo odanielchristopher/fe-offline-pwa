@@ -4,17 +4,18 @@ import { Entity } from '@shared/config/entity';
 import { QueryKeys } from '@shared/config/query-keys';
 import { httpClient } from '@shared/lib/http-client';
 
-import type { IChecklistItem, ISite } from '../types';
+import type { IChecklistItem } from '../types';
 
 import { inspectionsApi } from './inspection-mutations';
+import { sitesApi } from './site-mutations';
 
 const ONE_HOUR = 1000 * 60 * 60;
 
-export function useSites() {
+export function useServerSites() {
   return useQuery({
     queryKey: QueryKeys.SITES(),
-    queryFn: async () => (await httpClient.get<ISite[]>('/sites')).data,
-    meta: { offline: { persist: true } },
+    queryFn: () => sitesApi.list(),
+    meta: { dependsOn: [Entity.SITE], offline: { persist: true } },
     staleTime: ONE_HOUR,
   });
 }

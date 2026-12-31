@@ -304,8 +304,8 @@ anterior.
   [`src/modules/Users/OFFLINE.md`](./src/modules/Users/OFFLINE.md);
 - **Vistorias** (`/vistorias`): o módulo de campo. O técnico começa a vistoria
   de um local, responde o checklist e a conclui sem esperar o servidor. Respostas
-  repetidas viram uma só escrita, e o local pode ser corrigido antes do envio. As
-  decisões estão em
+  repetidas viram uma só escrita, e o local pode ser corrigido antes do envio ou
+  cadastrado ali mesmo, sem conexão. As decisões estão em
   [`src/modules/Inspections/OFFLINE.md`](./src/modules/Inspections/OFFLINE.md).
 
 O cabeçalho reúne as pendências dos fluxos e o botão **Sincronizar**

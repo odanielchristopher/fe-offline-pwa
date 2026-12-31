@@ -1,4 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from '@playwright/test';
 
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3001';
 
@@ -72,7 +77,7 @@ async function startInspection(page: Page, site: string) {
 }
 
 async function deleteInspections(
-  request: import('@playwright/test').APIRequestContext,
+  request: APIRequestContext,
   technicianId: string,
   since: string,
 ) {
@@ -266,5 +271,124 @@ test('erases the pending inspection when the next technician chooses so', async 
     ).toEqual([]);
   } finally {
     await deleteInspections(request, 't3', since);
+  }
+});
+
+async function createSite(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Cadastrar local' }).click();
+  await page.getByLabel('Nome').fill(name);
+  await page.getByLabel('Endereço').fill('Rua Nova, 10 — Fortaleza, CE');
+  await page.getByRole('button', { name: 'Salvar local' }).click();
+  await expect(
+    page.getByRole('button', { name: new RegExp(name) }),
+  ).toContainText('Ainda não enviado');
+}
+
+async function sentInspections(request: APIRequestContext, since: string) {
+  const response = await request.get(`${API_URL}/inspections`, {
+    params: { technicianId: 't1' },
+  });
+  return (
+    (await response.json()) as Array<{ startedAt: string; siteId: string }>
+  ).filter(({ startedAt }) => startedAt >= since);
+}
+
+async function sitesNamed(request: APIRequestContext, name: string) {
+  const response = await request.get(`${API_URL}/sites`, { params: { name } });
+  return (await response.json()) as Array<{ id: string }>;
+}
+
+test('creates a site offline and sends its inspection with the server ID', async ({
+  context,
+  page,
+  request,
+}) => {
+  const since = new Date().toISOString();
+  const name = `Creche ${Date.now()}`;
+  try {
+    await signInAndPrepareOffline(page, 'Carla Mendes');
+    await context.setOffline(true);
+    // Started in another site and corrected: the creation now waits for a
+    // command that is behind it in the queue.
+    await startInspection(page, 'Escola Municipal Rio Branco');
+    await page.getByRole('button', { name: 'Trocar local' }).click();
+    await createSite(page, name);
+    await page.getByRole('button', { name: new RegExp(name) }).click();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('2 pendentes');
+
+    await context.setOffline(false);
+    await page.getByRole('button', { name: 'Sincronizar' }).click();
+    await expect(page.getByText(/ a enviar$/)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+
+    const [site, ...repeated] = await sitesNamed(request, name);
+    expect(repeated).toEqual([]);
+    const sent = await sentInspections(request, since);
+    expect(sent.map(({ siteId }) => siteId)).toEqual([site.id]);
+  } finally {
+    await deleteInspections(request, 't1', since);
+    for (const { id } of await sitesNamed(request, name)) {
+      await request.delete(`${API_URL}/sites/${id}`);
+    }
+  }
+});
+
+test('keeps an inspection whose site was refused until another is chosen', async ({
+  context,
+  page,
+  request,
+}) => {
+  const since = new Date().toISOString();
+  const name = `Creche recusada ${Date.now()}`;
+  await page.route('**/sites', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({ status: 422, json: { error: 'invalid' } });
+    } else {
+      await route.continue();
+    }
+  });
+  try {
+    await signInAndPrepareOffline(page, 'Carla Mendes');
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Nova vistoria' }).click();
+    await createSite(page, name);
+    await page.getByRole('button', { name: new RegExp(name) }).click();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+    await page.getByRole('link', { name: 'Vistorias' }).first().click();
+
+    await context.setOffline(false);
+    await page.getByRole('button', { name: 'Sincronizar' }).click();
+    const failures = page.getByRole('region', {
+      name: 'Falhas de sincronização de vistorias',
+    });
+    await expect(failures.getByRole('listitem')).toHaveCount(1);
+    await expect(failures).toContainText('Cadastro de local');
+    expect(await sentInspections(request, since)).toEqual([]);
+
+    await failures.getByRole('button', { name: 'Descartar' }).click();
+    await expect(failures).toContainText('Início de vistoria');
+    await expect(failures).toContainText('usa um cadastro que foi descartado');
+    await expect(
+      failures.getByRole('button', { name: 'Tentar novamente' }),
+    ).toHaveCount(0);
+
+    await page.getByRole('link', { name: /Iniciada em/ }).click();
+    await page.getByRole('button', { name: 'Trocar local' }).click();
+    await page
+      .getByRole('button', { name: /Posto de Saúde Vila Nova/ })
+      .click();
+    await page.getByRole('button', { name: 'Sincronizar' }).click();
+    await expect(page.getByText(/ a enviar$/)).toHaveCount(0);
+    await expect
+      .poll(async () =>
+        (await sentInspections(request, since)).map(({ siteId }) => siteId),
+      )
+      .toEqual(['2']);
+  } finally {
+    await deleteInspections(request, 't1', since);
   }
 });

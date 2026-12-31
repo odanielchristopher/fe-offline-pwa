@@ -68,6 +68,9 @@ pela tela do técnico, vistoria criada, respondida e concluída offline, reload,
 troca de técnico com "Guardar para depois" e com "Apagar alterações", e envio
 na ordem da faixa. A observação escrita depois da resposta entra no mesmo
 comando, e o local corrigido antes do envio chega ao servidor numa só criação.
+Um local cadastrado offline é criado antes da vistoria, que chega com o ID do
+servidor, mesmo quando a vistoria está à frente dele na fila. Um local recusado e
+descartado deixa a vistoria como falha até o técnico escolher outro.
 
 Os demais cenários entram já com um técnico (`tests/support/technician.ts`).
 

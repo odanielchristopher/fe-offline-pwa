@@ -44,12 +44,36 @@ exercita.
   regra é do módulo ([`findUnsentCreation`](./lib/unsent-creation.ts)); o pacote
   aceitaria a edição, com um ID novo.
 
+## O que a Fase 7 entrega
+
+- **Cadastrar local sem conexão.** A escolha do local tem "Cadastrar local", com
+  nome e endereço. O local recebe um ID temporário do aparelho e já pode ser
+  escolhido; a lista o marca como "Ainda não enviado"
+  ([`projectSites`](./lib/site-projection.ts)).
+- **A vistoria espera o local.** `sites.create` declara `serverId`, e
+  `inspections.create` declara `dependsOn` com o local:
+
+  | Momento                      | Fila                                          | Vistoria enviada com |
+  | ---------------------------- | --------------------------------------------- | -------------------- |
+  | Sem conexão                  | criar local `tmp-1`, criar vistoria (`tmp-1`) | —                    |
+  | O servidor cria o local `42` | criar vistoria (`tmp-1`)                      | —                    |
+  | A vistoria sai               | vazia                                         | `siteId: '42'`       |
+
+  O handler converte o ID com `resolveId`. A tela usa `engine.resolveId`
+  ([`useSites`](./hooks/use-sites.ts)), então o nome do local aparece antes e
+  depois do envio.
+
+- **Local recusado.** A falha do cadastro aparece na lista de vistorias, e a
+  vistoria continua esperando. Se o técnico descarta o cadastro, a vistoria vira
+  falha e aceita "Trocar local", que a devolve à fila. As respostas não se perdem.
+
 ## Dados
 
 Locais (`/sites`), itens do checklist (`/checklistItems`) e técnicos
-(`/technicians`) vêm do servidor, só para leitura, e ficam persistidos para o
-uso offline. Cada vistoria (`/inspections`) guarda as respostas por item:
-resultado (conforme, não conforme ou não se aplica) e observação.
+(`/technicians`) vêm do servidor e ficam persistidos para o uso offline. Só os
+locais podem ser criados no aparelho. Cada vistoria (`/inspections`) guarda as
+respostas por item: resultado (conforme, não conforme ou não se aplica) e
+observação.
 
 ## Limites da demonstração
 

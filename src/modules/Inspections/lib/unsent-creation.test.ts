@@ -31,6 +31,15 @@ describe('findUnsentCreation', () => {
     expect(findUnsentCreation([other, answer, creation], 'a')).toBe(creation);
   });
 
+  it('finds one that failed because its site was discarded', () => {
+    const failed: Command = {
+      ...creation,
+      status: 'failed',
+      lastError: { name: 'Error', message: '', kind: 'dependency' },
+    };
+    expect(findUnsentCreation([failed], 'a')).toBe(failed);
+  });
+
   it.each([
     ['was already attempted', { attempts: 1 }],
     ['failed', { status: 'failed' }],

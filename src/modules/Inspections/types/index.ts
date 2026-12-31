@@ -4,6 +4,12 @@ export interface ISite {
   address: string;
 }
 
+/** A site as the technician sees it. */
+export type SiteView = ISite & {
+  /** State of its creation, while it is in the queue of this device. */
+  sync?: 'pending' | 'failed';
+};
+
 export interface IChecklistItem {
   id: string;
   order: number;

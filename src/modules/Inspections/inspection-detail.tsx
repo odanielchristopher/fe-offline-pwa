@@ -24,8 +24,9 @@ import {
   useChangeInspectionSite,
   useCompleteInspection,
 } from './hooks/inspection-mutations';
-import { useChecklistItems, useSites } from './hooks/inspection-queries';
+import { useChecklistItems } from './hooks/inspection-queries';
 import { useInspections } from './hooks/use-inspections';
+import { useSites } from './hooks/use-sites';
 import { inspectionSubject } from './lib/inspection-command-types';
 import { formatDateTime } from './lib/inspection-labels';
 import { findUnsentCreation } from './lib/unsent-creation';
@@ -36,7 +37,7 @@ export function InspectionDetail() {
   const { technicianId } = useTechnicianSession();
   const technician = technicianId ?? '';
   const isOnline = useIsOnline();
-  const sites = useSites();
+  const { sites, isLoading: isLoadingSites, findSite } = useSites();
   const items = useChecklistItems();
   const { inspections, commands, isLoading } = useInspections(technician);
   const answerItem = useAnswerItem();
@@ -44,8 +45,7 @@ export function InspectionDetail() {
   const changeSite = useChangeInspectionSite();
   const [isPickingSite, setIsPickingSite] = useState(false);
   const inspection = inspections.find((view) => view.uid === uid);
-  const siteName = (siteId: string) =>
-    sites.data?.find((site) => site.id === siteId)?.name ?? 'Local';
+  const siteName = (siteId: string) => findSite(siteId)?.name ?? 'Local';
 
   if (!inspection) {
     return isLoading ? (
@@ -60,7 +60,7 @@ export function InspectionDetail() {
     );
   }
 
-  const site = sites.data?.find(({ id }) => id === inspection.siteId);
+  const site = findSite(inspection.siteId);
   const checklist = items.data ?? [];
   const answered = checklist.filter(
     ({ id }) => inspection.answers[id] !== undefined,
@@ -185,8 +185,8 @@ export function InspectionDetail() {
         title="Trocar local"
         description="A vistoria ainda não foi enviada, então o local pode ser corrigido."
         open={isPickingSite}
-        sites={sites.data}
-        isLoading={sites.isLoading}
+        sites={sites}
+        isLoading={isLoadingSites}
         onOpenChange={setIsPickingSite}
         onSelect={(site) => {
           setIsPickingSite(false);

@@ -22,8 +22,9 @@ import { InspectionFailures } from './components/inspection-failures';
 import { InspectionStatus } from './components/inspection-status';
 import { SitePickerSheet } from './components/site-picker-sheet';
 import { useCreateInspection } from './hooks/inspection-mutations';
-import { useChecklistItems, useSites } from './hooks/inspection-queries';
+import { useChecklistItems } from './hooks/inspection-queries';
 import { useInspections } from './hooks/use-inspections';
+import { useSites } from './hooks/use-sites';
 import { formatDateTime } from './lib/inspection-labels';
 import type { ISite } from './types';
 
@@ -33,14 +34,12 @@ export function Inspections() {
   const navigate = useNavigate();
   const isOnline = useIsOnline();
   const [isPickingSite, setIsPickingSite] = useState(false);
-  const sites = useSites();
+  const { sites, isLoading: isLoadingSites, findSite } = useSites();
   const items = useChecklistItems();
   const { inspections, commands, isLoading, isError, refetch } =
     useInspections(technician);
   const createInspection = useCreateInspection();
-  const siteOf = (siteId: string) =>
-    sites.data?.find((site) => site.id === siteId);
-  const siteName = (siteId: string) => siteOf(siteId)?.name ?? 'Local';
+  const siteName = (siteId: string) => findSite(siteId)?.name ?? 'Local';
   const itemCount = items.data?.length;
 
   async function start(site: ISite) {
@@ -114,7 +113,6 @@ export function Inspections() {
           {inspections.length > 0 && (
             <ul className="divide-y">
               {inspections.map((inspection) => {
-                const site = siteOf(inspection.siteId);
                 const answered = Object.keys(inspection.answers).length;
                 return (
                   <li key={inspection.uid}>
@@ -125,7 +123,9 @@ export function Inspections() {
                       className="flex items-center gap-4 p-4 transition-colors hover:bg-muted/50"
                     >
                       <div className="min-w-0 flex-1 space-y-1">
-                        <p className="font-medium">{site?.name ?? 'Local'}</p>
+                        <p className="font-medium">
+                          {siteName(inspection.siteId)}
+                        </p>
                         <p className="text-xs text-muted-foreground">
                           Iniciada em {formatDateTime(inspection.startedAt)}
                           {itemCount !== undefined &&
@@ -147,8 +147,8 @@ export function Inspections() {
         title="Nova vistoria"
         description="Escolha o local. A vistoria começa neste aparelho, mesmo sem conexão."
         open={isPickingSite}
-        sites={sites.data}
-        isLoading={sites.isLoading}
+        sites={sites}
+        isLoading={isLoadingSites}
         onOpenChange={setIsPickingSite}
         onSelect={(site) => void start(site)}
       />
