@@ -42,6 +42,11 @@ falha `expired`. Uma falha de outro tipo não vence, mas a idade dela também po
 passar da validade. Nos dois casos `retry(id)` rejeita: o comando sai por
 descarte ou volta a `pending` com `edit(id, payload)`, que renova a validade.
 
+Quando o comando que traria o ID do servidor de um registro sai da fila sem ele, os
+outros comandos daquele registro e os que dependem dele vão para `failed` com o tipo de
+falha `dependency`. `retry(id)` rejeita enquanto o ID não for conhecido, e
+`edit(id, payload)` os devolve a `pending` se o conteúdo novo não cita mais o registro.
+
 Com a opção `owner`, a fila só carrega a coleção do dono atual. Os comandos de
 outro dono ficam gravados e não aparecem em nenhum estado até ele voltar. Sem
 dono definido, nada é enviado e `enqueue` rejeita.

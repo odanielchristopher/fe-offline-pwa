@@ -11,6 +11,8 @@ const failureMessages: Record<FailureKind, string> = {
   conflict: 'A alteração entrou em conflito com o estado no servidor.',
   permanent: 'A API recusou a operação.',
   expired: 'O comando venceu antes de ser enviado.',
+  dependency:
+    'A operação usa um cadastro que foi descartado ou não chegou ao servidor.',
 };
 
 type CommandFailuresProps = {

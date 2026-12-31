@@ -4,6 +4,7 @@ import type { CommandQueue } from '../../commands/command-queue';
 import type { CommandRegistry } from '../command-registry';
 import type { EngineEvent } from '../engine-events';
 import { CommandExpiredError, CommandRetiredError } from '../errors';
+import type { MissingServerIds } from '../identity/missing-server-ids';
 import type { ServerIds } from '../identity/server-ids';
 import type { SubjectAligner } from '../identity/subject-aligner';
 import type { WaitingReason } from '../inspection';
@@ -21,6 +22,7 @@ export type RecordLifecycleOptions = Readonly<{
   registry: CommandRegistry;
   upgrader: CommandUpgrader;
   aligner: Pick<SubjectAligner, 'align'>;
+  missingServerIds: Pick<MissingServerIds, 'failDependents' | 'of'>;
   retiredTypes: RetiredTypes;
   expiry: ExpiryEvaluator;
   serverIds: Pick<ServerIds, 'has'>;
@@ -43,6 +45,7 @@ export class RecordLifecycle {
   private readonly registry: CommandRegistry;
   private readonly upgrader: CommandUpgrader;
   private readonly aligner: RecordLifecycleOptions['aligner'];
+  private readonly missingServerIds: RecordLifecycleOptions['missingServerIds'];
   private readonly retiredTypes: RetiredTypes;
   private readonly expiry: ExpiryEvaluator;
   private readonly serverIds: RecordLifecycleOptions['serverIds'];
@@ -56,6 +59,7 @@ export class RecordLifecycle {
     this.registry = options.registry;
     this.upgrader = options.upgrader;
     this.aligner = options.aligner;
+    this.missingServerIds = options.missingServerIds;
     this.retiredTypes = options.retiredTypes;
     this.expiry = options.expiry;
     this.serverIds = options.serverIds;
@@ -135,6 +139,13 @@ export class RecordLifecycle {
       this.queue.getSnapshot().sendingIds,
       Date.now(),
     );
+    // Those in the same lane or that depend on it already kept it. A lane the
+    // application declared may still hold others about the same record.
+    await this.missingServerIds.failDependents(
+      expired
+        .filter(({ action }) => action === 'discard')
+        .map(({ command }) => command),
+    );
     for (const { command, action } of expired) {
       const error = new CommandExpiredError(command.id, command.type);
       if (action === 'discard') {
@@ -178,6 +189,10 @@ export class RecordLifecycle {
     if (refusal) return refusal;
     if (command.lastError?.kind === 'expired') {
       return 'has expired and can only be edited or discarded';
+    }
+    const missing = this.missingServerIds.of(command);
+    if (missing) {
+      return `refers to ${missing.entity} "${missing.id}", whose server ID will not arrive, and can only be edited or discarded`;
     }
     if (this.expiry.isPastDeadline(command, Date.now())) {
       return 'is older than its validity and can only be edited or discarded';

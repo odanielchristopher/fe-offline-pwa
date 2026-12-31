@@ -37,6 +37,7 @@ async function setup(
     }),
     lifecycle,
     assignServerId,
+    failDependents: vi.fn(async () => undefined),
     onTerminalFailure,
   });
   const report = new SyncReportBuilder(0);

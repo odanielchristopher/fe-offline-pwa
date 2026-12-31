@@ -79,6 +79,7 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `engine/identity/server-ids.ts`         | Tabela, por dono, do ID do aparelho para o do servidor                 |
 | `engine/identity/server-id-assigner.ts` | Lê o ID da resposta de um comando e o grava                            |
 | `engine/identity/id-resolver.ts`        | Converte IDs no envio e nas telas, com erro e aviso                    |
+| `engine/identity/missing-server-ids.ts` | Marca como falha quem precisa de um ID que não vai chegar              |
 | `engine/identity/subject-aligner.ts`    | Junta na faixa do ID temporário o que foi gravado com o do servidor    |
 | `engine/lifecycle/`                     | Preparo, migração, tipos aposentados e validade do registro            |
 | `engine/lifecycle/record-lifecycle.ts`  | Prepara os comandos carregados e recusa reenvios                       |

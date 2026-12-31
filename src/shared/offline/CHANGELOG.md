@@ -31,6 +31,11 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 - Um registro com dois IDs (Fase 7): um comando escrito com o ID do servidor recebe o
   assunto e a faixa do ID temporário. `commandsOf`, `discardSubject`, `dependsOn`, edição
   e compactação aceitam qualquer um dos dois.
+- ID que nunca chega (Fase 7): se o comando que traria o ID do servidor sai da fila sem
+  ele, os que precisam do ID viram falha com o tipo `dependency` e o registro em
+  `lastError.missing`. `retry` os recusa, e `edit` os aceita se deixarem de citar o
+  registro. `CommandDependencyError` é exportado. `FailureKind` ganhou um valor: um
+  `Record<FailureKind, …>` da aplicação precisa incluí-lo.
 - `engine.edit` recupera um comando vencido ou uma falha que passou da validade
   (Fase 7). `retry` continua recusando os dois.
 - Assunto do comando (Fase 6,

@@ -16,6 +16,8 @@ export type CommandSettlerOptions = Readonly<{
   >;
   /** Stores the server's ID that a successful response brings. */
   assignServerId: (command: Command, result: unknown) => Promise<void>;
+  /** Fails the commands that need the server ID a removed one would bring. */
+  failDependents: (leaving: readonly Command[]) => Promise<void>;
   onTerminalFailure?: (failure: TerminalFailure) => 'retain' | 'remove';
 }>;
 
@@ -32,6 +34,7 @@ export class CommandSettler {
   private readonly retry: RetryPolicy;
   private readonly lifecycle: CommandSettlerOptions['lifecycle'];
   private readonly assignServerId: CommandSettlerOptions['assignServerId'];
+  private readonly failDependents: CommandSettlerOptions['failDependents'];
   private readonly onTerminalFailure: CommandSettlerOptions['onTerminalFailure'];
 
   constructor(options: CommandSettlerOptions) {
@@ -39,6 +42,7 @@ export class CommandSettler {
     this.retry = options.retry;
     this.lifecycle = options.lifecycle;
     this.assignServerId = options.assignServerId;
+    this.failDependents = options.failDependents;
     this.onTerminalFailure = options.onTerminalFailure;
   }
 
@@ -92,6 +96,7 @@ export class CommandSettler {
         awaited: lifecycle.isAwaited(command.id),
       }) === 'remove'
     ) {
+      await this.failDependents([command]);
       await queue.remove(command.id);
     } else {
       await queue.update(command.id, {

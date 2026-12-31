@@ -74,7 +74,8 @@ export type CommandDefinition<P = unknown, R = unknown> = {
   ) => readonly CommandSubject[];
   /**
    * The server's ID of the subject, read from the response. Needs `subject`.
-   * Declare it when the server creates the ID, or confirms the device's.
+   * Declare it only in the type that creates the record: discarding a command
+   * that would bring an unknown ID fails the ones that wait for it.
    */
   serverId?: (response: R) => string;
   /**

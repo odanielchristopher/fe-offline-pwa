@@ -77,6 +77,12 @@ registro tem na fila um comando de um tipo com `serverId` e falta o `dependsOn`.
 mensagem do erro explica os dois casos. Declare em `dependsOn` todo registro que o
 handler converte.
 
+### Registro cujo ID se perdeu
+
+O motor marca os comandos que estavam na fila quando o ID se perdeu, mas não guarda que ele
+se perdeu. Um comando novo que cite o mesmo ID temporário é enviado com ele. A aplicação
+deve deixar de oferecer um registro cuja criação foi descartada.
+
 ### Validade pelo relógio do aparelho
 
 A idade de um comando conta a partir de `createdAt`, gravado com o relógio do

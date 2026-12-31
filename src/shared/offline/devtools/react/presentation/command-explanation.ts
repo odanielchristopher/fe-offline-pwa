@@ -20,6 +20,12 @@ export function explain(
           'O comando passou da validade configurada com comandos atrás dele na faixa. Ele não pode ser reenviado: descarte-o para liberar os seguintes.',
         ];
       }
+      if (command.lastError?.kind === 'dependency') {
+        return [
+          'Sem o ID de outro registro',
+          'O comando cita um registro cujo ID do servidor não vai chegar, porque o comando que o traria saiu da fila sem ele. Edite-o para citar outro registro ou descarte-o.',
+        ];
+      }
       return [
         'Parado por falha terminal',
         `A API rejeitou o comando como ${command.lastError?.kind ?? 'erro'}. Ele fica retido até ser reenviado ou descartado e, enquanto isso, segura os comandos que vêm atrás dele.`,

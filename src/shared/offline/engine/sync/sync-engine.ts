@@ -3,6 +3,7 @@ import type { CommandQueue } from '../../commands/command-queue';
 import type { ConnectivityMonitor } from '../../connectivity/connectivity-monitor';
 import type { CommandRegistry } from '../command-registry';
 import type { IdResolver } from '../identity/id-resolver';
+import type { MissingServerIds } from '../identity/missing-server-ids';
 import type { ServerIdAssigner } from '../identity/server-id-assigner';
 import type { ServerIds } from '../identity/server-ids';
 import type { EngineInspection } from '../inspection';
@@ -34,6 +35,7 @@ type Dependencies = {
   serverIds: Pick<ServerIds, 'has'>;
   serverIdAssigner: Pick<ServerIdAssigner, 'assign'>;
   idResolver: Pick<IdResolver, 'forSend'>;
+  missingServerIds: Pick<MissingServerIds, 'failDependents'>;
   connectivity: ConnectivityMonitor;
   lifecycle: SyncLifecycle;
   sync?: SyncOptions;
@@ -81,6 +83,8 @@ export class SyncEngine {
       lifecycle: deps.lifecycle,
       assignServerId: (command, result) =>
         deps.serverIdAssigner.assign(command, result),
+      failDependents: (leaving) =>
+        deps.missingServerIds.failDependents(leaving),
       onTerminalFailure: deps.onTerminalFailure,
     });
     this.scheduler = new SyncScheduler({

@@ -18,6 +18,7 @@ import type { EngineEvent, EngineEventOf } from './engine-events';
 import type { OfflineEngineOptions } from './engine-options';
 import { CommandDiscardedError } from './errors';
 import { IdResolver } from './identity/id-resolver';
+import { MissingServerIds } from './identity/missing-server-ids';
 import { ServerIdAssigner } from './identity/server-id-assigner';
 import { ServerIds } from './identity/server-ids';
 import { SubjectAligner } from './identity/subject-aligner';
@@ -50,6 +51,7 @@ export class OfflineEngine {
   private readonly registry: CommandRegistry;
   private readonly serverIds: ServerIds;
   private readonly ids: IdResolver;
+  private readonly missingServerIds: MissingServerIds;
   private readonly upgrader: CommandUpgrader;
   private readonly lifecycle: RecordLifecycle;
   private readonly synchronization: SyncEngine;
@@ -88,6 +90,13 @@ export class OfflineEngine {
       order,
     });
     const emit = (event: EngineEvent) => this.emit(event);
+    this.missingServerIds = new MissingServerIds({
+      queue: this.queue,
+      registry: this.registry,
+      serverIds: this.serverIds,
+      callers: this.callers,
+      emit,
+    });
     this.upgrader = new CommandUpgrader({
       queue: this.queue,
       registry: this.registry,
@@ -100,6 +109,7 @@ export class OfflineEngine {
       registry: this.registry,
       upgrader: this.upgrader,
       aligner,
+      missingServerIds: this.missingServerIds,
       retiredTypes,
       expiry: new ExpiryEvaluator(
         this.registry,
@@ -122,9 +132,11 @@ export class OfflineEngine {
         this.registry,
         this.serverIds,
         aligner,
+        this.missingServerIds,
         emit,
       ),
       idResolver: this.ids,
+      missingServerIds: this.missingServerIds,
       connectivity: options.connectivity,
       sync: options.sync,
       classifyError: options.classifyError,
@@ -159,6 +171,7 @@ export class OfflineEngine {
       lifecycle: this.lifecycle,
       synchronization: this.synchronization,
       serverIds: this.serverIds,
+      missingServerIds: this.missingServerIds,
       order,
       run: (operation) => this.run(operation),
       restore: () => this.restore(),
@@ -304,7 +317,8 @@ export class OfflineEngine {
   }
 
   /**
-   * Whether `retry(id)` accepts the command: it failed, its type is not
+   * Whether `retry(id)` accepts the command: it failed, does not need a server
+   * ID that will not arrive, its type is not
    * retired, and it neither expired nor outlived its validity while failed
    * (ADR-0012, ADR-0013). Those can only be edited or discarded, and a
    * retired one only discarded.
@@ -363,7 +377,9 @@ export class OfflineEngine {
    * Removes a queued command and rejects its waiter, if any.
    *
    * @remarks
-   * A command whose handler is already executing cannot be discarded.
+   * A command whose handler is already executing cannot be discarded. When it
+   * would bring a record's server ID, the commands that need the ID fail with
+   * the kind `dependency` instead of leaving with it.
    */
   async discard(id: string): Promise<void> {
     await this.restore();
@@ -375,6 +391,7 @@ export class OfflineEngine {
       if (this.isSending(id)) {
         throw new Error(`Offline command "${id}" is already sending.`);
       }
+      await this.missingServerIds.failDependents([command]);
       await this.removeDiscarded(command);
       this.synchronization.triggerAutomatic();
     });
@@ -427,6 +444,7 @@ export class OfflineEngine {
       const commands = this.commandsOf(target);
       const sending = commands.filter(({ id }) => this.isSending(id));
       const discarded = commands.filter(({ id }) => !this.isSending(id));
+      await this.missingServerIds.failDependents(discarded);
       for (const command of [...discarded].reverse()) {
         await this.removeDiscarded(command);
       }

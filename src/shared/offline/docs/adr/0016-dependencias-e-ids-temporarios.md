@@ -70,6 +70,9 @@ offline: {
 - Ao concluir o comando, o motor grava a correspondência entre o ID do assunto e
   o do servidor, e só então remove o comando. Se a página fechar entre as duas
   gravações, o comando é reenviado com o mesmo `commandId`.
+- `serverId` é declarado só no tipo que cria o registro. Em um tipo que também altera
+  registros existentes, o motor não sabe que o ID já é o do servidor, e descartar
+  uma alteração faria falhar os comandos que esperavam por ela.
 - `serverId` é opcional e exige `subject`. O ID é um texto; uma API com IDs
   numéricos converte o valor.
 - Se a API aceita o ID do aparelho, a função devolve esse mesmo ID, e os

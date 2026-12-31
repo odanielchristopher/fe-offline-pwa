@@ -2,20 +2,29 @@
  * Classifications understood by the synchronization policy.
  *
  * @remarks
- * `expired` is recorded by the engine when a command outlives its validity.
+ * The engine records `expired` when a command outlives its validity, and
+ * `dependency` when it names a record whose server ID will not arrive.
  */
 export type FailureKind =
-  'network' | 'transient' | 'validation' | 'conflict' | 'permanent' | 'expired';
+  | 'network'
+  | 'transient'
+  | 'validation'
+  | 'conflict'
+  | 'permanent'
+  | 'expired'
+  | 'dependency';
+
+/** The entity a command changes, such as one inspection. */
+export type CommandSubject = Readonly<{ entity: string; id: string }>;
 
 /** Portable error details retained with a command after an unsuccessful attempt. */
 export type CommandError = Readonly<{
   name: string;
   message: string;
   kind?: FailureKind;
+  /** With `dependency`, the record whose server ID will not arrive. */
+  missing?: CommandSubject;
 }>;
-
-/** The entity a command changes, such as one inspection. */
-export type CommandSubject = Readonly<{ entity: string; id: string }>;
 
 /** A record a command refers to, and the last of its writes it waits for. */
 export type CommandDependency = CommandSubject &

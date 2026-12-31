@@ -70,6 +70,11 @@ aprender o ID, `SubjectAligner` regrava o assunto e a faixa desses comandos, ant
 criação sair da fila. O preparo da fila repete a conferência, para o caso de a página ter
 fechado no meio.
 
+`MissingServerIds` age quando o comando que traria um ID vai sair da fila sem ele: marca
+antes os que precisam do ID como falha `dependency`. Descarte, vencimento, remoção pela
+política de falhas e resposta sem ID passam por ele. Reenvio e edição o consultam para
+recusar um comando que ainda cita o registro.
+
 `IdResolver` lê essa tabela para converter IDs. A cada envio, `SyncEngine` pede a ele
 uma conversão por comando, que acompanha quais IDs o handler converteu para avisar
 sobre os esquecidos. `engine.resolveId` usa a consulta simples, que nunca acusa um ID

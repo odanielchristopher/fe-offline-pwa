@@ -83,9 +83,10 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   `sync()` para enviar.
 - `getOwner()`, `setOwner(owner | null)` e `clearOwner(owner)` estão em
   [Dono da fila](#dono-da-fila).
-- `canRetry(id)` informa se `retry(id)` aceita o comando: ele falhou, e não
-  venceu nem tem tipo aposentado. Use-o para decidir se a interface mostra a
-  ação de reenviar. Um comando vencido ainda aceita [edição](#edição).
+- `canRetry(id)` informa se `retry(id)` aceita o comando: ele falhou, não
+  venceu, não tem tipo aposentado nem precisa de um
+  [ID que não vai chegar](#quando-o-id-não-chega). Use-o para decidir se a interface
+  mostra a ação de reenviar. Um comando vencido ainda aceita [edição](#edição).
 - `discard(id)` remove um comando fora de envio e, após o commit, rejeita
   quem aguarda com `CommandDiscardedError`.
 - `edit(id, payload)` está em [Edição](#edição).
@@ -230,12 +231,14 @@ engine.define({
   a página fechar entre as duas, o comando é reenviado com o mesmo `commandId`.
 - Conhecido o ID, as escritas daquele registro não seguram mais ninguém, mesmo que
   outras ainda estejam na fila.
-- `serverId` é opcional, exige `subject` e devolve um texto não vazio. Converta um ID
+- `serverId` é opcional, exige `subject` e devolve um texto não vazio. Declare-o só no
+  tipo que [cria o registro](#quando-o-id-não-chega). Converta um ID
   numérico com `String`.
 - Se a API aceita o ID do aparelho, devolva esse mesmo ID. Os dependentes são liberados
   na primeira resposta.
 - Se a função lança erro ou não devolve um texto, o comando conclui, porque o servidor
-  já o aplicou, e um aviso aparece em desenvolvimento.
+  já o aplicou, um aviso aparece em desenvolvimento, e os comandos que
+  [precisam do ID](#quando-o-id-não-chega) falham.
 - Se o registro já tem outro ID do servidor, fica o primeiro, com um aviso.
 - O evento `serverIdAssigned` traz `entity`, `localId` e `serverId`, só quando os dois
   IDs são diferentes. Ele vem antes de `completed`.
@@ -314,6 +317,33 @@ sair na frente, e o reenvio de "A" apagaria o nome mais novo.
   é conhecido. O payload e a posição não mudam.
 - Uma `lane` declarada pela aplicação não é alterada. Se ela usa o ID do registro,
   converta-o na aplicação.
+
+#### Quando o ID não chega
+
+Se o comando que traria o ID sai da fila sem ele, os que precisam do ID não têm como ser
+enviados. O motor não os descarta: eles viram falha, à espera de uma decisão.
+
+| Comando                     | Depois de descartar "criar local `tmp-1`" | Saída                           |
+| --------------------------- | ----------------------------------------- | ------------------------------- |
+| renomear local `tmp-1`      | falha `dependency`                        | descartar                       |
+| criar vistoria em `tmp-1`   | falha `dependency`                        | escolher outro local, descartar |
+| responder item da vistoria  | espera a vistoria, que está à frente      | segue a decisão da vistoria     |
+| criar vistoria no local `7` | não muda                                  |                                 |
+
+- O ID se perde quando o comando é descartado, vence, é removido por `onTerminalFailure` ou
+  conclui com uma resposta sem ID. Uma criação recusada que fica na fila ainda pode ser
+  reenviada, e os outros continuam esperando.
+- `lastError.kind` é `dependency`, e `lastError.missing` traz o registro que falta. Quem
+  aguardava recebe `CommandDependencyError`. O evento é `failed`, emitido antes do
+  `discarded`. Essas falhas não entram no relatório da passagem.
+- `retry(id)` rejeita e `canRetry(id)` é falso enquanto o ID não for conhecido.
+- `edit(id, payload)` aceita um conteúdo que não cita mais o registro que falta. Um comando
+  sobre o próprio registro só pode ser descartado.
+- Nada muda se o ID já é conhecido, se outro comando da fila ainda pode trazê-lo ou se o
+  tipo não declara `serverId`.
+- **Declare `serverId` só no tipo que cria o registro.** Em um tipo que também altera
+  registros existentes, o motor não sabe que o ID citado já é o do servidor, e descartar
+  uma alteração faria falhar os comandos que esperavam por ela.
 
 #### Edição
 

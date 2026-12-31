@@ -93,6 +93,7 @@ export type {
 } from './engine/engine-options';
 export type { EngineEvent, EngineEventOf } from './engine/engine-events';
 export {
+  CommandDependencyError,
   CommandDiscardedError,
   CommandExpiredError,
   CommandMigrationError,

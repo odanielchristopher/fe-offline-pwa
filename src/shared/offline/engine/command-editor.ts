@@ -12,6 +12,7 @@ import { waitsForItself } from '../commands/wait-cycle';
 import type { CommandRegistry } from './command-registry';
 import type { CommandSelectors } from './command-selectors';
 import type { EngineEvent } from './engine-events';
+import type { MissingServerIds } from './identity/missing-server-ids';
 import type { ServerIds } from './identity/server-ids';
 import {
   commandVersion,
@@ -30,6 +31,7 @@ export type CommandEditorOptions = Readonly<{
   lifecycle: Pick<RecordLifecycle, 'editRefusal'>;
   synchronization: Pick<SyncEngine, 'checkExpiry' | 'triggerAutomatic'>;
   serverIds: Pick<ServerIds, 'has'>;
+  missingServerIds: Pick<MissingServerIds, 'of' | 'names'>;
   order: 'fifo' | 'lanes';
   /** Runs an operation in the engine's operation queue. */
   run: <T>(operation: () => Promise<T>) => Promise<T>;
@@ -46,6 +48,7 @@ export class CommandEditor {
   private readonly lifecycle: CommandEditorOptions['lifecycle'];
   private readonly synchronization: CommandEditorOptions['synchronization'];
   private readonly serverIds: CommandEditorOptions['serverIds'];
+  private readonly missingServerIds: CommandEditorOptions['missingServerIds'];
   private readonly order: 'fifo' | 'lanes';
   private readonly run: CommandEditorOptions['run'];
   private readonly restore: () => Promise<void>;
@@ -59,6 +62,7 @@ export class CommandEditor {
     this.lifecycle = options.lifecycle;
     this.synchronization = options.synchronization;
     this.serverIds = options.serverIds;
+    this.missingServerIds = options.missingServerIds;
     this.order = options.order;
     this.run = options.run;
     this.restore = options.restore;
@@ -99,7 +103,9 @@ export class CommandEditor {
   async replace<P>(command: Command, payload: P): Promise<Command<P>> {
     const address = this.address(command, payload);
     const dependsOn = this.dependencies(command, payload, address);
-    const refusal = this.waitRefusal(command, dependsOn);
+    const refusal =
+      this.missingRefusal(command, dependsOn) ??
+      this.waitRefusal(command, dependsOn);
     if (refusal) {
       throw new Error(`Offline command "${command.id}" ${refusal}`);
     }
@@ -159,6 +165,23 @@ export class CommandEditor {
         selector,
       )
     );
+  }
+
+  /** Why the content still needs a server ID that will not arrive, if so. */
+  private missingRefusal(
+    command: Command,
+    dependsOn: Command['dependsOn'],
+  ): string | undefined {
+    const missing = this.missingServerIds.of(command);
+    if (!missing) return undefined;
+    const { subject } = command;
+    const label = `${missing.entity} "${missing.id}", whose server ID will not arrive`;
+    if (this.missingServerIds.names(missing, { subject })) {
+      return `is about ${label}, and can only be discarded.`;
+    }
+    return this.missingServerIds.names(missing, { dependsOn })
+      ? `still refers to ${label}. Choose another ${missing.entity} or discard it.`
+      : undefined;
   }
 
   /** Why the dependencies would keep the command from ever being sent. */
