@@ -1,22 +1,23 @@
 import type { EngineInspection } from '../../../engine/inspection';
 
 import type { Entry } from './command-reason';
-import { age, formatDateTime, until } from './format';
+import { age, formatDateTime, recordLabel, until } from './format';
 
 /** Label, value and whether the value is code, set in monospace. */
 export type CommandField = readonly [string, string, boolean?];
 
-/** Fields of the detail: subject, lane, position, age, attempts and next try. */
+/** Fields of the detail: subject, dependencies, lane, position, age, attempts and next try. */
 export function commandFields(
   entry: Entry,
   inspection: EngineInspection,
   now: number,
 ): readonly CommandField[] {
   const { command, eligibility } = entry;
-  const { subject } = command;
+  const { subject, dependsOn } = command;
   const fields: CommandField[] = [
-    ...(subject
-      ? [['Assunto', `${subject.entity} · ${subject.id}`, true] as const]
+    ...(subject ? [['Assunto', recordLabel(subject), true] as const] : []),
+    ...(dependsOn?.length
+      ? [['Depende de', dependsOn.map(recordLabel).join(', '), true] as const]
       : []),
     ['Faixa', entry.label, inspection.order === 'lanes' && entry.lane !== null],
     [

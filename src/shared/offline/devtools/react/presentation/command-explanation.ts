@@ -1,7 +1,7 @@
 import type { EngineInspection } from '../../../engine/inspection';
 
 import type { Entry } from './command-reason';
-import { until } from './format';
+import { recordLabel, until } from './format';
 
 /** Headline and explanation for the detail: why this command has not left. */
 export function explain(
@@ -17,13 +17,13 @@ export function explain(
       if (command.lastError?.kind === 'expired') {
         return [
           'Vencido antes do envio',
-          'O comando passou da validade configurada com comandos atrás dele na faixa. Ele não pode ser reenviado: descarte-o para liberar os seguintes.',
+          'O comando passou da validade configurada com comandos atrás dele na faixa. Ele não pode ser reenviado: a aplicação pode editá-lo, o que renova a validade, ou você pode descartá-lo para liberar os seguintes.',
         ];
       }
       if (command.lastError?.kind === 'dependency') {
         return [
           'Sem o ID de outro registro',
-          'O comando cita um registro cujo ID do servidor não vai chegar, porque o comando que o traria saiu da fila sem ele. Edite-o para citar outro registro ou descarte-o.',
+          `O comando cita ${command.lastError.missing ? recordLabel(command.lastError.missing) : 'um registro'}, cujo ID do servidor não vai chegar: o comando que o traria saiu da fila sem ele. A aplicação pode editar este comando para citar outro registro, ou você pode descartá-lo.`,
         ];
       }
       return [

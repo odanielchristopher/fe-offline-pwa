@@ -4,7 +4,12 @@ export {
   type InspectorSnapshot,
   type OfflineInspectorOptions,
 } from './offline-inspector';
-export { InspectionHistory, type InspectionEvent } from './inspection-history';
+export {
+  InspectionHistory,
+  type CommandTransition,
+  type InspectionEvent,
+  type ServerIdTransition,
+} from './inspection-history';
 export {
   WarningEvaluator,
   type InspectionWarning,

@@ -6,7 +6,11 @@ import { ListenerSet } from '../shared/listener-set';
 import { timerDelay } from '../shared/timers';
 import type { StorageDurability } from '../storage/offline-storage';
 
-import { InspectionHistory, type InspectionEvent } from './inspection-history';
+import {
+  InspectionHistory,
+  type CommandTransition,
+  type InspectionEvent,
+} from './inspection-history';
 import type { SyncPause } from './sync-pause';
 import { WarningEvaluator, type InspectionWarning } from './warning-evaluator';
 
@@ -28,7 +32,7 @@ export type InspectorSnapshot = Readonly<{
 }>;
 
 const HISTORY_ACTIONS: Partial<
-  Record<EngineEvent['type'], InspectionEvent['action']>
+  Record<EngineEvent['type'], CommandTransition['action']>
 > = {
   compacted: 'compacted',
   edited: 'edited',
@@ -110,6 +114,11 @@ export class OfflineInspector {
     return this.engine.inspectStorage();
   }
 
+  /** Whether the engine accepts a retry of this command. */
+  canRetry(id: string): boolean {
+    return this.engine.canRetry(id);
+  }
+
   /**
    * Reopens a terminal command and sends it.
    *
@@ -117,11 +126,6 @@ export class OfflineInspector {
    * In manual mode only this command is sent; the rest of its lane waits for
    * the next explicit sync.
    */
-  /** Whether the engine accepts a retry of this command. */
-  canRetry(id: string): boolean {
-    return this.engine.canRetry(id);
-  }
-
   async retry(id: string): Promise<void> {
     if (this.engine.queue.get(id)?.status !== 'failed') return;
     await this.engine.retry(id);
@@ -155,6 +159,11 @@ export class OfflineInspector {
   }
 
   private observe(event: EngineEvent): void {
+    if (event.type === 'serverIdAssigned') {
+      this.history.recordServerId(event, Date.now());
+      this.scheduleRefresh();
+      return;
+    }
     const action = HISTORY_ACTIONS[event.type];
     if (!action || !('command' in event)) return;
     this.history.record(

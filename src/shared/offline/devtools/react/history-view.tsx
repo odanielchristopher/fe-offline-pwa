@@ -3,7 +3,7 @@ import type { InspectionEvent } from '../inspection-history';
 import { Empty } from './common/empty';
 import { Icon } from './icons';
 import type { PanelModel } from './model';
-import { EVENTS, eventMeta } from './presentation/events';
+import { EVENTS, eventMeta, eventTarget } from './presentation/events';
 import { formatTime } from './presentation/format';
 
 type Props = {
@@ -35,7 +35,9 @@ export function HistoryView({ history, order, model, onOpen }: Props) {
           <ol aria-label="Histórico">
             {events.map((event) => {
               const look = EVENTS[event.action];
-              const live = model.byId.has(event.commandId);
+              const live =
+                event.action !== 'server-id-assigned' &&
+                model.byId.get(event.commandId)?.command;
               return (
                 <li
                   key={event.sequence}
@@ -55,10 +57,10 @@ export function HistoryView({ history, order, model, onOpen }: Props) {
                         {look.label}
                       </span>{' '}
                       <span className="oq:font-mono oq:text-xs">
-                        #{event.commandSequence} {event.commandType}
+                        {eventTarget(event)}
                       </span>
                     </div>
-                    <div className="oq:text-xs oq:text-muted">
+                    <div className="oq:text-xs oq:break-words oq:text-muted">
                       <span className="oq:hidden oq:@max-[479px]:inline">
                         {formatTime(event.at)} ·{' '}
                       </span>
@@ -68,8 +70,8 @@ export function HistoryView({ history, order, model, onOpen }: Props) {
                   {live && (
                     <button
                       type="button"
-                      onClick={() => onOpen(event.commandId)}
-                      aria-label={`Abrir #${event.commandSequence}`}
+                      onClick={() => onOpen(live.id)}
+                      aria-label={`Abrir #${live.sequence}`}
                       className="oq:h-7 oq:rounded-md oq:border oq:border-line-strong oq:px-2.5 oq:text-xs oq:text-soft oq:pointer-coarse:h-11"
                     >
                       Abrir

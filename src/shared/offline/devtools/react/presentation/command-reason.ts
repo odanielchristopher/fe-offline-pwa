@@ -14,6 +14,9 @@ export function reason(entry: Entry, now: number): string {
   const { command, eligibility, label } = entry;
   switch (eligibility.state) {
     case 'failed':
+      if (command.lastError?.missing) {
+        return `${label} · sem o ID de ${command.lastError.missing.entity} · requer ação`;
+      }
       return `${label} · ${command.lastError?.kind ?? 'erro'} · requer ação`;
     case 'queued':
       return `${label} · atrás de #${entry.blockerSequence}`;

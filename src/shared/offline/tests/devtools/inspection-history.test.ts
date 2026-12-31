@@ -49,6 +49,16 @@ describe('InspectionHistory', () => {
     ]);
   });
 
+  it('records the two IDs of a record and nothing else', () => {
+    const history = new InspectionHistory('lanes');
+    const ids = { entity: 'site', localId: 'tmp-1', serverId: '42' };
+    const event = { type: 'serverIdAssigned', ...ids };
+    history.recordServerId(event, 10);
+    expect(history.list()).toEqual([
+      { sequence: 1, at: 10, action: 'server-id-assigned', ...ids },
+    ]);
+  });
+
   it('drops the oldest entries beyond the limit and hides lanes in FIFO', () => {
     const history = new InspectionHistory('fifo', 3);
     const before = history.list();
@@ -56,6 +66,8 @@ describe('InspectionHistory', () => {
       history.record('enqueued', command, index);
     expect(history.list()).not.toBe(before);
     expect(history.list().map(({ sequence }) => sequence)).toEqual([3, 4, 5]);
-    expect(history.list().every(({ lane }) => lane === null)).toBe(true);
+    expect(history.list()).toEqual(
+      Array(3).fill(expect.objectContaining({ lane: null })),
+    );
   });
 });

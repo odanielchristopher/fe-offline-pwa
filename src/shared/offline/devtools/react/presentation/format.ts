@@ -1,3 +1,4 @@
+import type { CommandSubject } from '../../../commands/command';
 import type { EngineInspection } from '../../../engine/inspection';
 import type { StorageDurability } from '../../../storage/offline-storage';
 
@@ -40,3 +41,7 @@ export function laneLabel(
   if (order === 'fifo') return 'Fila global';
   return lane ?? 'Faixa padrão';
 }
+
+/** A record, as shown everywhere in the panel: `site · tmp-1`. */
+export const recordLabel = ({ entity, id }: CommandSubject) =>
+  `${entity} · ${id}`;

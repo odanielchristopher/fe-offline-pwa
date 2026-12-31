@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { OfflineInspector, SyncPause } from '../../devtools';
+import {
+  OfflineInspector,
+  SyncPause,
+  type CommandTransition,
+} from '../../devtools';
 import {
   BatchSyncTransport,
   CommandQueue,
@@ -26,6 +30,13 @@ function deferred<T>() {
     resolve = complete;
   });
   return { promise, resolve };
+}
+
+/** The history without the entries about records. */
+function transitions(inspector: OfflineInspector): CommandTransition[] {
+  return inspector
+    .getSnapshot()
+    .history.filter((event) => event.action !== 'server-id-assigned');
 }
 
 function setup(sync: SyncOptions, staleAfterMs?: number) {
@@ -136,7 +147,7 @@ describe('command inspection', () => {
       ]);
       const { history } = inspector.getSnapshot();
       expect(
-        history
+        transitions(inspector)
           .filter(({ commandId }) => commandId === head.id)
           .map(({ action, attempts }) => [action, attempts]),
       ).toEqual([
@@ -216,9 +227,8 @@ describe('command inspection', () => {
     const sync = engine.sync();
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     expect(
-      inspector
-        .getSnapshot()
-        .history.filter(({ action }) => action === 'dispatched')
+      transitions(inspector)
+        .filter(({ action }) => action === 'dispatched')
         .map(({ commandId }) => commandId),
     ).toEqual([first.id, second.id]);
     expect(
@@ -316,7 +326,7 @@ describe('command inspection', () => {
 
     const { history } = inspector.getSnapshot();
     expect(
-      history.map(({ action, commandId, previousId }) => [
+      transitions(inspector).map(({ action, commandId, previousId }) => [
         action,
         commandId,
         previousId,
@@ -330,6 +340,32 @@ describe('command inspection', () => {
       ['edited', edited.id, first.id],
     ]);
     expect(JSON.stringify(history)).not.toContain('hidden');
+  });
+
+  it('records the server ID before the completion that brought it', async () => {
+    const { engine, inspector, connectivity } = setup({ mode: 'manual' });
+    engine.define({
+      type: 'sites.create',
+      subject: ({ id }: { id: string }) => ({ entity: 'site', id }),
+      serverId: (site: { id: string }) => site.id,
+      execute: () => ({ id: '42' }),
+    });
+    await engine.enqueue('sites.create', { id: 'tmp-1' });
+    connectivity.set('online');
+    await engine.sync();
+    await Promise.resolve();
+
+    expect(inspector.getSnapshot().history).toMatchObject([
+      { action: 'enqueued' },
+      { action: 'dispatched' },
+      {
+        action: 'server-id-assigned',
+        entity: 'site',
+        localId: 'tmp-1',
+        serverId: '42',
+      },
+      { action: 'completed' },
+    ]);
   });
 
   it('keeps at most 200 metadata events and stops observing after disposal', async () => {

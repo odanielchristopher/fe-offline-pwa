@@ -33,9 +33,10 @@ afterEach(() => {
 
 async function mount(order: 'fifo' | 'lanes' = 'lanes') {
   const pause = new SyncPause();
+  const connectivity = new FakeNetwork('offline');
   const engine = new OfflineEngine({
     storage: new MemoryStorage(),
-    connectivity: new FakeNetwork('offline'),
+    connectivity,
     sync: { mode: 'manual', order, pause },
   });
   const inspector = new OfflineInspector(engine, { pause });
@@ -53,7 +54,7 @@ async function mount(order: 'fifo' | 'lanes' = 'lanes') {
   render(
     <OfflineDevTools inspector={inspector} position="top-left" offset={8} />,
   );
-  return { engine, inspector };
+  return { engine, inspector, connectivity };
 }
 
 async function enqueue(engine: OfflineEngine, lanes: string[]) {
@@ -147,6 +148,46 @@ describe('OfflineDevTools', () => {
         name: 'Offline Query DevTools: 1 comando na fila',
       }),
     ).toBeTruthy();
+  });
+
+  it('names the record a command misses and shows the IDs received', async () => {
+    const { engine, connectivity } = await mount();
+    const site = (id: string) => ({ entity: 'site', id });
+    engine.define({
+      type: 'sites.create',
+      subject: ({ id }: { id: string }) => site(id),
+      serverId: (response: { id: string }) => response.id,
+      execute: () => ({ id: '42' }),
+    });
+    engine.define({
+      type: 'inspections.create',
+      dependsOn: ({ siteId }: { siteId: string }) => [site(siteId)],
+      execute: () => undefined,
+    });
+    await act(async () => {
+      const lost = await engine.enqueue('sites.create', { id: 'tmp-1' });
+      await engine.enqueue('inspections.create', { siteId: 'tmp-1' });
+      await engine.enqueue('sites.create', { id: 'tmp-2' });
+      await engine.discard(lost.id);
+      connectivity.set('online');
+      await engine.sync();
+    });
+    const panel = open();
+    fireEvent.click(within(panel).getByRole('tab', { name: /^Histórico/ }));
+    const history = within(panel).getByRole('list', { name: 'Histórico' });
+    expect(history.textContent).toContain('ID do servidor recebido site');
+    expect(history.textContent).toContain('tmp-2 → 42');
+
+    fireEvent.click(
+      within(history).getAllByRole('button', { name: 'Abrir #2' })[0],
+    );
+    const detail = within(panel).getByRole('region', {
+      name: 'Detalhes do comando',
+    });
+    expect(detail.textContent).toContain('O comando cita site · tmp-1');
+    expect(
+      within(detail).queryByRole('button', { name: 'Reenviar' }),
+    ).toBeNull();
   });
 
   it('pauses dispatches and reports a storage read failure', async () => {

@@ -82,4 +82,18 @@ describe('commandFields', () => {
     expect(field(fifo, 'Faixa')?.[2]).toBe(false);
     expect(field(defaultLane, 'Faixa')?.[2]).toBe(false);
   });
+
+  it('lists the records it depends on', () => {
+    const dependsOn = [
+      { entity: 'site', id: 'tmp-1', upTo: 3 },
+      { entity: 'user', id: '7', upTo: 3 },
+    ];
+    const fields = commandFields(
+      entry(4, 'waiting-for-dependency', { dependsOn }),
+      inspection('lanes'),
+      0,
+    );
+
+    expect(field(fields, 'Depende de')?.[1]).toBe('site · tmp-1, user · 7');
+  });
 });

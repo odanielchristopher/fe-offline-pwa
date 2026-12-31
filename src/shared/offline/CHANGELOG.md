@@ -36,6 +36,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   `lastError.missing`. `retry` os recusa, e `edit` os aceita se deixarem de citar o
   registro. `CommandDependencyError` é exportado. `FailureKind` ganhou um valor: um
   `Record<FailureKind, …>` da aplicação precisa incluí-lo.
+- Dependências no DevTools (Fase 7): o detalhe lista os registros de que o comando
+  depende e cita o que ficou sem ID do servidor, e o histórico mostra o ID recebido
+  (`tmp-1 → 42`). `InspectionEvent` virou a união de `CommandTransition` e
+  `ServerIdTransition`: verifique `action` antes de ler os campos do comando.
 - Dependência e ID temporário na demonstração (Fase 7): Vistorias cadastra um local
   sem conexão e abre uma vistoria nele, enviada com o ID que o servidor deu ao local.
 - `engine.edit` recupera um comando vencido ou uma falha que passou da validade
@@ -231,6 +235,8 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 - `engine.enqueue` e `engine.send` copiam o payload no momento da chamada. Antes,
   uma alteração feita no objeto enquanto a fila era restaurada chegava ao
   comando gravado.
+- O DevTools não sugere mais reenviar um comando vencido ou sem o ID de outro registro,
+  que o motor recusa. Ele indica a edição pela aplicação ou o descarte.
 - Revisão da Fase 5:
   - reenviar uma falha mais velha que a validade a vencia na hora, e com
     `discard` ela sumia sem aviso. Agora `canRetry` é falso e `retry` rejeita

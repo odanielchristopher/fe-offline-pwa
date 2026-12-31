@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { InspectionEvent } from '../../../../devtools/inspection-history';
-import { eventMeta } from '../../../../devtools/react/presentation/events';
+import type { CommandTransition } from '../../../../devtools/inspection-history';
+import {
+  eventMeta,
+  eventTarget,
+} from '../../../../devtools/react/presentation/events';
 
-const event = (patch: Partial<InspectionEvent> = {}): InspectionEvent => ({
+const event = (patch: Partial<CommandTransition> = {}): CommandTransition => ({
   sequence: 1,
   at: 0,
   action: 'failed',
@@ -40,5 +43,19 @@ describe('eventMeta', () => {
   it('leaves the attempt out of an enqueue and of a first attempt', () => {
     expect(eventMeta(event({ action: 'enqueued' }), 'lanes')).toBe('user:7');
     expect(eventMeta(event({ attempts: 0 }), 'lanes')).toBe('user:7');
+  });
+
+  it('shows both IDs of a record, under its entity', () => {
+    const assigned = {
+      sequence: 1,
+      at: 0,
+      action: 'server-id-assigned',
+      entity: 'site',
+      localId: 'tmp-1',
+      serverId: '42',
+    } as const;
+    expect(eventTarget(assigned)).toBe('site');
+    expect(eventMeta(assigned, 'lanes')).toBe('tmp-1 → 42');
+    expect(eventTarget(event())).toBe('#1 save');
   });
 });

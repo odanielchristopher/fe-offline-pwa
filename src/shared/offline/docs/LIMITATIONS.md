@@ -93,7 +93,8 @@ diferença.
 ## Ferramentas de desenvolvimento
 
 O histórico começa em `start()`, conserva até 200 transições observadas e
-reinicia no reload. Ele registra metadados. O painel mostra o payload só no
+reinicia no reload. Ele registra metadados, entre eles o ID do servidor de cada
+registro criado no aparelho. O painel mostra o payload só no
 detalhe de um comando da fila, nunca no histórico nem na tabela do
 armazenamento. A avaliação da fila e a leitura do armazenamento ocorrem em
 momentos distintos e podem refletir diferentes estágios de um envio.

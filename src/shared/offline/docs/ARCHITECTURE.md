@@ -196,8 +196,10 @@ O agendador usa a mesma avaliação para enviar e para explicar a
 elegibilidade, e `inspect()` resume cada faixa em `lanes`. O inspetor não
 deduz transições: o histórico registra `enqueued` da fila e `dispatched`,
 `completed`, `retryScheduled`, `failed`, `reopened`, `compacted`, `edited`,
-`migrated`, `retired`, `expired` e `discarded` emitidos pelo motor. `WarningEvaluator` lê a inspeção e devolve os avisos e o próximo prazo.
-A leitura do armazenamento passa pelas operações serializadas da coleção do
+`migrated`, `retired`, `expired`, `discarded` e `serverIdAssigned` emitidos pelo
+motor. O último fala de um registro, não de um comando, e por isso `InspectionEvent` é
+uma união de `CommandTransition` e `ServerIdTransition`. `WarningEvaluator` lê a
+inspeção e devolve os avisos e o próximo prazo. A leitura do armazenamento passa pelas operações serializadas da coleção do
 dono atual.
 
 A PWA inicia a coleta antes de restaurar e habilita o painel em

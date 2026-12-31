@@ -31,10 +31,18 @@ export function describeWarning(
         inspection.order === 'fifo'
           ? 'Fila global'
           : `Faixa ${laneLabel(warning.lane, inspection.order)}`;
+      const kind = inspection.commands.find(
+        ({ command }) => command.id === warning.blockerId,
+      )?.command.lastError?.kind;
+      // The engine refuses to retry these two, but accepts an edit.
+      const remedy =
+        kind === 'dependency' || kind === 'expired'
+          ? `edite ${ref(warning.blockerId)} pela aplicação`
+          : `corrija a causa e reenvie ${ref(warning.blockerId)}`;
       return {
         title: `${where} bloqueada`,
         text: `${ref(warning.blockerId)} parou e segura ${behind.join(', ')} atrás dele.`,
-        fix: `corrija a causa e reenvie ${ref(warning.blockerId)}, ou descarte-o para liberar ${inspection.order === 'fifo' ? 'a fila' : 'a faixa'}.`,
+        fix: `${remedy}, ou descarte-o para liberar ${inspection.order === 'fifo' ? 'a fila' : 'a faixa'}.`,
         icon: 'warn',
         tone: TONES.failed,
         target: warning.blockerId,

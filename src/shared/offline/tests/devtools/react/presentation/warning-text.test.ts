@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { describeWarning } from '../../../../devtools/react/presentation/warning-text';
 import type { EngineInspection } from '../../../../engine/inspection';
+import { entry } from '../fixtures';
 
 const SEQUENCES: Record<string, number> = { head: 1, second: 2, third: 3 };
 const sequenceOf = (id: string) => SEQUENCES[id];
@@ -38,6 +39,24 @@ describe('describeWarning', () => {
     expect(text.fix).toContain('para liberar a faixa.');
     expect(text.target).toBe('head');
     expect(text.targetLabel).toBe('#1');
+  });
+
+  it.each([
+    ['dependency', 'edite #1 pela aplicação'],
+    ['expired', 'edite #1 pela aplicação'],
+    ['validation', 'corrija a causa e reenvie #1'],
+  ] as const)('suggests what the engine accepts for %s', (kind, remedy) => {
+    const head = entry(1, 'failed', {
+      id: 'head',
+      lastError: { name: 'Error', message: '', kind },
+    });
+    const { fix } = describeWarning(
+      { type: 'blocked-lane', lane: 'users', blockerId: 'head' },
+      { ...inspection('lanes'), commands: [head] },
+      sequenceOf,
+    );
+
+    expect(fix).toBe(`${remedy}, ou descarte-o para liberar a faixa.`);
   });
 
   it('speaks of the global queue in FIFO order', () => {

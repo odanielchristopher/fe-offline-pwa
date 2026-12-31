@@ -34,6 +34,11 @@ export const EVENTS: Record<
     icon: 'discarded',
     tone: TONES.queued.text,
   },
+  'server-id-assigned': {
+    label: 'ID do servidor recebido',
+    icon: 'ready',
+    tone: TONES.ready.text,
+  },
   discarded: {
     label: 'Descartado',
     icon: 'discarded',
@@ -41,8 +46,24 @@ export const EVENTS: Record<
   },
 };
 
-/** Lane, attempt, failure kind and change of ID under an event in the timeline. */
-export function eventMeta(event: InspectionEvent, order: 'fifo' | 'lanes') {
+/** What the event is about: a command, or the entity of a record. */
+export function eventTarget(event: InspectionEvent): string {
+  return event.action === 'server-id-assigned'
+    ? event.entity
+    : `#${event.commandSequence} ${event.commandType}`;
+}
+
+/**
+ * Lane, attempt, failure kind and change of ID under an event in the timeline,
+ * or the two IDs of a record.
+ */
+export function eventMeta(
+  event: InspectionEvent,
+  order: 'fifo' | 'lanes',
+): string {
+  if (event.action === 'server-id-assigned') {
+    return `${event.localId} → ${event.serverId}`;
+  }
   const parts = [
     order === 'fifo' ? 'Fila global' : (event.lane ?? 'Faixa padrão'),
   ];

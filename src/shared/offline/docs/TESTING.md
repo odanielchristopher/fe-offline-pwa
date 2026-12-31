@@ -106,7 +106,8 @@ próprios: `EligibilityEvaluator`, `RetryPolicy`, `TransportDispatcher`,
 O painel React tem testes com Testing Library em jsdom
 (`tests/devtools/react/offline-devtools.test.tsx`): posição do gatilho, fila
 vazia, trilha de uma faixa longa com `⋯ N`, filtro por faixa, explicação de
-um comando na fila, confirmação de descarte, pausa e erro de leitura do
+um comando na fila, registro cujo ID não vai chegar, ID recebido no histórico,
+confirmação de descarte, pausa e erro de leitura do
 armazenamento. O jsdom não tem diálogo modal, então o teste substitui
 `showModal` e `close`.
 
