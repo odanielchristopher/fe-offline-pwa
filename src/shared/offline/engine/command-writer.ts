@@ -3,11 +3,8 @@ import type { CommandQueue } from '../commands/command-queue';
 import { decodePayload, encodePayload } from '../commands/command-records';
 
 import type { CommandCompactor } from './command-compactor';
-import {
-  addressSelectors,
-  dependencySelector,
-  type CommandRegistry,
-} from './command-registry';
+import type { CommandRegistry } from './command-registry';
+import type { CommandSelectors } from './command-selectors';
 import type { EngineEvent } from './engine-events';
 import { definitionVersion } from './lifecycle/command-migrator';
 import type { OwnerTransitions } from './owner/owner-transitions';
@@ -18,6 +15,7 @@ import type { SyncEngine } from './sync/sync-engine';
 export type CommandWriterOptions = Readonly<{
   queue: CommandQueue;
   registry: CommandRegistry;
+  selectors: CommandSelectors;
   callers: PendingCallers;
   compactor: CommandCompactor;
   synchronization: Pick<
@@ -37,6 +35,7 @@ export type CommandWriterOptions = Readonly<{
 export class CommandWriter {
   private readonly queue: CommandQueue;
   private readonly registry: CommandRegistry;
+  private readonly selectors: CommandSelectors;
   private readonly callers: PendingCallers;
   private readonly compactor: CommandCompactor;
   private readonly synchronization: CommandWriterOptions['synchronization'];
@@ -49,6 +48,7 @@ export class CommandWriter {
   constructor(options: CommandWriterOptions) {
     this.queue = options.queue;
     this.registry = options.registry;
+    this.selectors = options.selectors;
     this.callers = options.callers;
     this.compactor = options.compactor;
     this.synchronization = options.synchronization;
@@ -104,8 +104,8 @@ export class CommandWriter {
           version: definition ? definitionVersion(definition) : 1,
           ...(definition
             ? {
-                ...addressSelectors(definition),
-                dependsOn: dependencySelector(definition),
+                ...this.selectors.address(definition),
+                dependsOn: this.selectors.dependencies(definition),
               }
             : {}),
         }));

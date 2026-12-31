@@ -159,7 +159,9 @@ const { discarded, sending } = await engine.discardSubject({
 
 - `commandsOf` segue a ordem da fila e inclui comandos com falha e de tipos
   ainda não declarados. Em telas, use a mesma regra no seletor de
-  `useCommands`: `({ commands }) => filterBySubject(commands, filtro)`.
+  `useCommands`: `({ commands }) => filterBySubject(commands, filtro)`. Se os registros
+  usam IDs temporários, prefira `() => engine.commandsOf(filtro)`
+  ([motivo](#um-registro-com-dois-ids)).
 - `discardSubject` exige o `id` e rejeita sem ele. Para a entidade inteira,
   percorra o resultado de `commandsOf`.
 - Um comando em envio não é descartado. Os IDs voltam em `sending`, e a
@@ -287,6 +289,31 @@ const stop = engine.on('serverIdAssigned', ({ entity, localId, serverId }) => {
 ```
 
 Ele responde depois de `restore()` e só pelo dono atual.
+
+#### Um registro com dois IDs
+
+Depois do envio, a leitura traz o local como `42`, mas ainda pode haver escritas dele
+na fila como `tmp-1`. O motor trata os dois como o mesmo registro:
+
+| Posição | Comando                   | Assunto gravado | Faixa        |
+| ------- | ------------------------- | --------------- | ------------ |
+| 5       | renomear `tmp-1` para "A" | `site`, `tmp-1` | `site:tmp-1` |
+| 6       | renomear `42` para "B"    | `site`, `tmp-1` | `site:tmp-1` |
+
+Na mesma faixa, "A" sai antes de "B". Em faixas separadas, uma falha de "A" deixaria "B"
+sair na frente, e o reenvio de "A" apagaria o nome mais novo.
+
+- Um comando novo escrito como `42` recebe o assunto e a faixa de `tmp-1`. O payload não
+  muda, e o handler continua usando `resolveId`, que devolve `42` igual.
+- `commandsOf`, `discardSubject` e `dependsOn` aceitam qualquer um dos dois IDs. Editar e
+  compactar também: trocar `tmp-1` por `42` no payload não muda o assunto.
+- `filterBySubject` compara o que está gravado e não conhece a correspondência: com `42`,
+  não acha os comandos acima.
+- Uma escrita feita como `42` antes de o motor conhecer a correspondência, possível quando
+  a resposta da criação se perde, passa para o assunto e a faixa de `tmp-1` assim que o ID
+  é conhecido. O payload e a posição não mudam.
+- Uma `lane` declarada pela aplicação não é alterada. Se ela usa o ID do registro,
+  converta-o na aplicação.
 
 #### Edição
 

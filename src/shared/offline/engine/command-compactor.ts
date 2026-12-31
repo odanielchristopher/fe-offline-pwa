@@ -8,17 +8,15 @@ import {
 } from '../commands/command-subject';
 
 import type { CommandEditor } from './command-editor';
-import {
-  addressSelectors,
-  type CommandCompaction,
-  type CommandRegistry,
-} from './command-registry';
+import type { CommandCompaction, CommandRegistry } from './command-registry';
+import type { CommandSelectors } from './command-selectors';
 import type { RecordLifecycle } from './lifecycle/record-lifecycle';
 
 /** What a command compactor reads and changes. */
 export type CommandCompactorOptions = Readonly<{
   queue: CommandQueue;
   registry: CommandRegistry;
+  selectors: CommandSelectors;
   editor: Pick<CommandEditor, 'refusal' | 'fits' | 'replace'>;
   lifecycle: Pick<RecordLifecycle, 'canHandle' | 'retryRefusal'>;
   order: 'fifo' | 'lanes';
@@ -35,6 +33,7 @@ export type CommandCompactorOptions = Readonly<{
 export class CommandCompactor {
   private readonly queue: CommandQueue;
   private readonly registry: CommandRegistry;
+  private readonly selectors: CommandSelectors;
   private readonly editor: CommandCompactorOptions['editor'];
   private readonly lifecycle: CommandCompactorOptions['lifecycle'];
   private readonly order: 'fifo' | 'lanes';
@@ -43,6 +42,7 @@ export class CommandCompactor {
   constructor(options: CommandCompactorOptions) {
     this.queue = options.queue;
     this.registry = options.registry;
+    this.selectors = options.selectors;
     this.editor = options.editor;
     this.lifecycle = options.lifecycle;
     this.order = options.order;
@@ -62,7 +62,7 @@ export class CommandCompactor {
     const address = selectAddress(
       decodePayload(encoded),
       this.generateId(),
-      addressSelectors(definition),
+      this.selectors.address(definition),
     );
     for (const command of this.candidates(type, address)) {
       const merged = merge(definition.compact, command, encoded);

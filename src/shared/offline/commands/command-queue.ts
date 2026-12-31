@@ -209,6 +209,14 @@ export class CommandQueue {
     });
   }
 
+  /** Replaces a stored command's subject and lane, and nothing else. @internal */
+  readdress(id: string, address: CommandAddress): Promise<void> {
+    return this.run(async () => {
+      const current = this.get(id);
+      if (current) await this.save({ ...current, ...address });
+    });
+  }
+
   /**
    * Replaces a stored command's type and payload, keeping its identity.
    *

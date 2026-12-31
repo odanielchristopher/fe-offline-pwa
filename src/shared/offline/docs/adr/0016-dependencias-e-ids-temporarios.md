@@ -109,6 +109,12 @@ Conhecida a correspondência, `tmp-1` e `42` são o mesmo registro:
 
 - um comando novo escrito como `42` recebe o assunto e a faixa de `tmp-1`. O
   payload não muda;
+- um comando gravado como `42` antes de a correspondência ser conhecida passa para
+  o assunto e a faixa de `tmp-1` nesse momento, sem mudar o payload nem a posição.
+  Acontece quando a resposta da criação se perde, a leitura mostra `42` e a pessoa
+  o edita antes do reenvio. Sem isso, essa edição e uma mais nova ficariam em
+  faixas diferentes, e a antiga poderia sobrescrever a nova. Uma interrupção no
+  meio é concluída na próxima restauração;
 - `commandsOf`, `discardSubject` e `dependsOn` aceitam qualquer um dos dois;
 - `filterBySubject` compara o que está gravado e não conhece a correspondência.
   Quem usa IDs temporários consulta por `commandsOf`;

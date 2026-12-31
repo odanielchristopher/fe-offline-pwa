@@ -61,6 +61,15 @@ coleção própria (`server-ids`, ou `server-ids:<dono>`), com leitura em memór
 comando. Um registro com ID conhecido não segura outros comandos: elegibilidade,
 validade, descarte de tipo aposentado e recusas de edição consultam a mesma tabela.
 
+`CommandSelectors` aplica as funções `subject`, `lane` e `dependsOn` do tipo e troca um ID
+do servidor pelo ID que o aparelho deu ao registro. Gravação, edição, compactação e
+preparo dos comandos antigos passam por ele, então os dois IDs dão o mesmo assunto.
+
+Um comando pode ter sido gravado com o ID do servidor antes de o motor conhecê-lo. Ao
+aprender o ID, `SubjectAligner` regrava o assunto e a faixa desses comandos, antes de a
+criação sair da fila. O preparo da fila repete a conferência, para o caso de a página ter
+fechado no meio.
+
 `IdResolver` lê essa tabela para converter IDs. A cada envio, `SyncEngine` pede a ele
 uma conversão por comando, que acompanha quais IDs o handler converteu para avisar
 sobre os esquecidos. `engine.resolveId` usa a consulta simples, que nunca acusa um ID

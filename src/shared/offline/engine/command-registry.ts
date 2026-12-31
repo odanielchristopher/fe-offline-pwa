@@ -1,6 +1,4 @@
 import type { CommandSubject } from '../commands/command';
-import type { DependencySelector } from '../commands/command-dependencies';
-import type { AddressSelectors } from '../commands/command-subject';
 import { positiveInteger } from '../shared/positive-integer';
 
 import { warnInDevelopment } from './development-warning';
@@ -86,27 +84,6 @@ export type CommandDefinition<P = unknown, R = unknown> = {
   compact?: CommandCompaction<P>;
   execute: (payload: P, context: CommandSendContext) => R | Promise<R>;
 };
-
-/** The definition's subject and lane selectors, by command ID. */
-export function addressSelectors({
-  subject,
-  lane,
-}: Pick<CommandDefinition, 'subject' | 'lane'>): AddressSelectors {
-  return {
-    subject:
-      subject && ((payload, commandId) => subject(payload, { commandId })),
-    lane: lane && ((payload, commandId) => lane(payload, { commandId })),
-  };
-}
-
-/** The definition's dependency selector, by command ID. */
-export function dependencySelector({
-  dependsOn,
-}: Pick<CommandDefinition, 'dependsOn'>): DependencySelector | undefined {
-  return (
-    dependsOn && ((payload, commandId) => dependsOn(payload, { commandId }))
-  );
-}
 
 /** Whether commands of this type leave the default lane. */
 export const declaresLane = ({

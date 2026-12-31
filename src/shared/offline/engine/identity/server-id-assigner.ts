@@ -4,6 +4,7 @@ import { warnInDevelopment } from '../development-warning';
 import type { EngineEvent } from '../engine-events';
 
 import type { ServerIds } from './server-ids';
+import type { SubjectAligner } from './subject-aligner';
 
 /**
  * Reads the server's ID from the response of a command and stores it.
@@ -16,15 +17,18 @@ import type { ServerIds } from './server-ids';
 export class ServerIdAssigner {
   private readonly registry: Pick<CommandRegistry, 'get'>;
   private readonly serverIds: ServerIds;
+  private readonly aligner: Pick<SubjectAligner, 'alignRecord'>;
   private readonly emit: (event: EngineEvent) => void;
 
   constructor(
     registry: Pick<CommandRegistry, 'get'>,
     serverIds: ServerIds,
+    aligner: Pick<SubjectAligner, 'alignRecord'>,
     emit: (event: EngineEvent) => void,
   ) {
     this.registry = registry;
     this.serverIds = serverIds;
+    this.aligner = aligner;
     this.emit = emit;
   }
 
@@ -61,6 +65,7 @@ export class ServerIdAssigner {
     }
     await this.serverIds.set(subject, serverId);
     if (serverId !== subject.id) {
+      await this.aligner.alignRecord({ entity: subject.entity, id: serverId });
       this.emit({
         type: 'serverIdAssigned',
         entity: subject.entity,

@@ -5,6 +5,7 @@ import type { CommandRegistry } from '../command-registry';
 import type { EngineEvent } from '../engine-events';
 import { CommandExpiredError, CommandRetiredError } from '../errors';
 import type { ServerIds } from '../identity/server-ids';
+import type { SubjectAligner } from '../identity/subject-aligner';
 import type { WaitingReason } from '../inspection';
 import type { PendingCallers } from '../pending-callers';
 
@@ -19,6 +20,7 @@ export type RecordLifecycleOptions = Readonly<{
   queue: CommandQueue;
   registry: CommandRegistry;
   upgrader: CommandUpgrader;
+  aligner: Pick<SubjectAligner, 'align'>;
   retiredTypes: RetiredTypes;
   expiry: ExpiryEvaluator;
   serverIds: Pick<ServerIds, 'has'>;
@@ -40,6 +42,7 @@ export class RecordLifecycle {
   private readonly queue: CommandQueue;
   private readonly registry: CommandRegistry;
   private readonly upgrader: CommandUpgrader;
+  private readonly aligner: RecordLifecycleOptions['aligner'];
   private readonly retiredTypes: RetiredTypes;
   private readonly expiry: ExpiryEvaluator;
   private readonly serverIds: RecordLifecycleOptions['serverIds'];
@@ -52,6 +55,7 @@ export class RecordLifecycle {
     this.queue = options.queue;
     this.registry = options.registry;
     this.upgrader = options.upgrader;
+    this.aligner = options.aligner;
     this.retiredTypes = options.retiredTypes;
     this.expiry = options.expiry;
     this.serverIds = options.serverIds;
@@ -66,6 +70,8 @@ export class RecordLifecycle {
    * restoration or after an owner change.
    */
   async prepare(): Promise<void> {
+    // Finishes what a page closed while a server ID was being learned left.
+    for (const command of this.queue.list()) await this.aligner.align(command);
     // Upgrading first gives declared commands their lanes, which the
     // retired and expired discards check.
     for (const command of this.queue.list()) {

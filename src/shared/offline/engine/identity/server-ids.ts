@@ -20,7 +20,9 @@ export type ServerIdRecord = Readonly<{
 export class ServerIds {
   private readonly storage: OfflineStorage;
   private collection: string | null;
-  private known = new Map<string, string>();
+  private readonly known = new Map<string, string>();
+  /** Per record named by its server ID, the ID this device gave it. */
+  private readonly local = new Map<string, string>();
 
   constructor(storage: OfflineStorage, collection: string | null) {
     this.storage = storage;
@@ -46,12 +48,9 @@ export class ServerIds {
         ? []
         : await this.storage.list<ServerIdRecord>(collection);
     this.collection = collection;
-    this.known = new Map(
-      records.map(({ entity, localId, serverId }) => [
-        subjectKey({ entity, id: localId }),
-        serverId,
-      ]),
-    );
+    this.known.clear();
+    this.local.clear();
+    records.forEach((record) => this.remember(record));
   }
 
   /** The server's ID of a record, when known. */
@@ -63,15 +62,20 @@ export class ServerIds {
   readonly has = (record: CommandSubject): boolean =>
     this.known.has(subjectKey(record));
 
+  /** The record under the ID this device gave it, whichever ID names it. */
+  readonly toLocal = ({ entity, id }: CommandSubject): CommandSubject => ({
+    entity,
+    id: this.local.get(subjectKey({ entity, id })) ?? id,
+  });
+
   /** Stores the server's ID of a record. */
   async set({ entity, id }: CommandSubject, serverId: string): Promise<void> {
     if (this.collection === null) {
       throw new Error('The offline server IDs have no collection.');
     }
-    const key = subjectKey({ entity, id });
     const record: ServerIdRecord = { entity, localId: id, serverId };
-    await this.storage.set(this.collection, key, record);
-    this.known.set(key, serverId);
+    await this.storage.set(this.collection, subjectKey({ entity, id }), record);
+    this.remember(record);
   }
 
   /** Deletes every ID of any collection. */
@@ -79,9 +83,21 @@ export class ServerIds {
     for (const { entity, localId } of await this.storage.list<ServerIdRecord>(
       collection,
     )) {
-      const key = subjectKey({ entity, id: localId });
-      await this.storage.delete(collection, key);
-      if (collection === this.collection) this.known.delete(key);
+      await this.storage.delete(
+        collection,
+        subjectKey({ entity, id: localId }),
+      );
+    }
+    if (collection === this.collection) {
+      this.known.clear();
+      this.local.clear();
+    }
+  }
+
+  private remember({ entity, localId, serverId }: ServerIdRecord): void {
+    this.known.set(subjectKey({ entity, id: localId }), serverId);
+    if (localId !== serverId) {
+      this.local.set(subjectKey({ entity, id: serverId }), localId);
     }
   }
 }

@@ -12,6 +12,7 @@ import { defaultIdGenerator } from '../shared/uuid';
 import { CommandCompactor } from './command-compactor';
 import { CommandEditor } from './command-editor';
 import { CommandRegistry, type CommandDefinition } from './command-registry';
+import { CommandSelectors } from './command-selectors';
 import { CommandWriter } from './command-writer';
 import type { EngineEvent, EngineEventOf } from './engine-events';
 import type { OfflineEngineOptions } from './engine-options';
@@ -19,6 +20,7 @@ import { CommandDiscardedError } from './errors';
 import { IdResolver } from './identity/id-resolver';
 import { ServerIdAssigner } from './identity/server-id-assigner';
 import { ServerIds } from './identity/server-ids';
+import { SubjectAligner } from './identity/subject-aligner';
 import type { EngineInspection } from './inspection';
 import { CommandUpgrader } from './lifecycle/command-upgrader';
 import { ExpiryEvaluator } from './lifecycle/expiry-evaluator';
@@ -76,16 +78,20 @@ export class OfflineEngine {
     this.registry = new CommandRegistry((type) => this.onRegistered(type), {
       retiredTypes: retiredTypes.types,
     });
+    const selectors = new CommandSelectors(this.serverIds.toLocal);
+    const aligner = new SubjectAligner(this.queue, this.serverIds);
     this.ids = new IdResolver({
       serverIds: this.serverIds,
       queue: this.queue,
       registry: this.registry,
+      selectors,
       order,
     });
     const emit = (event: EngineEvent) => this.emit(event);
     this.upgrader = new CommandUpgrader({
       queue: this.queue,
       registry: this.registry,
+      selectors,
       callers: this.callers,
       emit,
     });
@@ -93,6 +99,7 @@ export class OfflineEngine {
       queue: this.queue,
       registry: this.registry,
       upgrader: this.upgrader,
+      aligner,
       retiredTypes,
       expiry: new ExpiryEvaluator(
         this.registry,
@@ -114,6 +121,7 @@ export class OfflineEngine {
       serverIdAssigner: new ServerIdAssigner(
         this.registry,
         this.serverIds,
+        aligner,
         emit,
       ),
       idResolver: this.ids,
@@ -146,6 +154,7 @@ export class OfflineEngine {
     this.editor = new CommandEditor({
       queue: this.queue,
       registry: this.registry,
+      selectors,
       callers: this.callers,
       lifecycle: this.lifecycle,
       synchronization: this.synchronization,
@@ -158,10 +167,12 @@ export class OfflineEngine {
     this.writer = new CommandWriter({
       queue: this.queue,
       registry: this.registry,
+      selectors,
       callers: this.callers,
       compactor: new CommandCompactor({
         queue: this.queue,
         registry: this.registry,
+        selectors,
         editor: this.editor,
         lifecycle: this.lifecycle,
         order,
@@ -384,9 +395,21 @@ export class OfflineEngine {
   /**
    * Lists the queued commands about a subject, in queue order. Without `id`,
    * those of every subject of the entity.
+   *
+   * @remarks
+   * A record created offline is found by its temporary ID and by the server's.
    */
   commandsOf(filter: SubjectFilter): readonly Command[] {
-    return filterBySubject(this.queue.list(), filter);
+    const { entity, id } = filter;
+    const commands = this.queue.list();
+    if (id === undefined) return filterBySubject(commands, filter);
+    const { toLocal } = this.serverIds;
+    const local = toLocal({ entity, id }).id;
+    // One queued before the server answered may still have the server's ID.
+    return commands.filter(
+      ({ subject }) =>
+        subject?.entity === entity && toLocal(subject).id === local,
+    );
   }
 
   /**

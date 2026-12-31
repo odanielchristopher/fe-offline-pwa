@@ -1,4 +1,4 @@
-import type { Command } from '../../commands/command';
+import type { Command, CommandSubject } from '../../commands/command';
 import type { CommandQueue } from '../../commands/command-queue';
 import {
   checkSubject,
@@ -6,6 +6,7 @@ import {
   subjectKey,
 } from '../../commands/command-subject';
 import type { CommandRegistry, ResolveId } from '../command-registry';
+import type { CommandSelectors } from '../command-selectors';
 import { warnInDevelopment } from '../development-warning';
 
 import type { ServerIds } from './server-ids';
@@ -19,9 +20,10 @@ export type SendIds = Readonly<{
 
 /** What an ID resolver reads. */
 export type IdResolverOptions = Readonly<{
-  serverIds: Pick<ServerIds, 'find'>;
+  serverIds: Pick<ServerIds, 'find' | 'toLocal'>;
   queue: Pick<CommandQueue, 'list'>;
-  registry: Pick<CommandRegistry, 'resolve'>;
+  registry: Pick<CommandRegistry, 'get' | 'resolve'>;
+  selectors: Pick<CommandSelectors, 'named'>;
   order: 'fifo' | 'lanes';
 }>;
 
@@ -36,12 +38,14 @@ export class IdResolver {
   private readonly serverIds: IdResolverOptions['serverIds'];
   private readonly queue: IdResolverOptions['queue'];
   private readonly registry: IdResolverOptions['registry'];
+  private readonly selectors: IdResolverOptions['selectors'];
   private readonly order: 'fifo' | 'lanes';
 
   constructor(options: IdResolverOptions) {
     this.serverIds = options.serverIds;
     this.queue = options.queue;
     this.registry = options.registry;
+    this.selectors = options.selectors;
     this.order = options.order;
   }
 
@@ -54,25 +58,20 @@ export class IdResolver {
    * queued command will still bring throws instead of reaching the server.
    */
   forSend(command: Command): SendIds {
-    const converted = new Set<string>();
     const mentioned = [
       ...(command.subject ? [command.subject] : []),
       ...(command.dependsOn ?? []),
     ];
-    // Known before the send: the handler had how to convert them.
-    const expected = mentioned.flatMap((record) => {
-      const serverId = this.serverIds.find(record);
-      return serverId === undefined || serverId === record.id
-        ? []
-        : [{ ...record, serverId }];
-    });
+    const unconverted = this.temporaryIds(command);
     return {
       resolveId: (entity, id) => {
         const record = checkSubject({ entity, id });
         const key = subjectKey(record);
-        converted.add(key);
+        unconverted.delete(key);
         const serverId = this.serverIds.find(record);
         if (serverId !== undefined) return serverId;
+        // It already is the server's.
+        if (this.serverIds.toLocal(record).id !== id) return id;
         // The order already released the records the command declares, so what
         // is still queued about them was written later.
         if (!mentioned.some((entry) => subjectKey(entry) === key)) {
@@ -81,14 +80,39 @@ export class IdResolver {
         return id;
       },
       warnUnconverted: () => {
-        for (const { entity, id, serverId } of expected) {
-          if (converted.has(subjectKey({ entity, id }))) continue;
+        for (const { entity, id, serverId } of unconverted.values()) {
           warnInDevelopment(
             `Offline command type "${command.type}" was sent without converting ${entity} "${id}", whose server ID is "${serverId}". Call resolveId("${entity}", id) in its handler.`,
           );
         }
       },
     };
+  }
+
+  /**
+   * The records the payload names by a temporary ID whose server ID is already
+   * known, by key. The handler has how to convert all of them.
+   */
+  private temporaryIds({
+    id: commandId,
+    type,
+    payload,
+  }: Command): Map<string, CommandSubject & { serverId: string }> {
+    const temporary = new Map<string, CommandSubject & { serverId: string }>();
+    const definition = this.registry.get(type);
+    try {
+      for (const record of definition
+        ? this.selectors.named(definition, payload, commandId)
+        : []) {
+        const serverId = this.serverIds.find(record);
+        if (serverId !== undefined && serverId !== record.id) {
+          temporary.set(subjectKey(record), { ...record, serverId });
+        }
+      }
+    } catch {
+      // Only a warning depends on it: a selector that throws stops no send.
+    }
+    return temporary;
   }
 
   /** Throws when a queued command will still bring the record's server ID. */

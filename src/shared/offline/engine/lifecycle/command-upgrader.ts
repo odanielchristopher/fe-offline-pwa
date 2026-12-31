@@ -2,12 +2,8 @@ import type { Command } from '../../commands/command';
 import { selectDependencies } from '../../commands/command-dependencies';
 import type { CommandQueue } from '../../commands/command-queue';
 import { selectAddress } from '../../commands/command-subject';
-import {
-  addressSelectors,
-  declaresLane,
-  dependencySelector,
-  type CommandRegistry,
-} from '../command-registry';
+import { declaresLane, type CommandRegistry } from '../command-registry';
+import type { CommandSelectors } from '../command-selectors';
 import type { EngineEvent } from '../engine-events';
 import type { PendingCallers } from '../pending-callers';
 
@@ -17,6 +13,7 @@ import { CommandMigrator } from './command-migrator';
 export type CommandUpgraderOptions = Readonly<{
   queue: CommandQueue;
   registry: CommandRegistry;
+  selectors: CommandSelectors;
   callers: PendingCallers;
   emit: (event: EngineEvent) => void;
 }>;
@@ -30,6 +27,7 @@ export type CommandUpgraderOptions = Readonly<{
 export class CommandUpgrader {
   private readonly queue: CommandQueue;
   private readonly registry: CommandRegistry;
+  private readonly selectors: CommandSelectors;
   private readonly callers: PendingCallers;
   private readonly emit: (event: EngineEvent) => void;
   private readonly migrator = new CommandMigrator();
@@ -37,6 +35,7 @@ export class CommandUpgrader {
   constructor(options: CommandUpgraderOptions) {
     this.queue = options.queue;
     this.registry = options.registry;
+    this.selectors = options.selectors;
     this.callers = options.callers;
     this.emit = options.emit;
   }
@@ -108,9 +107,9 @@ export class CommandUpgrader {
     const lacksLane = declaresLane(definition) && command.lane === undefined;
     const address =
       lacksSubject || lacksLane
-        ? selectAddress(payload, id, addressSelectors(definition))
+        ? selectAddress(payload, id, this.selectors.address(definition))
         : undefined;
-    const selector = dependencySelector(definition);
+    const selector = this.selectors.dependencies(definition);
     const dependsOn =
       selector && !command.dependsOn
         ? selectDependencies(

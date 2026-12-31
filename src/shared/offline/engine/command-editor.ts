@@ -9,11 +9,8 @@ import {
 } from '../commands/command-subject';
 import { waitsForItself } from '../commands/wait-cycle';
 
-import {
-  addressSelectors,
-  dependencySelector,
-  type CommandRegistry,
-} from './command-registry';
+import type { CommandRegistry } from './command-registry';
+import type { CommandSelectors } from './command-selectors';
 import type { EngineEvent } from './engine-events';
 import type { ServerIds } from './identity/server-ids';
 import {
@@ -28,6 +25,7 @@ import type { SyncEngine } from './sync/sync-engine';
 export type CommandEditorOptions = Readonly<{
   queue: CommandQueue;
   registry: CommandRegistry;
+  selectors: CommandSelectors;
   callers: PendingCallers;
   lifecycle: Pick<RecordLifecycle, 'editRefusal'>;
   synchronization: Pick<SyncEngine, 'checkExpiry' | 'triggerAutomatic'>;
@@ -43,6 +41,7 @@ export type CommandEditorOptions = Readonly<{
 export class CommandEditor {
   private readonly queue: CommandQueue;
   private readonly registry: CommandRegistry;
+  private readonly selectors: CommandSelectors;
   private readonly callers: PendingCallers;
   private readonly lifecycle: CommandEditorOptions['lifecycle'];
   private readonly synchronization: CommandEditorOptions['synchronization'];
@@ -55,6 +54,7 @@ export class CommandEditor {
   constructor(options: CommandEditorOptions) {
     this.queue = options.queue;
     this.registry = options.registry;
+    this.selectors = options.selectors;
     this.callers = options.callers;
     this.lifecycle = options.lifecycle;
     this.synchronization = options.synchronization;
@@ -143,7 +143,9 @@ export class CommandEditor {
     payload: unknown,
     address: CommandAddress,
   ): Command['dependsOn'] {
-    const selector = dependencySelector(this.registry.get(command.type)!);
+    const selector = this.selectors.dependencies(
+      this.registry.get(command.type)!,
+    );
     return (
       selector &&
       selectDependencies(
@@ -203,7 +205,7 @@ export class CommandEditor {
    */
   private address(command: Command, content: unknown): CommandAddress {
     const definition = this.registry.get(command.type)!;
-    const selectors = addressSelectors(definition);
+    const selectors = this.selectors.address(definition);
     const next = selectAddress(content, command.id, selectors);
     if (
       (command.subject || command.lane !== undefined) &&

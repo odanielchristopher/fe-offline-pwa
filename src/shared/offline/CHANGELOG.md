@@ -28,6 +28,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   ainda virá de outro comando lança um erro se faltar `dependsOn`, e um ID não convertido
   gera um aviso em desenvolvimento. Um `SyncTransport` próprio precisa repassar
   `resolveId` a `execute`.
+- Um registro com dois IDs (Fase 7): um comando escrito com o ID do servidor recebe o
+  assunto e a faixa do ID temporário. `commandsOf`, `discardSubject`, `dependsOn`, edição
+  e compactação aceitam qualquer um dos dois.
 - `engine.edit` recupera um comando vencido ou uma falha que passou da validade
   (Fase 7). `retry` continua recusando os dois.
 - Assunto do comando (Fase 6,
