@@ -58,6 +58,11 @@ export type CommandDefinition<P = unknown, R = unknown> = {
     context: CommandContext,
   ) => readonly CommandSubject[];
   /**
+   * The server's ID of the subject, read from the response. Needs `subject`.
+   * Declare it when the server creates the ID, or confirms the device's.
+   */
+  serverId?: (response: R) => string;
+  /**
    * Joins repeated writes about a subject while they wait. Needs `subject`.
    * Without it, every command is kept.
    */
@@ -133,10 +138,12 @@ export class CommandRegistry {
         `Expiry of offline command type "${type}"`,
       );
     }
-    if (definition.compact && !definition.subject) {
-      throw new Error(
-        `Offline command type "${type}" declares compact without a subject.`,
-      );
+    for (const field of ['compact', 'serverId'] as const) {
+      if (definition[field] && !definition.subject) {
+        throw new Error(
+          `Offline command type "${type}" declares ${field} without a subject.`,
+        );
+      }
     }
     if (definition.replaces?.includes(type)) {
       throw new Error(`Offline command type "${type}" cannot replace itself.`);

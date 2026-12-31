@@ -25,6 +25,16 @@ export type EngineEvent =
   | { type: 'edited'; command: Command; previousId?: string }
   /** A write joined this command, which was waiting to be sent. */
   | { type: 'compacted'; command: Command }
+  /**
+   * The server's ID of a record is known and differs from the device's. Emitted
+   * before `completed`.
+   */
+  | {
+      type: 'serverIdAssigned';
+      entity: string;
+      localId: string;
+      serverId: string;
+    }
   | { type: 'waitingForHandler'; command: Command; reason: WaitingReason }
   | {
       type: 'migrated';

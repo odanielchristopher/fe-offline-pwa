@@ -28,6 +28,7 @@ async function setup(
     deferred: vi.fn(),
     failed: vi.fn(),
   };
+  const assignServerId = vi.fn(async () => undefined);
   const settler = new CommandSettler({
     queue,
     retry: new RetryPolicy({
@@ -35,10 +36,19 @@ async function setup(
       retry: { initialDelayMs: 100 },
     }),
     lifecycle,
+    assignServerId,
     onTerminalFailure,
   });
   const report = new SyncReportBuilder(0);
-  return { storage, queue, command, lifecycle, settler, report };
+  return {
+    storage,
+    queue,
+    command,
+    lifecycle,
+    assignServerId,
+    settler,
+    report,
+  };
 }
 
 describe('CommandSettler', () => {
@@ -54,6 +64,17 @@ describe('CommandSettler', () => {
     expect(queue.list()).toEqual([]);
     expect(lifecycle.completed).toHaveBeenCalledWith(command, 'ok');
     expect(report.build(0).completed).toEqual(['c1']);
+  });
+
+  it('keeps the command when the server ID could not be stored', async () => {
+    const { queue, command, lifecycle, assignServerId, settler } =
+      await setup();
+    assignServerId.mockRejectedValueOnce(new Error('quota'));
+    await expect(
+      settler.settle(command, { id: 'c1', status: 'success', result: 'ok' }),
+    ).rejects.toThrow('quota');
+    expect(queue.get('c1')).toBeDefined();
+    expect(lifecycle.completed).not.toHaveBeenCalled();
   });
 
   it('schedules another attempt after a transient failure', async () => {

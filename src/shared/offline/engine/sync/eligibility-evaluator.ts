@@ -3,6 +3,7 @@ import {
   findBlocker,
   firstBySubject,
   type FirstBySubject,
+  type HasServerId,
 } from '../../commands/command-dependencies';
 import { declaresLane, type CommandRegistry } from '../command-registry';
 import type {
@@ -42,18 +43,24 @@ export type EligibilityInput = Readonly<{
  * Decides which commands can be sent, one rule set for dispatch and inspection.
  *
  * @remarks
- * Pure: it reads the queue snapshot, the registry and the gate it is given and
- * never schedules or changes anything. Each lane sends only its head; global
+ * Pure: it reads the queue snapshot, the registry, the known server IDs and the
+ * gate it is given and never schedules or changes anything. Each lane sends only its head; global
  * FIFO is a single lane, whose order already sends a command after the ones it
  * depends on.
  */
 export class EligibilityEvaluator {
   private readonly registry: CommandRegistry;
   readonly order: 'fifo' | 'lanes';
+  private readonly hasServerId: HasServerId | undefined;
 
-  constructor(registry: CommandRegistry, order: 'fifo' | 'lanes' = 'fifo') {
+  constructor(
+    registry: CommandRegistry,
+    order: 'fifo' | 'lanes' = 'fifo',
+    hasServerId?: HasServerId,
+  ) {
     this.registry = registry;
     this.order = order;
+    this.hasServerId = hasServerId;
   }
 
   /** Lists the heads ready to send, skipping followers. */
@@ -79,7 +86,10 @@ export class EligibilityEvaluator {
     let first: FirstBySubject | undefined;
     const blockerOf = (command: Command) =>
       useLanes && command.dependsOn?.length
-        ? findBlocker(command, (first ??= firstBySubject(queue.commands)))
+        ? findBlocker(
+            command,
+            (first ??= firstBySubject(queue.commands, this.hasServerId)),
+          )
         : undefined;
 
     for (const command of queue.commands) {

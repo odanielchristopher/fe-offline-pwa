@@ -59,6 +59,12 @@ do próximo. Use o motor de comandos nas telas de quem divide o aparelho.
 `clearOwner` do dono atual abandona os envios em curso, mas não desfaz uma
 requisição que já chegou ao servidor.
 
+### Correspondência de IDs no aparelho
+
+A correspondência entre ID temporário e ID do servidor não tem prazo, porque uma tela
+pode usar o temporário muito depois do envio. Sem a opção `owner`, ela fica no aparelho
+até a aplicação limpar o armazenamento.
+
 ### Validade pelo relógio do aparelho
 
 A idade de um comando conta a partir de `createdAt`, gravado com o relógio do

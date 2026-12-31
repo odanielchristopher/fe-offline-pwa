@@ -2,6 +2,8 @@ import type { Command, FailureKind } from '../../commands/command';
 import type { CommandQueue } from '../../commands/command-queue';
 import type { ConnectivityMonitor } from '../../connectivity/connectivity-monitor';
 import type { CommandRegistry } from '../command-registry';
+import type { ServerIdAssigner } from '../identity/server-id-assigner';
+import type { ServerIds } from '../identity/server-ids';
 import type { EngineInspection } from '../inspection';
 
 import { CommandSettler } from './command-settler';
@@ -22,6 +24,8 @@ import { TransportDispatcher } from './transport-dispatcher';
 type Dependencies = {
   queue: CommandQueue;
   registry: CommandRegistry;
+  serverIds: Pick<ServerIds, 'has'>;
+  serverIdAssigner: Pick<ServerIdAssigner, 'assign'>;
   connectivity: ConnectivityMonitor;
   lifecycle: SyncLifecycle;
   sync?: SyncOptions;
@@ -67,6 +71,8 @@ export class SyncEngine {
         isNetworkError: deps.isNetworkError,
       }),
       lifecycle: deps.lifecycle,
+      assignServerId: (command, result) =>
+        deps.serverIdAssigner.assign(command, result),
       onTerminalFailure: deps.onTerminalFailure,
     });
     this.scheduler = new SyncScheduler({
@@ -77,7 +83,11 @@ export class SyncEngine {
       reconnect: sync.reconnect,
       intervalMs: sync.intervalMs,
     });
-    this.eligibility = new EligibilityEvaluator(deps.registry, sync.order);
+    this.eligibility = new EligibilityEvaluator(
+      deps.registry,
+      sync.order,
+      deps.serverIds.has,
+    );
     this.readiness = new SyncReadiness({
       queue: deps.queue,
       connectivity: deps.connectivity,

@@ -87,6 +87,19 @@ describe('findBlocker', () => {
   });
 });
 
+describe('a record whose server ID is known', () => {
+  const write = command(1, { subject: site('1') });
+  const dependent = command(2, { dependsOn: [{ ...site('1'), upTo: 1 }] });
+  const isKnown = ({ id }: { id: string }) => id === '1';
+
+  it('holds no command back', () => {
+    expect(
+      findBlocker(dependent, firstBySubject([write, dependent], isKnown)),
+    ).toBeUndefined();
+    expect(hasDependents(write, [write, dependent], isKnown)).toBe(false);
+  });
+});
+
 describe('hasDependents', () => {
   const target = command(1, { subject: site('1') });
   const dependent = command(2, {

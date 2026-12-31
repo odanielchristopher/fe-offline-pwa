@@ -2,6 +2,7 @@ import type { CommandQueue } from '../../commands/command-queue';
 import { SerialOperations } from '../../shared/serial-operations';
 import type { EngineEvent } from '../engine-events';
 import { CommandDiscardedError, CommandOwnerChangedError } from '../errors';
+import { ServerIds } from '../identity/server-ids';
 import type { PendingCallers } from '../pending-callers';
 import type { SyncEngine } from '../sync/sync-engine';
 
@@ -11,6 +12,7 @@ import { OwnerScope } from './owner-scope';
 export type OwnerTransitionsOptions = Readonly<{
   scope: OwnerScope;
   queue: CommandQueue;
+  serverIds: ServerIds;
   callers: PendingCallers;
   synchronization: Pick<
     SyncEngine,
@@ -33,6 +35,7 @@ export type OwnerTransitionsOptions = Readonly<{
 export class OwnerTransitions {
   private readonly scope: OwnerScope;
   private readonly queue: CommandQueue;
+  private readonly serverIds: ServerIds;
   private readonly callers: PendingCallers;
   private readonly synchronization: OwnerTransitionsOptions['synchronization'];
   private readonly run: OwnerTransitionsOptions['run'];
@@ -45,6 +48,7 @@ export class OwnerTransitions {
   constructor(options: OwnerTransitionsOptions) {
     this.scope = options.scope;
     this.queue = options.queue;
+    this.serverIds = options.serverIds;
     this.callers = options.callers;
     this.synchronization = options.synchronization;
     this.run = options.run;
@@ -120,6 +124,9 @@ export class OwnerTransitions {
           await scope.remember(owner);
         }
         this.callers.rejectAll((id) => new CommandOwnerChangedError(id));
+        await this.serverIds.use(
+          owner === null ? null : ServerIds.collection(owner),
+        );
         await this.queue.useCollection(
           owner === null ? null : OwnerScope.collection(owner),
         );
@@ -132,7 +139,7 @@ export class OwnerTransitions {
     }
   }
 
-  /** Deletes an owner's commands and other stores. Runs in the operation queue. */
+  /** Deletes an owner's commands, server IDs and other stores. Runs in the operation queue. */
   private async erase(owner: string): Promise<void> {
     const commands = await this.queue.clearCollection(
       OwnerScope.collection(owner),
@@ -140,6 +147,8 @@ export class OwnerTransitions {
     for (const { id } of commands) {
       this.callers.reject(id, new CommandDiscardedError(id));
     }
+    // After the commands, which may still need them.
+    await this.serverIds.clear(ServerIds.collection(owner));
     await this.scope.clearStores(owner);
     this.emit({ type: 'ownerCleared', owner, commands });
   }

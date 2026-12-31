@@ -1,4 +1,5 @@
 import type { Command } from '../../commands/command';
+import type { HasServerId } from '../../commands/command-dependencies';
 import { positiveInteger } from '../../shared/positive-integer';
 import type { CommandRegistry } from '../command-registry';
 
@@ -49,16 +50,19 @@ export class ExpiryEvaluator {
   private readonly registry: CommandRegistry;
   private readonly global: ExpiryPolicy | undefined;
   private readonly order: 'fifo' | 'lanes';
+  private readonly hasServerId: HasServerId;
 
   constructor(
     registry: CommandRegistry,
     global: ExpiryPolicy | undefined,
     order: 'fifo' | 'lanes' = 'fifo',
+    hasServerId: HasServerId = () => false,
   ) {
     if (global) validateExpiry(global, 'Offline expiry');
     this.registry = registry;
     this.global = global;
     this.order = order;
+    this.hasServerId = hasServerId;
   }
 
   evaluate(
@@ -84,10 +88,11 @@ export class ExpiryEvaluator {
 
       if (eligible && deadline !== null && deadline <= now) {
         dependents ??= new DependentTracker(commands, index);
-        const action =
-          occupied.has(lane) || dependents.isNeeded(command)
-            ? 'fail'
-            : policy.action;
+        const { subject } = command;
+        const needed =
+          dependents.isNeeded(command) &&
+          !(subject && this.hasServerId(subject));
+        const action = occupied.has(lane) || needed ? 'fail' : policy.action;
         expired.push({ command, action });
         if (action === 'fail') {
           occupied.add(lane);

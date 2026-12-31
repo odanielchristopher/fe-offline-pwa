@@ -14,6 +14,8 @@ export type CommandSettlerOptions = Readonly<{
     SyncLifecycle,
     'isAwaited' | 'completed' | 'deferred' | 'failed'
   >;
+  /** Stores the server's ID that a successful response brings. */
+  assignServerId: (command: Command, result: unknown) => Promise<void>;
   onTerminalFailure?: (failure: TerminalFailure) => 'retain' | 'remove';
 }>;
 
@@ -29,12 +31,14 @@ export class CommandSettler {
   private readonly queue: CommandQueue;
   private readonly retry: RetryPolicy;
   private readonly lifecycle: CommandSettlerOptions['lifecycle'];
+  private readonly assignServerId: CommandSettlerOptions['assignServerId'];
   private readonly onTerminalFailure: CommandSettlerOptions['onTerminalFailure'];
 
   constructor(options: CommandSettlerOptions) {
     this.queue = options.queue;
     this.retry = options.retry;
     this.lifecycle = options.lifecycle;
+    this.assignServerId = options.assignServerId;
     this.onTerminalFailure = options.onTerminalFailure;
   }
 
@@ -46,6 +50,9 @@ export class CommandSettler {
   ): Promise<void> {
     const { queue, lifecycle } = this;
     if (outcome.status === 'success') {
+      // First, so an interruption sends the command again instead of losing the
+      // ID its dependents need.
+      await this.assignServerId(command, outcome.result);
       await queue.remove(command.id);
       report?.completed(command.id);
       lifecycle.completed(command, outcome.result);

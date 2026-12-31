@@ -1,4 +1,5 @@
 import type { Command, CommandDependency } from './command';
+import type { HasServerId } from './command-dependencies';
 import { subjectKey } from './command-subject';
 
 /**
@@ -13,6 +14,7 @@ import { subjectKey } from './command-subject';
 export function waitsForItself(
   command: Command,
   commands: readonly Command[],
+  hasServerId: HasServerId = () => false,
 ): boolean {
   if (!command.dependsOn?.length) return false;
   const previousInLane = new Map<string, Command>();
@@ -23,7 +25,7 @@ export function waitsForItself(
     const previous = lastOfLane.get(lane);
     if (previous) previousInLane.set(entry.id, previous);
     lastOfLane.set(lane, entry);
-    if (!entry.subject) continue;
+    if (!entry.subject || hasServerId(entry.subject)) continue;
     const key = subjectKey(entry.subject);
     const known = bySubject.get(key);
     if (known) known.push(entry);

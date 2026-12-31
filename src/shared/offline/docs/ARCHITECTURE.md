@@ -55,6 +55,12 @@ Editar e compactar também recalculam as dependências. Antes de gravar,
 `waitsForItself` procura uma espera em círculo; no FIFO global, um registro citado
 não pode depender de uma escrita que está atrás.
 
+`ServerIds` guarda a correspondência entre o ID do aparelho e o do servidor numa
+coleção própria (`server-ids`, ou `server-ids:<dono>`), com leitura em memória.
+`ServerIdAssigner` lê o ID da resposta e o grava, e só então `CommandSettler` remove o
+comando. Um registro com ID conhecido não segura outros comandos: elegibilidade,
+validade, descarte de tipo aposentado e recusas de edição consultam a mesma tabela.
+
 Cada peça do `SyncEngine` tem uma responsabilidade. `EligibilityEvaluator` é
 puro e decide a elegibilidade de cada comando, tanto para enviar quanto para
 a inspeção, então as duas nunca divergem. Por faixas, uma cabeça com `dependsOn`

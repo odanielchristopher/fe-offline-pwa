@@ -55,7 +55,7 @@ de ID usa `crypto.randomUUID()` e, sem ele, um UUID v4 de
 pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
 [idempotência no servidor](./IDEMPOTENCY.md).
 
-- `define({ type, execute, subject?, lane?, dependsOn?, compact?, version?, migrate?, replaces?, expiry? })`
+- `define({ type, execute, subject?, lane?, dependsOn?, serverId?, compact?, version?, migrate?, replaces?, expiry? })`
   registra uma definição por tipo. `execute(payload, { commandId })` recebe a identidade
   persistida. `subject(payload, { commandId })` diz qual entidade
   o comando altera (ver [Assunto](#assunto)). `lane(payload, { commandId })`
@@ -98,7 +98,7 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   avisa sobre mudanças desse snapshot.
 - `subscribe(listener)` observa `dispatched`, `completed`, `networkError`,
   `retryScheduled`, `failed`, `reopened`, `edited`, `compacted`, `discarded`, `waitingForHandler`,
-  `handlerAvailable`, `migrated`, `retired`, `expired`, `ownerChanged`,
+  `serverIdAssigned`, `handlerAvailable`, `migrated`, `retired`, `expired`, `ownerChanged`,
   `ownerCleared`, `syncCompleted` e `syncError`. `dispatched` traz `attempt`,
   o número da tentativa que começa, já gravado em `command.attempts`. `reopened` sai de `retry(id)`. Em
   `completed`, `awaited` informa se alguém aguardava a resposta nessa sessão.
@@ -106,6 +106,7 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   `migrated` traz o comando regravado, `fromType` e `fromVersion`. `retired`
   traz o comando e a ação aplicada. `expired` também. `ownerChanged` traz
   `owner` e `previous`; `ownerCleared`, o dono e os comandos apagados.
+  `serverIdAssigned` está em [ID do servidor](#id-do-servidor).
   `syncCompleted` traz o `report` de cada passagem.
 - `on(type, listener)` observa um só tipo de evento, com os campos dele já
   inferidos, e devolve a função de cancelamento:
@@ -203,6 +204,41 @@ engine.define({
   com a ação `discard`.
 
 As decisões estão na [ADR-0016](./adr/0016-dependencias-e-ids-temporarios.md).
+
+#### ID do servidor
+
+Um registro criado sem conexão usa um ID temporário, gerado no aparelho. Quando só o
+servidor cria o definitivo, o tipo declara onde ele vem na resposta:
+
+```ts
+engine.define({
+  type: 'sites.create',
+  subject: ({ id }) => ({ entity: 'site', id }),
+  serverId: (site) => site.id,
+  execute: createSite,
+});
+```
+
+| Momento                            | Comandos na fila                               | Tabela de IDs  |
+| ---------------------------------- | ---------------------------------------------- | -------------- |
+| Sem conexão                        | criar local `tmp-1`, criar vistoria em `tmp-1` | vazia          |
+| O servidor cria o local com o `42` | criar vistoria em `tmp-1`, já liberada         | `tmp-1` → `42` |
+
+- O motor grava a correspondência antes de remover o comando. Se a gravação falhar ou
+  a página fechar entre as duas, o comando é reenviado com o mesmo `commandId`.
+- Conhecido o ID, as escritas daquele registro não seguram mais ninguém, mesmo que
+  outras ainda estejam na fila.
+- `serverId` é opcional, exige `subject` e devolve um texto não vazio. Converta um ID
+  numérico com `String`.
+- Se a API aceita o ID do aparelho, devolva esse mesmo ID. Os dependentes são liberados
+  na primeira resposta.
+- Se a função lança erro ou não devolve um texto, o comando conclui, porque o servidor
+  já o aplicou, e um aviso aparece em desenvolvimento.
+- Se o registro já tem outro ID do servidor, fica o primeiro, com um aviso.
+- O evento `serverIdAssigned` traz `entity`, `localId` e `serverId`, só quando os dois
+  IDs são diferentes. Ele vem antes de `completed`.
+- A correspondência não tem prazo. Com a opção `owner`, cada dono tem a sua, e
+  `clearOwner` a apaga.
 
 #### Edição
 
@@ -457,7 +493,7 @@ await engine.setOwner(null); // no logout
   mesmo e o envio é retomado.
 - Cada dono tem a sua coleção, `commands:` seguido do ID codificado. A fila, os
   hooks e o DevTools só veem o dono atual. `inspect().owner` informa qual é.
-- `clearOwner(id)` apaga os comandos daquele dono e chama `clear(id)` em cada
+- `clearOwner(id)` apaga os comandos e os IDs do servidor daquele dono e chama `clear(id)` em cada
   `owner.stores`. Com o dono atual, os envios em curso são abandonados: o
   resultado é ignorado quando chegar, mas uma requisição que já chegou ao
   servidor pode ser aplicada lá. Quem aguarda recebe `CommandDiscardedError`,
@@ -531,7 +567,8 @@ O tipo do comando usa os segmentos da chave unidos por pontos. Use
 `offline.type` para chaves com objetos, arrays ou colisões de nome. O registro
 usa a função declarada, com o `queryClient`, o `meta`, a chave e
 `commandId` no contexto. `offline.subject` registra o assunto e `offline.lane`,
-o seletor de faixa. `offline.dependsOn` declara as [dependências](#dependências).
+o seletor de faixa. `offline.dependsOn` declara as [dependências](#dependências) e
+`offline.serverId`, o [ID do servidor](#id-do-servidor), lido do que `mutationFn` devolve.
 `offline.version`, `offline.migrate`, `offline.replaces` e `offline.expiry`
 declaram a versão do payload, as migrações, os nomes anteriores e a validade,
 como em `engine.define`.

@@ -410,6 +410,29 @@ describe('TanStackOfflineAdapter', () => {
     expect(dependsOn).toEqual([{ entity: 'site', id: '7', upTo: 0 }]);
   });
 
+  it('reads the server ID from what the mutation returns', async () => {
+    const { adapter, engine, connectivity } = setup();
+    adapter.mutationOptions({
+      mutationKey: ['sites', 'create'],
+      mutationFn: async ({ id }: { id: string }) => ({ id: id.length }),
+      offline: {
+        subject: ({ id }) => ({ entity: 'site', id }),
+        serverId: (site) => {
+          expectTypeOf(site).toEqualTypeOf<{ id: number }>();
+          return String(site.id);
+        },
+      },
+    });
+    const assigned = vi.fn();
+    engine.on('serverIdAssigned', assigned);
+    await engine.enqueue('sites.create', { id: 'tmp-1' });
+    connectivity.set('online');
+    await engine.sync();
+    expect(assigned).toHaveBeenCalledWith(
+      expect.objectContaining({ localId: 'tmp-1', serverId: '5' }),
+    );
+  });
+
   it('compacts the writes of a mutation that declares it', async () => {
     const { adapter, engine } = setup();
     adapter.mutationOptions({

@@ -4,6 +4,7 @@ import type { CommandQueue } from '../../commands/command-queue';
 import type { CommandRegistry } from '../command-registry';
 import type { EngineEvent } from '../engine-events';
 import { CommandExpiredError, CommandRetiredError } from '../errors';
+import type { ServerIds } from '../identity/server-ids';
 import type { WaitingReason } from '../inspection';
 import type { PendingCallers } from '../pending-callers';
 
@@ -20,6 +21,7 @@ export type RecordLifecycleOptions = Readonly<{
   upgrader: CommandUpgrader;
   retiredTypes: RetiredTypes;
   expiry: ExpiryEvaluator;
+  serverIds: Pick<ServerIds, 'has'>;
   order: 'fifo' | 'lanes';
   missingHandler: 'wait' | 'strict';
   callers: PendingCallers;
@@ -40,6 +42,7 @@ export class RecordLifecycle {
   private readonly upgrader: CommandUpgrader;
   private readonly retiredTypes: RetiredTypes;
   private readonly expiry: ExpiryEvaluator;
+  private readonly serverIds: RecordLifecycleOptions['serverIds'];
   private readonly order: 'fifo' | 'lanes';
   private readonly missingHandler: 'wait' | 'strict';
   private readonly callers: PendingCallers;
@@ -51,6 +54,7 @@ export class RecordLifecycle {
     this.upgrader = options.upgrader;
     this.retiredTypes = options.retiredTypes;
     this.expiry = options.expiry;
+    this.serverIds = options.serverIds;
     this.order = options.order;
     this.missingHandler = options.missingHandler;
     this.callers = options.callers;
@@ -198,7 +202,7 @@ export class RecordLifecycle {
       () =>
         hasLaneFollowers(command, this.queue.list(), this.order, (entry) =>
           this.canHandle(entry),
-        ) || hasDependents(command, this.queue.list()),
+        ) || hasDependents(command, this.queue.list(), this.serverIds.has),
     );
     if (action === 'discard') {
       await this.queue.remove(command.id);

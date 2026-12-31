@@ -15,6 +15,7 @@ import {
   type CommandRegistry,
 } from './command-registry';
 import type { EngineEvent } from './engine-events';
+import type { ServerIds } from './identity/server-ids';
 import {
   commandVersion,
   definitionVersion,
@@ -30,6 +31,7 @@ export type CommandEditorOptions = Readonly<{
   callers: PendingCallers;
   lifecycle: Pick<RecordLifecycle, 'editRefusal'>;
   synchronization: Pick<SyncEngine, 'checkExpiry' | 'triggerAutomatic'>;
+  serverIds: Pick<ServerIds, 'has'>;
   order: 'fifo' | 'lanes';
   /** Runs an operation in the engine's operation queue. */
   run: <T>(operation: () => Promise<T>) => Promise<T>;
@@ -44,6 +46,7 @@ export class CommandEditor {
   private readonly callers: PendingCallers;
   private readonly lifecycle: CommandEditorOptions['lifecycle'];
   private readonly synchronization: CommandEditorOptions['synchronization'];
+  private readonly serverIds: CommandEditorOptions['serverIds'];
   private readonly order: 'fifo' | 'lanes';
   private readonly run: CommandEditorOptions['run'];
   private readonly restore: () => Promise<void>;
@@ -55,6 +58,7 @@ export class CommandEditor {
     this.callers = options.callers;
     this.lifecycle = options.lifecycle;
     this.synchronization = options.synchronization;
+    this.serverIds = options.serverIds;
     this.order = options.order;
     this.run = options.run;
     this.restore = options.restore;
@@ -166,10 +170,12 @@ export class CommandEditor {
       const later = commands.find(
         ({ sequence, subject }) =>
           sequence > command.sequence &&
+          subject &&
+          !this.serverIds.has(subject) &&
           dependsOn?.some(
             ({ entity, id, upTo }) =>
               sequence <= upTo &&
-              entity === subject?.entity &&
+              entity === subject.entity &&
               id === subject.id,
           ),
       );
@@ -178,7 +184,11 @@ export class CommandEditor {
         `cannot depend on ${later.subject!.entity} "${later.subject!.id}": in FIFO order, command "${later.id}" is sent after it. Enqueue the change as a new command.`
       );
     }
-    return waitsForItself({ ...command, dependsOn }, commands)
+    return waitsForItself(
+      { ...command, dependsOn },
+      commands,
+      this.serverIds.has,
+    )
       ? 'would wait for a command that waits for it.'
       : undefined;
   }

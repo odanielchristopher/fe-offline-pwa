@@ -16,6 +16,8 @@ import { CommandWriter } from './command-writer';
 import type { EngineEvent, EngineEventOf } from './engine-events';
 import type { OfflineEngineOptions } from './engine-options';
 import { CommandDiscardedError } from './errors';
+import { ServerIdAssigner } from './identity/server-id-assigner';
+import { ServerIds } from './identity/server-ids';
 import type { EngineInspection } from './inspection';
 import { CommandUpgrader } from './lifecycle/command-upgrader';
 import { ExpiryEvaluator } from './lifecycle/expiry-evaluator';
@@ -43,6 +45,7 @@ export class OfflineEngine {
   readonly syncMode: 'automatic' | 'manual';
 
   private readonly registry: CommandRegistry;
+  private readonly serverIds: ServerIds;
   private readonly upgrader: CommandUpgrader;
   private readonly lifecycle: RecordLifecycle;
   private readonly synchronization: SyncEngine;
@@ -64,6 +67,10 @@ export class OfflineEngine {
       // With an owner, no collection is open until setOwner names one.
       ...(options.owner ? { collection: null } : {}),
     });
+    this.serverIds = new ServerIds(
+      options.storage,
+      options.owner ? null : ServerIds.collection(),
+    );
     this.registry = new CommandRegistry((type) => this.onRegistered(type), {
       retiredTypes: retiredTypes.types,
     });
@@ -79,7 +86,13 @@ export class OfflineEngine {
       registry: this.registry,
       upgrader: this.upgrader,
       retiredTypes,
-      expiry: new ExpiryEvaluator(this.registry, options.expiry, order),
+      expiry: new ExpiryEvaluator(
+        this.registry,
+        options.expiry,
+        order,
+        this.serverIds.has,
+      ),
+      serverIds: this.serverIds,
       order,
       missingHandler: options.missingHandler ?? 'wait',
       callers: this.callers,
@@ -89,6 +102,12 @@ export class OfflineEngine {
     this.synchronization = new SyncEngine({
       queue: this.queue,
       registry: this.registry,
+      serverIds: this.serverIds,
+      serverIdAssigner: new ServerIdAssigner(
+        this.registry,
+        this.serverIds,
+        emit,
+      ),
       connectivity: options.connectivity,
       sync: options.sync,
       classifyError: options.classifyError,
@@ -106,6 +125,7 @@ export class OfflineEngine {
       ? new OwnerTransitions({
           scope: new OwnerScope(options.storage, options.owner),
           queue: this.queue,
+          serverIds: this.serverIds,
           callers: this.callers,
           synchronization: this.synchronization,
           run: (operation) => this.run(operation),
@@ -120,6 +140,7 @@ export class OfflineEngine {
       callers: this.callers,
       lifecycle: this.lifecycle,
       synchronization: this.synchronization,
+      serverIds: this.serverIds,
       order,
       run: (operation) => this.run(operation),
       restore: () => this.restore(),
@@ -160,8 +181,9 @@ export class OfflineEngine {
    * Declare the missing type and call restore again to recover.
    */
   restore(): Promise<void> {
-    this.restoration ??= this.queue
+    this.restoration ??= this.serverIds
       .restore()
+      .then(() => this.queue.restore())
       .then(async () => {
         await this.prepareLoaded();
         this.synchronization.start();
@@ -195,7 +217,7 @@ export class OfflineEngine {
   }
 
   /**
-   * Erases an owner's commands and the data of every `owner.stores` entry.
+   * Erases an owner's commands, server IDs and the data of every `owner.stores` entry.
    *
    * @remarks
    * For the current owner, sends in progress are abandoned: their results are

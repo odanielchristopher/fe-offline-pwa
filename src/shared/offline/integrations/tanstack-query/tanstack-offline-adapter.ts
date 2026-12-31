@@ -67,6 +67,8 @@ export type OfflineMutationOptions<
     lane?: CommandDefinition<TVariables>['lane'];
     /** The records a command refers to, whose queued writes go first. */
     dependsOn?: CommandDefinition<TVariables>['dependsOn'];
+    /** The server's ID of the subject, read from what `mutationFn` returns. */
+    serverId?: CommandDefinition<TVariables, NoInfer<TData>>['serverId'];
     /** Joins repeated writes about a subject while they wait. */
     compact?: CommandDefinition<TVariables>['compact'];
     /** Current payload format. Defaults to 1. */
@@ -200,6 +202,7 @@ export class TanStackOfflineAdapter<C extends OfflineConfirmation = 'server'> {
         subject: offline?.subject,
         lane: offline?.lane,
         dependsOn: offline?.dependsOn,
+        serverId: offline?.serverId,
         compact: offline?.compact,
         version: offline?.version,
         migrate: offline?.migrate,

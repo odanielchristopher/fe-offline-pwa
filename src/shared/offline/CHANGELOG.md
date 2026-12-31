@@ -20,6 +20,9 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   depende vira falha em vez de ser descartado.
 - Editar e compactar recalculam as dependências (Fase 7). `edit` recusa uma espera
   em círculo e, no FIFO global, a dependência de um comando que está atrás na fila.
+- ID do servidor (Fase 7): `serverId` em `engine.define` e em `offline` do adaptador
+  TanStack lê o ID definitivo da resposta. O motor grava a correspondência com o ID do
+  aparelho, por dono, libera os comandos dependentes e emite `serverIdAssigned`.
 - `engine.edit` recupera um comando vencido ou uma falha que passou da validade
   (Fase 7). `retry` continua recusando os dois.
 - Assunto do comando (Fase 6,
