@@ -18,6 +18,8 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   anteriores dos registros que cita, e a inspeção mostra `waiting-for-dependency`
   com o comando que o segura. Um comando vencido ou aposentado de que outro
   depende vira falha em vez de ser descartado.
+- Editar e compactar recalculam as dependências (Fase 7). `edit` recusa uma espera
+  em círculo e, no FIFO global, a dependência de um comando que está atrás na fila.
 - `engine.edit` recupera um comando vencido ou uma falha que passou da validade
   (Fase 7). `retry` continua recusando os dois.
 - Assunto do comando (Fase 6,

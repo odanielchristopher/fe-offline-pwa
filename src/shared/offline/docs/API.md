@@ -191,9 +191,12 @@ engine.define({
   outro valor, `enqueue` rejeita e nada é gravado.
 - O próprio assunto é ignorado, porque a sua ordem é a da faixa.
 - Só contam as escritas de tipos que declaram `subject`.
-- O comando grava os registros em `dependsOn.subjects` e a última sequência que o
-  segura em `dependsOn.upTo`. Comandos gravados antes da declaração os recebem
-  quando o tipo é declarado.
+- O comando grava em `dependsOn` cada registro e, em `upTo`, a última sequência
+  dele que o segura. Comandos gravados antes da declaração os recebem quando o
+  tipo é declarado.
+- [Editar](#edição) e [compactar](#compactação) recalculam as dependências. Um
+  registro que o conteúdo anterior já citava mantém o seu limite, e um registro
+  novo segura o comando por tudo o que já está na fila.
 - `engine.inspect()` mostra `waiting-for-dependency`, com o comando mais antigo
   que o segura em `blockerId`.
 - Um comando vencido ou de tipo aposentado de que outro depende vira falha, mesmo
@@ -232,9 +235,21 @@ await engine.edit(create.id, { ...payload, siteId: '9' });
   - ele é de um tipo aposentado;
   - o tipo não está declarado, ou o comando está em outra versão do payload;
   - o payload novo mudaria o assunto ou a faixa. Nesse caso, descarte o comando
-    e crie outro.
+    e crie outro;
+  - por faixas, o comando passaria a esperar por outro que espera por ele;
+  - no FIFO global, ele passaria a depender de um comando que está atrás na fila
+    (veja abaixo).
 - Um comando antigo que falhou porque `subject` ou `lane` lançou erro pode ser
   corrigido por aqui: o assunto e a faixa vêm do payload novo.
+
+**Dependências ao editar no FIFO global.** `edit` não muda a posição do comando.
+Uma vistoria enfileirada com o local X, seguida da criação do local Y, não pode ser
+editada para usar Y: ela sairia primeiro, sem Y existir no servidor. O motor recusa a
+edição com um erro que cita o comando de trás. Há duas saídas:
+
+- enfileirar a troca como um comando próprio, se a API tiver essa escrita. A ordem fica
+  criar a vistoria com X, criar Y, trocar para Y;
+- usar `sync.order: 'lanes'`, em que a vistoria espera Y sem segurar as outras faixas.
 
 #### Compactação
 
@@ -266,7 +281,8 @@ engine.define({
 - A busca vai do fim para o começo da faixa. Ela para, e a escrita ganha um
   comando próprio, ao encontrar um comando de outro tipo ou assunto, já tentado,
   em envio, com falha, vencido, em outra versão do payload ou, no modo por
-  faixas, que ainda espera o seu tipo e por isso não tem faixa.
+  faixas, que ainda espera o seu tipo e por isso não tem faixa. O mesmo vale quando
+  juntar as escritas faria o comando esperar por outro que espera por ele.
 - No FIFO global, a fila inteira é uma faixa. Escritas de outros assuntos no meio
   interrompem a busca, e menos comandos são juntados.
 - Todos os `send()` juntados recebem o mesmo resultado ou o mesmo erro.

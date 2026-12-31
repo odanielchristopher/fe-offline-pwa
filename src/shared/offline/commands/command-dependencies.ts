@@ -1,4 +1,4 @@
-import type { Command, CommandDependencies, CommandSubject } from './command';
+import type { Command, CommandDependency, CommandSubject } from './command';
 import { checkSubject, subjectKey } from './command-subject';
 
 /** How a type names the records a command depends on. */
@@ -11,35 +11,41 @@ export type DependencySelector<P = unknown> = (
 export type DependencyOwner = Readonly<{
   id: string;
   subject?: CommandSubject;
-  /** Last sequence whose commands it waits for. */
+  /** Last sequence in the queue now, whose commands a new record waits for. */
   upTo: number;
+  /** Dependencies of the content being replaced. Their limits are kept. */
+  previous?: readonly CommandDependency[];
 }>;
 
 /**
  * Derives the records a command depends on, without repetition.
  *
  * @remarks
- * Its own subject is left out: the lane already orders it. Throws when the
- * selector does not return a list of subjects.
+ * Its own subject is left out: the lane already orders it. A record that the
+ * previous content already named keeps its limit, so editing something else
+ * does not make the command wait for newer writes. Throws when the selector
+ * does not return a list of subjects.
  */
 export function selectDependencies<P>(
   payload: P,
-  { id, subject, upTo }: DependencyOwner,
+  { id, subject, upTo, previous = [] }: DependencyOwner,
   selector: DependencySelector<P>,
-): CommandDependencies {
+): readonly CommandDependency[] {
   const selected = selector(payload, id);
   if (!Array.isArray(selected)) {
     throw new TypeError(
       'The dependsOn function of an offline command must return a list of subjects.',
     );
   }
-  const subjects = new Map(
-    (selected as readonly CommandSubject[])
-      .map(checkSubject)
-      .map((entry) => [subjectKey(entry), entry]),
-  );
-  if (subject) subjects.delete(subjectKey(subject));
-  return { subjects: [...subjects.values()], upTo };
+  const known = new Map(previous.map((entry) => [subjectKey(entry), entry]));
+  const dependencies = new Map<string, CommandDependency>();
+  for (const entry of selected as readonly CommandSubject[]) {
+    const checked = checkSubject(entry);
+    const key = subjectKey(checked);
+    dependencies.set(key, known.get(key) ?? { ...checked, upTo });
+  }
+  if (subject) dependencies.delete(subjectKey(subject));
+  return [...dependencies.values()];
 }
 
 /** Whether some command waits for this one to leave the queue. */
@@ -49,13 +55,11 @@ export function hasDependents(
 ): boolean {
   return (
     subject !== undefined &&
-    commands.some(
-      ({ dependsOn }) =>
-        dependsOn !== undefined &&
-        sequence <= dependsOn.upTo &&
-        dependsOn.subjects.some(
-          ({ entity, id }) => entity === subject.entity && id === subject.id,
-        ),
+    commands.some(({ dependsOn }) =>
+      dependsOn?.some(
+        ({ entity, id, upTo }) =>
+          sequence <= upTo && entity === subject.entity && id === subject.id,
+      ),
     )
   );
 }
@@ -80,11 +84,11 @@ export function findBlocker(
   first: FirstBySubject,
 ): Command | undefined {
   let blocker: Command | undefined;
-  for (const subject of dependsOn?.subjects ?? []) {
-    const candidate = first.get(subjectKey(subject));
+  for (const dependency of dependsOn ?? []) {
+    const candidate = first.get(subjectKey(dependency));
     if (
       candidate &&
-      candidate.sequence <= dependsOn!.upTo &&
+      candidate.sequence <= dependency.upTo &&
       (!blocker || candidate.sequence < blocker.sequence)
     ) {
       blocker = candidate;

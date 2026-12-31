@@ -71,10 +71,9 @@ describe('OfflineEngine dependencies by lanes', () => {
     const waiting = await engine.enqueue('visits.create', visit('v'));
     const free = await engine.enqueue('visits.create', visit('w', '42'));
 
-    expect(waiting.dependsOn).toEqual({
-      subjects: [{ entity: 'site', id: 'tmp-1' }],
-      upTo: created.sequence,
-    });
+    expect(waiting.dependsOn).toEqual([
+      { entity: 'site', id: 'tmp-1', upTo: created.sequence },
+    ]);
     expect(state(waiting.id)).toEqual({
       state: 'waiting-for-dependency',
       blockerId: created.id,
@@ -174,7 +173,7 @@ describe('OfflineEngine dependencies by lanes', () => {
     await engine.sync();
     expect(sent).toEqual([]);
     expect(await storage.get('commands', 'b')).toMatchObject({
-      dependsOn: { subjects: [{ entity: 'site', id: 'tmp-1' }], upTo: 1 },
+      dependsOn: [{ entity: 'site', id: 'tmp-1', upTo: 1 }],
     });
     expect(state('b')).toEqual({
       state: 'waiting-for-dependency',
@@ -226,7 +225,7 @@ describe('OfflineEngine dependencies by lanes', () => {
       stored('b', 2, {
         subject: { entity: 'visit', id: 'b' },
         lane: 'visit:b',
-        dependsOn: { subjects: [subject], upTo: 1 },
+        dependsOn: [{ ...subject, upTo: 1 }],
       }),
     );
     const { engine } = setup({
@@ -235,6 +234,107 @@ describe('OfflineEngine dependencies by lanes', () => {
     });
     await engine.restore();
     expect(engine.queue.get('a')?.status).toBe('failed');
+  });
+});
+
+/** Assigns a site to a visit, so the site waits for the visit. */
+type Assignment = { id: string; uid: string };
+
+describe('OfflineEngine dependencies of an edited command', () => {
+  it('waits for a record created after it, in the same position', async () => {
+    const { engine, connectivity, sent, defineVisits, state } = setup();
+    defineVisits();
+    const { id, sequence } = await engine.enqueue(
+      'visits.create',
+      visit('v', '42'),
+    );
+    const created = await engine.enqueue('sites.save', site('new'));
+
+    const edited = await engine.edit(id, visit('v'));
+    expect(edited).toMatchObject({
+      sequence,
+      dependsOn: [{ entity: 'site', id: 'tmp-1', upTo: created.sequence }],
+    });
+    expect(state(id)).toEqual({
+      state: 'waiting-for-dependency',
+      blockerId: created.id,
+    });
+    connectivity.set('online');
+    await engine.sync();
+    expect(sent).toEqual(['new', 'v']);
+  });
+
+  it('stops waiting for a record it no longer names', async () => {
+    const { engine, defineVisits, state } = setup();
+    defineVisits();
+    await engine.enqueue('sites.save', site('new'));
+    const { id } = await engine.enqueue('visits.create', visit('v'));
+    await engine.edit(id, visit('v', '42'));
+    expect(state(id)).toEqual({ state: 'offline' });
+  });
+
+  it('is not held by newer writes of a record it already named', async () => {
+    const { engine, defineVisits, state } = setup();
+    defineVisits();
+    const { id } = await engine.enqueue('visits.create', visit('v', '42'));
+    await engine.enqueue('sites.save', site('renamed', '42'));
+    await engine.edit(id, { ...visit('v', '42'), note: 'late' } as Visit);
+    expect(state(id)).toEqual({ state: 'offline' });
+  });
+
+  it('rejects, changing nothing, an edit that would wait for itself', async () => {
+    const { engine, defineVisits } = setup();
+    defineVisits();
+    engine.define({
+      type: 'sites.assign',
+      subject: ({ id }: Assignment) => ({ entity: 'site', id }),
+      dependsOn: ({ uid }: Assignment) => [{ entity: 'visit', id: uid }],
+      execute: () => undefined,
+    });
+    const before = await engine.enqueue('visits.create', visit('v', '42'));
+    await engine.enqueue('sites.assign', { id: 'tmp-1', uid: 'v' });
+    await expect(engine.edit(before.id, visit('v'))).rejects.toThrow(
+      'would wait for a command that waits for it',
+    );
+    expect(engine.queue.get(before.id)).toEqual(before);
+  });
+});
+
+describe('OfflineEngine dependencies of a compacted command', () => {
+  type Plan = { uid: string; siteId: string };
+  const plan = {
+    type: 'visits.plan',
+    subject: ({ uid }: Plan) => ({ entity: 'visit', id: uid }),
+    dependsOn: ({ siteId }: Plan) => [{ entity: 'site', id: siteId }],
+    compact: 'latest' as const,
+    execute: () => undefined,
+  };
+
+  it('takes the dependencies of the joined content', async () => {
+    const { engine, state } = setup();
+    engine.define(plan);
+    const { id } = await engine.enqueue('visits.plan', visit('v', '42'));
+    const created = await engine.enqueue('sites.save', site('new'));
+    const joined = await engine.enqueue('visits.plan', visit('v'));
+    expect(joined.id).toBe(id);
+    expect(state(id)).toMatchObject({ blockerId: created.id });
+  });
+
+  it('keeps the write apart when joining would make it wait for itself', async () => {
+    const { engine, state } = setup();
+    engine.define(plan);
+    engine.define({
+      type: 'sites.assign',
+      subject: ({ id }: Assignment) => ({ entity: 'site', id }),
+      dependsOn: ({ uid }: Assignment) => [{ entity: 'visit', id: uid }],
+      execute: () => undefined,
+    });
+    const first = await engine.enqueue('visits.plan', visit('v', '42'));
+    await engine.enqueue('sites.assign', { id: 'tmp-1', uid: 'v' });
+    const second = await engine.enqueue('visits.plan', visit('v'));
+    expect(second.id).not.toBe(first.id);
+    expect(engine.queue.get(first.id)).toEqual(first);
+    expect(state(first.id)).toEqual({ state: 'offline' });
   });
 });
 
@@ -250,5 +350,29 @@ describe('OfflineEngine dependencies in FIFO', () => {
     connectivity.set('online');
     await engine.sync();
     expect(sent).toEqual(['new', 'v']);
+  });
+
+  it('refuses an edit that depends on a command behind it', async () => {
+    const { engine, defineVisits } = setup({ sync: { mode: 'manual' } });
+    defineVisits();
+    const before = await engine.enqueue('visits.create', visit('v', '42'));
+    const created = await engine.enqueue('sites.save', site('new'));
+    await expect(engine.edit(before.id, visit('v'))).rejects.toThrow(
+      `cannot depend on site "tmp-1": in FIFO order, command "${created.id}" is sent after it`,
+    );
+    expect(engine.queue.get(before.id)).toEqual(before);
+  });
+
+  it('accepts an edit when only newer writes follow a record it named', async () => {
+    const { engine, connectivity, sent, defineVisits } = setup({
+      sync: { mode: 'manual' },
+    });
+    defineVisits();
+    const { id } = await engine.enqueue('visits.create', visit('v', '42'));
+    await engine.enqueue('sites.save', site('renamed', '42'));
+    await engine.edit(id, visit('v', '42'));
+    connectivity.set('online');
+    await engine.sync();
+    expect(sent).toEqual(['v', 'renamed']);
   });
 });

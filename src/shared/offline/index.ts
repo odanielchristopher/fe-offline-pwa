@@ -74,7 +74,7 @@ export {
 } from './commands/command-queue';
 export type {
   Command,
-  CommandDependencies,
+  CommandDependency,
   CommandError,
   CommandEvent,
   CommandPatch,

@@ -17,12 +17,12 @@ export type CommandError = Readonly<{
 /** The entity a command changes, such as one inspection. */
 export type CommandSubject = Readonly<{ entity: string; id: string }>;
 
-/** The records a command waits for, resolved when its content was written. */
-export type CommandDependencies = Readonly<{
-  subjects: readonly CommandSubject[];
-  /** Commands with a later sequence do not hold it back. */
-  upTo: number;
-}>;
+/** A record a command refers to, and the last of its writes it waits for. */
+export type CommandDependency = CommandSubject &
+  Readonly<{
+    /** Commands with a later sequence do not hold it back. */
+    upTo: number;
+  }>;
 
 /** A semantic write stored as one JSON record. */
 export type Command<P = unknown> = Readonly<{
@@ -40,7 +40,7 @@ export type Command<P = unknown> = Readonly<{
   subject?: CommandSubject;
   lane?: string;
   /** What this command waits for, when its type declares dependencies. */
-  dependsOn?: CommandDependencies;
+  dependsOn?: readonly CommandDependency[];
   /**
    * ID this command had before an edit gave it a new one. A stored command
    * whose ID appears here was replaced and is no longer in the queue.

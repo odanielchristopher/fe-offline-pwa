@@ -20,7 +20,7 @@ function command(sequence: number, patch: Partial<Command> = {}): Command {
     ...patch,
   };
 }
-const on = (id: string, upTo: number) => ({ subjects: [site(id)], upTo });
+const on = (id: string, upTo: number) => [{ ...site(id), upTo }];
 
 const registry = new CommandRegistry(() => undefined);
 registry.define({

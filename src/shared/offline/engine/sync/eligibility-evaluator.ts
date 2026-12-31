@@ -78,7 +78,7 @@ export class EligibilityEvaluator {
     // Built only when some head has dependencies.
     let first: FirstBySubject | undefined;
     const blockerOf = (command: Command) =>
-      useLanes && command.dependsOn?.subjects.length
+      useLanes && command.dependsOn?.length
         ? findBlocker(command, (first ??= firstBySubject(queue.commands)))
         : undefined;
 

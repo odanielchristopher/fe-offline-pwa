@@ -50,6 +50,11 @@ primeira. `withoutSuperseded` tira o antigo da carga e da contagem, e
 `CommandStore` sempre apaga o antecessor antes do sucessor. Assim, mesmo que uma
 exclusão falhe, o conteúdo antigo não volta à fila.
 
+Editar e compactar também recalculam as dependências. Antes de gravar,
+`CommandEditor` confere se o comando ainda poderia sair: por faixas,
+`waitsForItself` procura uma espera em círculo; no FIFO global, um registro citado
+não pode depender de uma escrita que está atrás.
+
 Cada peça do `SyncEngine` tem uma responsabilidade. `EligibilityEvaluator` é
 puro e decide a elegibilidade de cada comando, tanto para enviar quanto para
 a inspeção, então as duas nunca divergem. Por faixas, uma cabeça com `dependsOn`

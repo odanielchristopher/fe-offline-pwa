@@ -68,6 +68,7 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 | `commands/command-records.ts`           | Funções puras que montam, corrigem e regravam o registro              |
 | `commands/command-subject.ts`           | Funções puras: assunto e faixa de um comando, e filtro por assunto    |
 | `commands/command-dependencies.ts`      | Funções puras: de que registros um comando depende e quem o segura    |
+| `commands/wait-cycle.ts`                | Função pura: diz se um comando acabaria esperando por si mesmo        |
 | `engine/offline-engine.ts`              | Fachada: monta as peças e expõe a API pública do motor                |
 | `engine/command-writer.ts`              | `enqueue` e `send`: grava o comando e dispara o sync                  |
 | `engine/command-editor.ts`              | `edit`: troca o conteúdo de um comando que ainda está na fila         |

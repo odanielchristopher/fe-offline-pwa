@@ -24,11 +24,11 @@ export class DependentTracker {
   /** `commands` in sequence order. The ones after `index` stay in the queue. */
   constructor(commands: readonly Command[], index: number) {
     for (const { sequence, dependsOn } of commands) {
-      if (!dependsOn || dependsOn.upTo < sequence) continue;
-      for (const subject of dependsOn.subjects) {
-        const key = subjectKey(subject);
+      for (const dependency of dependsOn ?? []) {
+        if (dependency.upTo < sequence) continue;
+        const key = subjectKey(dependency);
         const known = this.earlier.get(key) ?? [];
-        const upTo = Math.max(known.at(-1)?.upTo ?? 0, dependsOn.upTo);
+        const upTo = Math.max(known.at(-1)?.upTo ?? 0, dependency.upTo);
         known.push({ sequence, upTo });
         this.earlier.set(key, known);
       }
@@ -38,9 +38,9 @@ export class DependentTracker {
 
   /** Records that a command read from the tail stays in the queue. */
   stays({ dependsOn }: Command): void {
-    for (const subject of dependsOn?.subjects ?? []) {
-      const key = subjectKey(subject);
-      this.reach.set(key, Math.max(this.reach.get(key) ?? 0, dependsOn!.upTo));
+    for (const dependency of dependsOn ?? []) {
+      const key = subjectKey(dependency);
+      this.reach.set(key, Math.max(this.reach.get(key) ?? 0, dependency.upTo));
     }
   }
 

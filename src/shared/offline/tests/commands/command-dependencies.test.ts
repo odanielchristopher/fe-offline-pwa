@@ -33,14 +33,24 @@ describe('selectDependencies', () => {
         site('own'),
         site('1'),
       ]),
-    ).toEqual({ subjects: [site('1')], upTo: 2 });
+    ).toEqual([{ ...site('1'), upTo: 2 }]);
+  });
+
+  it('keeps the limit of a record that was already named', () => {
+    const previous = [{ ...site('1'), upTo: 1 }];
+    expect(
+      selectDependencies(null, { ...owner, previous }, () => [
+        site('1'),
+        site('2'),
+      ]),
+    ).toEqual([
+      { ...site('1'), upTo: 1 },
+      { ...site('2'), upTo: 2 },
+    ]);
   });
 
   it('accepts an empty list', () => {
-    expect(selectDependencies(null, owner, () => [])).toEqual({
-      subjects: [],
-      upTo: 2,
-    });
+    expect(selectDependencies(null, owner, () => [])).toEqual([]);
   });
 
   it.each([
@@ -62,7 +72,7 @@ describe('findBlocker', () => {
   ];
   const blocker = (subjects: string[], upTo: number) =>
     findBlocker(
-      command(9, { dependsOn: { subjects: subjects.map(site), upTo } }),
+      command(9, { dependsOn: subjects.map((id) => ({ ...site(id), upTo })) }),
       firstBySubject(commands),
     )?.id;
 
@@ -80,7 +90,7 @@ describe('findBlocker', () => {
 describe('hasDependents', () => {
   const target = command(1, { subject: site('1') });
   const dependent = command(2, {
-    dependsOn: { subjects: [site('1')], upTo: 1 },
+    dependsOn: [{ ...site('1'), upTo: 1 }],
   });
 
   it('finds who waits for the command', () => {

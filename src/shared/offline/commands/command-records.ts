@@ -93,6 +93,8 @@ export type CommandEdit = Readonly<{
   createdAt: number;
   /** Fills the subject and lane only when the command lacks them. */
   address: CommandAddress;
+  /** What the new content depends on. Absent, it depends on nothing. */
+  dependsOn?: Command['dependsOn'];
 }>;
 
 /**
@@ -115,7 +117,9 @@ export function editCommand(
     payload: edit.payload,
     createdAt: edit.createdAt,
     status: 'pending' as const,
+    dependsOn: edit.dependsOn,
   };
+  if (!edited.dependsOn) delete edited.dependsOn;
   delete edited.lastError;
   delete edited.nextAttemptAt;
   delete edited.retryAttempts;

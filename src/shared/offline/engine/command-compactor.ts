@@ -19,7 +19,7 @@ import type { RecordLifecycle } from './lifecycle/record-lifecycle';
 export type CommandCompactorOptions = Readonly<{
   queue: CommandQueue;
   registry: CommandRegistry;
-  editor: Pick<CommandEditor, 'refusal' | 'replace'>;
+  editor: Pick<CommandEditor, 'refusal' | 'fits' | 'replace'>;
   lifecycle: Pick<RecordLifecycle, 'canHandle' | 'retryRefusal'>;
   order: 'fifo' | 'lanes';
   generateId: () => string;
@@ -66,7 +66,11 @@ export class CommandCompactor {
     );
     for (const command of this.candidates(type, address)) {
       const merged = merge(definition.compact, command, encoded);
-      if (merged !== undefined) return this.editor.replace(command, merged);
+      if (merged === undefined) continue;
+      // Joined, it could wait for a command that waits for it.
+      return this.editor.fits(command, merged)
+        ? this.editor.replace(command, merged)
+        : undefined;
     }
     return undefined;
   }

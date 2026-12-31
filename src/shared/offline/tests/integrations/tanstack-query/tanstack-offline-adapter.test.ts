@@ -407,7 +407,7 @@ describe('TanStackOfflineAdapter', () => {
     const { dependsOn } = await engine.enqueue('visits.create', {
       siteId: '7',
     });
-    expect(dependsOn?.subjects).toEqual([{ entity: 'site', id: '7' }]);
+    expect(dependsOn).toEqual([{ entity: 'site', id: '7', upTo: 0 }]);
   });
 
   it('compacts the writes of a mutation that declares it', async () => {

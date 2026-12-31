@@ -120,6 +120,7 @@ export class OfflineEngine {
       callers: this.callers,
       lifecycle: this.lifecycle,
       synchronization: this.synchronization,
+      order,
       run: (operation) => this.run(operation),
       restore: () => this.restore(),
       emit,
@@ -309,7 +310,8 @@ export class OfflineEngine {
    * `edited` event, from then on. Whoever waits for `send()` keeps waiting.
    * An expired command becomes sendable again. Rejects, changing nothing, when
    * the command no longer exists, is being sent, has a retired type, is not in
-   * the format its type declares, or would move to another subject or lane.
+   * the format its type declares, or would move to another subject or lane. Also
+   * when its new dependencies would keep it from ever being sent.
    */
   edit<P>(id: string, payload: P): Promise<Command<P>> {
     return this.editor.edit(id, payload);
