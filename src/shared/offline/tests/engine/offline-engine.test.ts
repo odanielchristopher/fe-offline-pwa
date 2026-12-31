@@ -272,9 +272,10 @@ describe('OfflineEngine', () => {
     automatic.define({ type: 'write', execute });
     await automatic.restore();
     await pending(automatic, 0);
-    expect(execute).toHaveBeenCalledWith('restored', {
-      commandId: 'command-1',
-    });
+    expect(execute).toHaveBeenCalledWith(
+      'restored',
+      expect.objectContaining({ commandId: 'command-1' }),
+    );
 
     const manual = setup({
       connectivity: online,
@@ -329,9 +330,10 @@ describe('OfflineEngine', () => {
     await engine.enqueue('write', 'value');
     connectivity.set('online');
     await engine.sync();
-    expect(first).toHaveBeenCalledExactlyOnceWith('value', {
-      commandId: 'command-1',
-    });
+    expect(first).toHaveBeenCalledExactlyOnceWith(
+      'value',
+      expect.objectContaining({ commandId: 'command-1' }),
+    );
     expect(duplicate).not.toHaveBeenCalled();
   });
 });

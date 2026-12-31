@@ -2,6 +2,7 @@ import type { Command, FailureKind } from '../../commands/command';
 import type { CommandQueue } from '../../commands/command-queue';
 import type { ConnectivityMonitor } from '../../connectivity/connectivity-monitor';
 import type { CommandRegistry } from '../command-registry';
+import type { IdResolver } from '../identity/id-resolver';
 import type { ServerIdAssigner } from '../identity/server-id-assigner';
 import type { ServerIds } from '../identity/server-ids';
 import type { EngineInspection } from '../inspection';
@@ -19,13 +20,20 @@ import type {
   SyncSnapshot,
   TerminalFailure,
 } from './sync-types';
-import { TransportDispatcher } from './transport-dispatcher';
+import {
+  TransportDispatcher,
+  type DispatchOutcome,
+} from './transport-dispatcher';
+
+/** A command ready to leave, before its ID conversion is attached. */
+type PreparedCommand = Omit<SyncDispatch, 'resolveId'>;
 
 type Dependencies = {
   queue: CommandQueue;
   registry: CommandRegistry;
   serverIds: Pick<ServerIds, 'has'>;
   serverIdAssigner: Pick<ServerIdAssigner, 'assign'>;
+  idResolver: Pick<IdResolver, 'forSend'>;
   connectivity: ConnectivityMonitor;
   lifecycle: SyncLifecycle;
   sync?: SyncOptions;
@@ -255,7 +263,7 @@ export class SyncEngine {
         this.deps.lifecycle.dispatched(command, command.attempts);
       }
       try {
-        const outcomes = await this.dispatcher.send(items);
+        const outcomes = await this.dispatch(items);
         await this.deps.lifecycle.run(async () => {
           for (const [index, item] of items.entries()) {
             // A command cleared while it was being sent is abandoned.
@@ -276,7 +284,24 @@ export class SyncEngine {
     }
   }
 
-  private async prepareDispatch(): Promise<SyncDispatch[]> {
+  /** Sends the commands, each with the conversion of its own IDs. */
+  private async dispatch(
+    items: readonly PreparedCommand[],
+  ): Promise<DispatchOutcome[]> {
+    const ids = items.map(({ command }) =>
+      this.deps.idResolver.forSend(command),
+    );
+    const outcomes = await this.dispatcher.send(
+      items.map((item, index) => ({
+        ...item,
+        resolveId: ids[index].resolveId,
+      })),
+    );
+    ids.forEach(({ warnUnconverted }) => warnUnconverted());
+    return outcomes;
+  }
+
+  private async prepareDispatch(): Promise<PreparedCommand[]> {
     const { queue, registry, lifecycle } = this.deps;
     const refreshed = new Set<string>();
     while (true) {
@@ -318,10 +343,10 @@ export class SyncEngine {
    * closed before an outcome arrived (ADR-0015).
    */
   private async countAttempts(
-    items: readonly SyncDispatch[],
-  ): Promise<SyncDispatch[]> {
+    items: readonly PreparedCommand[],
+  ): Promise<PreparedCommand[]> {
     const { queue } = this.deps;
-    const counted: SyncDispatch[] = [];
+    const counted: PreparedCommand[] = [];
     for (const { command, execute } of items) {
       const attempts = command.attempts + 1;
       await queue.update(command.id, { attempts });

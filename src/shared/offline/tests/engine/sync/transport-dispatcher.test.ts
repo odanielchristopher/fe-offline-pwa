@@ -18,6 +18,7 @@ const item = (id: string) => ({
     sequence: 1,
   } satisfies Command,
   execute: () => undefined,
+  resolveId: (_entity: string, id: string) => id,
 });
 
 function dispatcher(results: () => Promise<readonly SyncResult[]>) {

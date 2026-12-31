@@ -61,6 +61,11 @@ coleção própria (`server-ids`, ou `server-ids:<dono>`), com leitura em memór
 comando. Um registro com ID conhecido não segura outros comandos: elegibilidade,
 validade, descarte de tipo aposentado e recusas de edição consultam a mesma tabela.
 
+`IdResolver` lê essa tabela para converter IDs. A cada envio, `SyncEngine` pede a ele
+uma conversão por comando, que acompanha quais IDs o handler converteu para avisar
+sobre os esquecidos. `engine.resolveId` usa a consulta simples, que nunca acusa um ID
+pendente.
+
 Cada peça do `SyncEngine` tem uma responsabilidade. `EligibilityEvaluator` é
 puro e decide a elegibilidade de cada comando, tanto para enviar quanto para
 a inspeção, então as duas nunca divergem. Por faixas, uma cabeça com `dependsOn`

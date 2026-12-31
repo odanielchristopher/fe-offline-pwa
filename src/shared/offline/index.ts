@@ -104,6 +104,8 @@ export type {
   CommandContext,
   CommandDefinition,
   CommandMigrations,
+  CommandSendContext,
+  ResolveId,
 } from './engine/command-registry';
 export {
   OwnerScopedStore,
@@ -131,6 +133,7 @@ export {
   BatchSyncTransport,
   SingleCommandTransport,
   SyncTransport,
+  type BatchCommand,
   type SyncDispatch,
   type SyncResult,
 } from './engine/sync/sync-transport';

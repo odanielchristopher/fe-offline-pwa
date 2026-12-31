@@ -226,7 +226,7 @@ describe('OfflineEngine.edit after an attempt', () => {
     await engine.sync();
     expect(execute.mock.calls[0]).toEqual([
       visit('9'),
-      { commandId: edited.id },
+      expect.objectContaining({ commandId: edited.id }),
     ]);
     expect(execute).toHaveBeenCalledTimes(2);
     expect(await storage.list('commands')).toEqual([]);

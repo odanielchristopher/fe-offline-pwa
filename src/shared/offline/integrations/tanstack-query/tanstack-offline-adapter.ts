@@ -9,9 +9,9 @@ import type {
 
 import type { Command } from '../../commands/command';
 import type {
-  CommandContext,
   CommandDefinition,
   CommandMigrations,
+  CommandSendContext,
 } from '../../engine/command-registry';
 import { warnInDevelopment } from '../../engine/development-warning';
 import type { OfflineEngine } from '../../engine/offline-engine';
@@ -57,7 +57,7 @@ export type OfflineMutationOptions<
 > & {
   mutationFn: (
     variables: TVariables,
-    context: MutationFunctionContext & CommandContext,
+    context: MutationFunctionContext & CommandSendContext,
   ) => Promise<TData>;
   offline?: {
     confirmation?: C;
@@ -208,7 +208,7 @@ export class TanStackOfflineAdapter<C extends OfflineConfirmation = 'server'> {
         migrate: offline?.migrate,
         replaces: offline?.replaces,
         expiry: offline?.expiry,
-        execute: (payload: TVariables, commandContext: CommandContext) =>
+        execute: (payload: TVariables, commandContext: CommandSendContext) =>
           mutationFn(payload, { ...context, ...commandContext }),
       };
       this.engine.define(definition);

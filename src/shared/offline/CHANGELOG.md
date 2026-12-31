@@ -23,6 +23,11 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 - ID do servidor (Fase 7): `serverId` em `engine.define` e em `offline` do adaptador
   TanStack lê o ID definitivo da resposta. O motor grava a correspondência com o ID do
   aparelho, por dono, libera os comandos dependentes e emite `serverIdAssigned`.
+- Conversão de IDs (Fase 7): `resolveId(entity, id)` no contexto do handler, em cada
+  comando de `BatchSyncTransport` e em `engine.resolveId`. Durante o envio, um ID que
+  ainda virá de outro comando lança um erro se faltar `dependsOn`, e um ID não convertido
+  gera um aviso em desenvolvimento. Um `SyncTransport` próprio precisa repassar
+  `resolveId` a `execute`.
 - `engine.edit` recupera um comando vencido ou uma falha que passou da validade
   (Fase 7). `retry` continua recusando os dois.
 - Assunto do comando (Fase 6,

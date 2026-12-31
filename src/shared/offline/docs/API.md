@@ -240,6 +240,54 @@ engine.define({
 - A correspondência não tem prazo. Com a opção `owner`, cada dono tem a sua, e
   `clearOwner` a apaga.
 
+#### Conversão de IDs
+
+O payload gravado nunca é reescrito: a vistoria continua citando `tmp-1` na fila. O
+handler converte os IDs ao falar com o servidor:
+
+```ts
+engine.define({
+  type: 'inspections.create',
+  subject: ({ uid }) => ({ entity: 'inspection', id: uid }),
+  dependsOn: ({ siteId }) => [{ entity: 'site', id: siteId }],
+  execute: (payload, { resolveId }) =>
+    http.post('/inspections', {
+      ...payload,
+      siteId: resolveId('site', payload.siteId), // 'tmp-1' vira '42'
+    }),
+});
+```
+
+- `resolveId(entity, id)` devolve o ID do servidor. Um ID sem correspondência volta
+  igual, então pode ser chamado também para registros que já existiam.
+- **Erro:** no modo por faixas, `resolveId` lança um erro se o tipo não declara o
+  registro em `dependsOn` e ainda há na fila um comando que pode trazer o ID dele. O
+  motor não sabe se o ID citado é temporário ou já é o do servidor, então a mensagem
+  explica os dois casos. A declaração resolve ambos:
+  - ID temporário: o comando espera o ID do servidor;
+  - ID do servidor: o comando sai depois da escrita que está na fila e mantém o ID.
+
+  O erro passa por `classifyError`, como qualquer outro do handler; sem uma política, é
+  uma falha terminal.
+
+- **Aviso em desenvolvimento:** se o assunto ou uma dependência do comando já tinha
+  outro ID no servidor e o handler não o converteu, um aviso cita o tipo, o registro e
+  como corrigir.
+- No adaptador TanStack, `resolveId` vem no segundo argumento de `mutationFn`. Em
+  `BatchSyncTransport`, vem em cada comando entregue a `submit` e não entra no JSON. Um
+  `SyncTransport` próprio o recebe em cada item e o repassa a `execute`.
+
+Fora do envio, `engine.resolveId(entity, id)` faz a mesma conversão sem lançar erro
+quando o ID ainda é desconhecido. Serve a uma tela ou a um link que guarda o temporário:
+
+```ts
+const stop = engine.on('serverIdAssigned', ({ entity, localId, serverId }) => {
+  if (entity === 'site' && localId === id) navigate(`/locais/${serverId}`);
+});
+```
+
+Ele responde depois de `restore()` e só pelo dono atual.
+
 #### Edição
 
 `edit(id, payload)` troca o payload inteiro de um comando que ainda está na fila
@@ -554,6 +602,7 @@ const report = await engine.sync();
   até uma cabeça por faixa. `submit(commands)` devolve um resultado por ID
   com `status: 'success', result` ou `status: 'error', error`. Resultados
   ausentes, repetidos ou inesperados fazem o lote entrar em backoff.
+  Cada comando traz `resolveId`, da [conversão de IDs](#conversão-de-ids).
   O consumidor pode enviar `command.id` como chave de idempotência quando
   a API a aceitar.
 
@@ -565,8 +614,8 @@ Chame `adapter.mutationOptions({ mutationKey, mutationFn, offline?, ...options }
 uma vez ao declarar a operação e passe o retorno para `useMutation`.
 O tipo do comando usa os segmentos da chave unidos por pontos. Use
 `offline.type` para chaves com objetos, arrays ou colisões de nome. O registro
-usa a função declarada, com o `queryClient`, o `meta`, a chave e
-`commandId` no contexto. `offline.subject` registra o assunto e `offline.lane`,
+usa a função declarada, com o `queryClient`, o `meta`, a chave,
+`commandId` e [`resolveId`](#conversão-de-ids) no contexto. `offline.subject` registra o assunto e `offline.lane`,
 o seletor de faixa. `offline.dependsOn` declara as [dependências](#dependências) e
 `offline.serverId`, o [ID do servidor](#id-do-servidor), lido do que `mutationFn` devolve.
 `offline.version`, `offline.migrate`, `offline.replaces` e `offline.expiry`

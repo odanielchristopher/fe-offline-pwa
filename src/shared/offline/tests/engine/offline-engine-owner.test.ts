@@ -96,9 +96,10 @@ describe('OfflineEngine owner', () => {
 
     await engine.setOwner('tech/1');
     await engine.sync();
-    expect(execute).toHaveBeenCalledExactlyOnceWith('from-1', {
-      commandId: expect.any(String),
-    });
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      'from-1',
+      expect.objectContaining({ commandId: expect.any(String) }),
+    );
     expect(
       events.flatMap((event) =>
         event.type === 'ownerChanged' ? [[event.previous, event.owner]] : [],
@@ -217,9 +218,10 @@ describe('OfflineEngine owner', () => {
 
     await engine.enqueue('save', 'after');
     await engine.sync();
-    expect(execute).toHaveBeenLastCalledWith('after', {
-      commandId: expect.any(String),
-    });
+    expect(execute).toHaveBeenLastCalledWith(
+      'after',
+      expect.objectContaining({ commandId: expect.any(String) }),
+    );
   });
 
   it('clears another owner without touching the current queue', async () => {
@@ -280,7 +282,7 @@ describe('OfflineEngine owner', () => {
     await engine.sync();
     expect(execute).toHaveBeenCalledExactlyOnceWith(
       { first: 'Ana Lima' },
-      { commandId: 'm1' },
+      expect.objectContaining({ commandId: 'm1' }),
     );
   });
 
@@ -303,9 +305,10 @@ describe('OfflineEngine owner', () => {
 
     expect(engine.getOwner()).toBe('a');
     await vi.waitFor(() =>
-      expect(execute).toHaveBeenCalledExactlyOnceWith('of-a', {
-        commandId: expect.any(String),
-      }),
+      expect(execute).toHaveBeenCalledExactlyOnceWith(
+        'of-a',
+        expect.objectContaining({ commandId: expect.any(String) }),
+      ),
     );
   });
 });

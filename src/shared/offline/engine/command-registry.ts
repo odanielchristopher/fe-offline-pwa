@@ -13,6 +13,23 @@ import {
 export type CommandContext = Readonly<{ commandId: string }>;
 
 /**
+ * Converts the ID of a record into the server's. Returns the same ID while the
+ * server's is unknown.
+ */
+export type ResolveId = (entity: string, id: string) => string;
+
+/** What a handler receives besides the payload. */
+export type CommandSendContext = CommandContext &
+  Readonly<{
+    /**
+     * Converts the IDs in the payload before calling the server. Throws when a
+     * queued command will still bring the ID and the type does not declare the
+     * record in `dependsOn`.
+     */
+    resolveId: ResolveId;
+  }>;
+
+/**
  * Converts payloads of older versions, keyed by the version each step reads.
  *
  * @remarks
@@ -67,7 +84,7 @@ export type CommandDefinition<P = unknown, R = unknown> = {
    * Without it, every command is kept.
    */
   compact?: CommandCompaction<P>;
-  execute: (payload: P, context: CommandContext) => R | Promise<R>;
+  execute: (payload: P, context: CommandSendContext) => R | Promise<R>;
 };
 
 /** The definition's subject and lane selectors, by command ID. */

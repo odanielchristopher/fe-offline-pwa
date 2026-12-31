@@ -93,7 +93,7 @@ describe('OfflineEngine payload versions', () => {
     await engine.sync();
     expect(execute).toHaveBeenCalledExactlyOnceWith(
       { first: 'Ana', last: 'Lima' },
-      { commandId: 'old-1' },
+      expect.objectContaining({ commandId: 'old-1' }),
     );
   });
 
@@ -127,7 +127,7 @@ describe('OfflineEngine payload versions', () => {
     await engine.sync();
     expect(execute).toHaveBeenCalledWith(
       { first: 'A', last: 'B' },
-      { commandId: 'old-1' },
+      expect.objectContaining({ commandId: 'old-1' }),
     );
   });
 
@@ -186,7 +186,7 @@ describe('OfflineEngine payload versions', () => {
     await engine.sync();
     expect(execute).toHaveBeenCalledExactlyOnceWith(
       { first: 'C', last: 'D' },
-      { commandId: 'old-2' },
+      expect.objectContaining({ commandId: 'old-2' }),
     );
   });
 
@@ -274,7 +274,7 @@ describe('OfflineEngine renamed and retired types', () => {
     await engine.sync();
     expect(execute).toHaveBeenCalledExactlyOnceWith(
       { first: 'A', last: 'B' },
-      { commandId: 'old-1' },
+      expect.objectContaining({ commandId: 'old-1' }),
     );
   });
 
@@ -338,7 +338,10 @@ describe('OfflineEngine renamed and retired types', () => {
     await expect(engine.retry('a')).rejects.toThrow('can only be discarded');
     await engine.discard('a');
     await engine.sync();
-    expect(execute).toHaveBeenCalledExactlyOnceWith('y', { commandId: 'b' });
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      'y',
+      expect.objectContaining({ commandId: 'b' }),
+    );
   });
 
   it('fails instead of discarding when later commands share the lane', async () => {
@@ -384,7 +387,10 @@ describe('OfflineEngine renamed and retired types', () => {
     ]);
 
     await engine.sync();
-    expect(execute).toHaveBeenCalledExactlyOnceWith('c1', { commandId: 'c1' });
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      'c1',
+      expect.objectContaining({ commandId: 'c1' }),
+    );
   });
   it('keeps a retired command when a later one may still join its lane', async () => {
     const storage = new MemoryStorage();

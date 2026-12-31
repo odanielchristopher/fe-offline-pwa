@@ -101,7 +101,7 @@ export function CommandDetail({
               {command.lastError.kind ?? command.lastError.name}
             </span>
           </div>
-          <p className="oq:px-3 oq:py-2.5 oq:font-mono oq:text-xs oq:break-words oq:text-[#F3D0D0]">
+          <p className="oq:whitespace-pre-line oq:px-3 oq:py-2.5 oq:font-mono oq:text-xs oq:break-words oq:text-[#F3D0D0]">
             {command.lastError.message}
           </p>
         </div>

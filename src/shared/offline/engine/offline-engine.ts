@@ -16,6 +16,7 @@ import { CommandWriter } from './command-writer';
 import type { EngineEvent, EngineEventOf } from './engine-events';
 import type { OfflineEngineOptions } from './engine-options';
 import { CommandDiscardedError } from './errors';
+import { IdResolver } from './identity/id-resolver';
 import { ServerIdAssigner } from './identity/server-id-assigner';
 import { ServerIds } from './identity/server-ids';
 import type { EngineInspection } from './inspection';
@@ -46,6 +47,7 @@ export class OfflineEngine {
 
   private readonly registry: CommandRegistry;
   private readonly serverIds: ServerIds;
+  private readonly ids: IdResolver;
   private readonly upgrader: CommandUpgrader;
   private readonly lifecycle: RecordLifecycle;
   private readonly synchronization: SyncEngine;
@@ -73,6 +75,12 @@ export class OfflineEngine {
     );
     this.registry = new CommandRegistry((type) => this.onRegistered(type), {
       retiredTypes: retiredTypes.types,
+    });
+    this.ids = new IdResolver({
+      serverIds: this.serverIds,
+      queue: this.queue,
+      registry: this.registry,
+      order,
     });
     const emit = (event: EngineEvent) => this.emit(event);
     this.upgrader = new CommandUpgrader({
@@ -108,6 +116,7 @@ export class OfflineEngine {
         this.serverIds,
         emit,
       ),
+      idResolver: this.ids,
       connectivity: options.connectivity,
       sync: options.sync,
       classifyError: options.classifyError,
@@ -358,6 +367,18 @@ export class OfflineEngine {
       await this.removeDiscarded(command);
       this.synchronization.triggerAutomatic();
     });
+  }
+
+  /**
+   * The server's ID of a record, or the given ID while the server's is unknown.
+   *
+   * @remarks
+   * For screens and links that still hold a temporary ID. Reads memory, so it
+   * is known only after `restore()`, and only for the current owner. To react
+   * when it arrives, listen to `serverIdAssigned`.
+   */
+  resolveId(entity: string, id: string): string {
+    return this.ids.resolve(entity, id);
   }
 
   /**

@@ -65,6 +65,18 @@ A correspondência entre ID temporário e ID do servidor não tem prazo, porque 
 pode usar o temporário muito depois do envio. Sem a opção `owner`, ela fica no aparelho
 até a aplicação limpar o armazenamento.
 
+### ID temporário sem declaração
+
+O motor não distingue um ID temporário de um real. Se o tipo que cria o registro não
+declara `serverId`, o servidor recebe o temporário sem aviso. No FIFO global, isso também acontece com um
+comando editado para citar um registro criado depois dele, se o tipo não declara
+`dependsOn`.
+
+No modo por faixas, o envio também falha quando o ID citado já é o do servidor, se o
+registro tem na fila um comando de um tipo com `serverId` e falta o `dependsOn`. A
+mensagem do erro explica os dois casos. Declare em `dependsOn` todo registro que o
+handler converte.
+
 ### Validade pelo relógio do aparelho
 
 A idade de um comando conta a partir de `createdAt`, gravado com o relógio do
