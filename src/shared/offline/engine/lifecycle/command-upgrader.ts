@@ -1,9 +1,11 @@
 import type { Command } from '../../commands/command';
+import { selectDependencies } from '../../commands/command-dependencies';
 import type { CommandQueue } from '../../commands/command-queue';
 import { selectAddress } from '../../commands/command-subject';
 import {
   addressSelectors,
   declaresLane,
+  dependencySelector,
   type CommandRegistry,
 } from '../command-registry';
 import type { EngineEvent } from '../engine-events';
@@ -50,7 +52,8 @@ export class CommandUpgrader {
 
   /**
    * Brings a stored command to its declared format: renames a former type,
-   * migrates the payload, then fills the subject and lane it lacks.
+   * migrates the payload, then fills the subject, lane and dependencies it
+   * lacks.
    *
    * @remarks
    * A step that throws fails only this command.
@@ -74,7 +77,7 @@ export class CommandUpgrader {
         }
       }
       const command = this.queue.get(stored.id);
-      if (command) await this.fillAddress(command);
+      if (command) await this.fillMissing(command);
     } catch (error) {
       await this.failUpgrade(stored, error);
     }
@@ -97,15 +100,33 @@ export class CommandUpgrader {
     });
   }
 
-  private async fillAddress(command: Command): Promise<void> {
+  private async fillMissing(command: Command): Promise<void> {
     const definition = this.registry.get(command.type);
     if (!definition) return;
+    const { id, payload, sequence } = command;
     const lacksSubject = definition.subject && !command.subject;
     const lacksLane = declaresLane(definition) && command.lane === undefined;
-    if (!lacksSubject && !lacksLane) return;
-    await this.queue.assignAddress(
-      command.id,
-      selectAddress(command.payload, command.id, addressSelectors(definition)),
-    );
+    const address =
+      lacksSubject || lacksLane
+        ? selectAddress(payload, id, addressSelectors(definition))
+        : undefined;
+    const selector = dependencySelector(definition);
+    const dependsOn =
+      selector && !command.dependsOn
+        ? selectDependencies(
+            payload,
+            {
+              id,
+              subject: command.subject ?? address?.subject,
+              upTo: sequence - 1,
+            },
+            selector,
+          )
+        : undefined;
+    if (!address && !dependsOn) return;
+    await this.queue.assignMissing(id, {
+      ...address,
+      ...(dependsOn ? { dependsOn } : {}),
+    });
   }
 }

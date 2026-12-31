@@ -1,4 +1,5 @@
 import type { Command } from '../../commands/command';
+import { hasDependents } from '../../commands/command-dependencies';
 import type { CommandQueue } from '../../commands/command-queue';
 import type { CommandRegistry } from '../command-registry';
 import type { EngineEvent } from '../engine-events';
@@ -192,10 +193,12 @@ export class RecordLifecycle {
 
   /** Applies the configured action to a stored command of a retired type. */
   private async retire(command: Command): Promise<void> {
-    const action = this.retiredTypes.actionFor(command.type, () =>
-      hasLaneFollowers(command, this.queue.list(), this.order, (entry) =>
-        this.canHandle(entry),
-      ),
+    const action = this.retiredTypes.actionFor(
+      command.type,
+      () =>
+        hasLaneFollowers(command, this.queue.list(), this.order, (entry) =>
+          this.canHandle(entry),
+        ) || hasDependents(command, this.queue.list()),
     );
     if (action === 'discard') {
       await this.queue.remove(command.id);

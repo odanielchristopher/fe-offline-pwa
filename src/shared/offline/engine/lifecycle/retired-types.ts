@@ -28,8 +28,8 @@ export class RetiredTypes {
    * not retired.
    *
    * @remarks
-   * A discard becomes a failure when later commands share the lane, so they
-   * do not run without the command that came before them.
+   * A discard becomes a failure when later commands share the lane or depend
+   * on it, so they do not run without the command that came before them.
    */
   actionFor(
     type: string,

@@ -59,7 +59,7 @@ export function CommandDetail({
       >
         <div className={`oq:font-semibold ${state.tone.text}`}>{headline}</div>
         <p className="oq:mt-1 oq:text-[#D3D8E1]">{text}</p>
-        {eligibility.state === 'queued' && (
+        {'blockerId' in eligibility && (
           <button
             type="button"
             onClick={() => onSelect(eligibility.blockerId)}

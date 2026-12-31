@@ -14,12 +14,13 @@ export type WaitingReason = 'missing-type' | 'newer-version';
  * The current scheduling gate for a command.
  *
  * @remarks
- * `waiting-for-lane` and `waiting-for-migration` are brief: a definition was
- * just declared and the engine is still assigning the lane or rewriting the
- * stored type or payload.
+ * `waiting-for-dependency` points to the oldest command it waits for, which may
+ * have failed. `waiting-for-lane` and `waiting-for-migration` are brief: a
+ * definition was just declared and the engine is still assigning the lane and
+ * the dependencies, or rewriting the stored type or payload.
  */
 export type CommandEligibility =
-  | { state: 'queued'; blockerId: string }
+  | { state: 'queued' | 'waiting-for-dependency'; blockerId: string }
   | { state: 'backoff'; nextAttemptAt: number }
   | { state: 'waiting-for-handler'; reason: WaitingReason }
   | {

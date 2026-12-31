@@ -44,60 +44,62 @@ Código novo segue a [ADR-0001](./docs/adr/0001-fila-propria-de-comandos.md) e a
 
 ## Mapa do código
 
-| Arquivo                                | Responsabilidade                                                      |
-| -------------------------------------- | --------------------------------------------------------------------- |
-| `index.ts`                             | Entrada pública do motor, armazenamento e adaptadores                 |
-| `devtools/index.ts`                    | Entrada optativa: `OfflineInspector`, `SyncPause`, histórico e avisos |
-| `devtools/offline-inspector.ts`        | Fachada do inspetor sobre o motor, o histórico e os avisos            |
-| `devtools/inspection-history.ts`       | Histórico limitado, alimentado pelos eventos emitidos                 |
-| `devtools/warning-evaluator.ts`        | Avisos derivados da inspeção, sem regras de envio próprias            |
-| `devtools/react/`                      | Painel React com Tailwind isolado (`oq:`), ver ADR-0008               |
-| `devtools/react/presentation/`         | Tons, estados, eventos, formatos e textos do painel, um por arquivo   |
-| `devtools/react/shell/`                | Casca: gatilho, abas, relógio e o controller da seleção               |
-| `devtools/react/lanes/`                | Faixas: regras puras, controller, lista e cartão com a trilha         |
-| `devtools/react/detail/`               | Detalhe do comando: campos, payload, ações e seus controllers         |
-| `devtools/react/queue/`                | Aba Fila: alternância, lista de comandos, filtros e controllers       |
-| `devtools/react/storage/`              | Aba Armazenamento: leitura, comparação com a fila e tabela            |
-| `devtools/react/common/`               | Peças usadas por mais de uma visão, como `Empty`                      |
-| `shared/`                              | **Núcleo:** `ListenerSet`, `SerialOperations`, timers, UUID e globais |
-| `connectivity/`                        | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma         |
-| `storage/`                             | Porta de registros JSON e adaptadores Memory, Web Storage e IndexedDB |
-| `commands/command-queue.ts`            | Fachada da fila: grava pelo store e só então publica o estado         |
-| `commands/queue-state.ts`              | Snapshot imutável, envios em curso, espera por handler e ouvintes     |
-| `commands/command-store.ts`            | Leitura e gravação de uma coleção do `OfflineStorage`                 |
-| `commands/command-records.ts`          | Funções puras que montam, corrigem e regravam o registro              |
-| `commands/command-subject.ts`          | Funções puras: assunto e faixa de um comando, e filtro por assunto    |
-| `engine/offline-engine.ts`             | Fachada: monta as peças e expõe a API pública do motor                |
-| `engine/command-writer.ts`             | `enqueue` e `send`: grava o comando e dispara o sync                  |
-| `engine/command-editor.ts`             | `edit`: troca o conteúdo de um comando que ainda está na fila         |
-| `engine/command-compactor.ts`          | `compact`: junta uma escrita nova a um comando que espera o envio     |
-| `engine/pending-callers.ts`            | Quem chamou `send()` e espera o resultado, por ID                     |
-| `engine/errors.ts`                     | Erros entregues aos chamadores ou gravados no comando                 |
-| `engine/lifecycle/`                    | Preparo, migração, tipos aposentados e validade do registro           |
-| `engine/lifecycle/record-lifecycle.ts` | Prepara os comandos carregados e recusa reenvios                      |
-| `engine/lifecycle/command-upgrader.ts` | Leva o comando gravado ao nome, versão e faixa declarados             |
-| `engine/lifecycle/expiry-evaluator.ts` | Decide quais comandos venceram e se saem ou falham                    |
-| `engine/owner/`                        | Dono atual, coleção por dono, troca e limpeza                         |
-| `engine/sync/`                         | Uma passagem de envio e as peças que ela usa                          |
-| `engine/sync/sync-engine.ts`           | Orquestra uma passagem: selecionar, despachar, liquidar               |
-| `engine/sync/sync-outcomes.ts`         | Resultados da passagem viram chamadores liquidados e eventos          |
-| `engine/sync/sync-types.ts`            | Opções, snapshot e callbacks públicos da sincronização                |
-| `engine/sync/sync-readiness.ts`        | Gate de envio e snapshot de prontidão, publicado só quando muda       |
-| `engine/sync/command-settler.ts`       | Aplica o resultado: remove, agenda reenvio ou guarda a falha          |
-| `engine/sync/eligibility-evaluator.ts` | Elegibilidade de cada comando, para envio e para inspeção             |
-| `engine/sync/sync-scheduler.ts`        | Gatilhos: fila, conexão, pausa, intervalo e fim do backoff            |
-| `engine/sync/transport-dispatcher.ts`  | Chama o transporte e exige um resultado por ID                        |
-| `engine/sync/retry-policy.ts`          | Classifica erros e decide entre backoff e falha terminal              |
-| `integrations/tanstack-query/`         | Ponte com o `onlineManager` e adaptador de mutations por comando      |
-| `integrations/react/`                  | Hook `useCommands`                                                    |
-| `core/offline-query-client.ts`         | Fachada: `QueryClient`, políticas, sync, descarte e `onSuccess`       |
-| `core/offline-mutation-registry.ts`    | Liga `mutationKey` à `mutationFn` antes da restauração                |
-| `ports/offline-persister.ts`           | Porta de persistência (estende o `Persister` do TanStack + `flush`)   |
-| `adapters/indexed-db-persister.ts`     | Adaptador IndexedDB: snapshot único, throttle, fila de transações     |
-| `react/use-offline-status.ts`          | Hook headless de conectividade, restauração e contagem da fila        |
-| `react/use-queued-mutations.ts`        | Seletores reativos de mutations na fila                               |
-| `types.ts`                             | Tipos públicos, incluindo `OfflineQueryMeta` e `OfflineMutationMeta`  |
-| `tests/`                               | Testes unitários, espelhando `adapters`, `core` e `react`             |
+| Arquivo                                 | Responsabilidade                                                      |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| `index.ts`                              | Entrada pública do motor, armazenamento e adaptadores                 |
+| `devtools/index.ts`                     | Entrada optativa: `OfflineInspector`, `SyncPause`, histórico e avisos |
+| `devtools/offline-inspector.ts`         | Fachada do inspetor sobre o motor, o histórico e os avisos            |
+| `devtools/inspection-history.ts`        | Histórico limitado, alimentado pelos eventos emitidos                 |
+| `devtools/warning-evaluator.ts`         | Avisos derivados da inspeção, sem regras de envio próprias            |
+| `devtools/react/`                       | Painel React com Tailwind isolado (`oq:`), ver ADR-0008               |
+| `devtools/react/presentation/`          | Tons, estados, eventos, formatos e textos do painel, um por arquivo   |
+| `devtools/react/shell/`                 | Casca: gatilho, abas, relógio e o controller da seleção               |
+| `devtools/react/lanes/`                 | Faixas: regras puras, controller, lista e cartão com a trilha         |
+| `devtools/react/detail/`                | Detalhe do comando: campos, payload, ações e seus controllers         |
+| `devtools/react/queue/`                 | Aba Fila: alternância, lista de comandos, filtros e controllers       |
+| `devtools/react/storage/`               | Aba Armazenamento: leitura, comparação com a fila e tabela            |
+| `devtools/react/common/`                | Peças usadas por mais de uma visão, como `Empty`                      |
+| `shared/`                               | **Núcleo:** `ListenerSet`, `SerialOperations`, timers, UUID e globais |
+| `connectivity/`                         | **Núcleo:** `ConnectivityMonitor` e adaptadores de plataforma         |
+| `storage/`                              | Porta de registros JSON e adaptadores Memory, Web Storage e IndexedDB |
+| `commands/command-queue.ts`             | Fachada da fila: grava pelo store e só então publica o estado         |
+| `commands/queue-state.ts`               | Snapshot imutável, envios em curso, espera por handler e ouvintes     |
+| `commands/command-store.ts`             | Leitura e gravação de uma coleção do `OfflineStorage`                 |
+| `commands/command-records.ts`           | Funções puras que montam, corrigem e regravam o registro              |
+| `commands/command-subject.ts`           | Funções puras: assunto e faixa de um comando, e filtro por assunto    |
+| `commands/command-dependencies.ts`      | Funções puras: de que registros um comando depende e quem o segura    |
+| `engine/offline-engine.ts`              | Fachada: monta as peças e expõe a API pública do motor                |
+| `engine/command-writer.ts`              | `enqueue` e `send`: grava o comando e dispara o sync                  |
+| `engine/command-editor.ts`              | `edit`: troca o conteúdo de um comando que ainda está na fila         |
+| `engine/command-compactor.ts`           | `compact`: junta uma escrita nova a um comando que espera o envio     |
+| `engine/pending-callers.ts`             | Quem chamou `send()` e espera o resultado, por ID                     |
+| `engine/errors.ts`                      | Erros entregues aos chamadores ou gravados no comando                 |
+| `engine/lifecycle/`                     | Preparo, migração, tipos aposentados e validade do registro           |
+| `engine/lifecycle/record-lifecycle.ts`  | Prepara os comandos carregados e recusa reenvios                      |
+| `engine/lifecycle/command-upgrader.ts`  | Leva o comando gravado ao nome, versão e faixa declarados             |
+| `engine/lifecycle/expiry-evaluator.ts`  | Decide quais comandos venceram e se saem ou falham                    |
+| `engine/lifecycle/dependent-tracker.ts` | Diz se um comando que vence ainda faz falta a outro da fila           |
+| `engine/owner/`                         | Dono atual, coleção por dono, troca e limpeza                         |
+| `engine/sync/`                          | Uma passagem de envio e as peças que ela usa                          |
+| `engine/sync/sync-engine.ts`            | Orquestra uma passagem: selecionar, despachar, liquidar               |
+| `engine/sync/sync-outcomes.ts`          | Resultados da passagem viram chamadores liquidados e eventos          |
+| `engine/sync/sync-types.ts`             | Opções, snapshot e callbacks públicos da sincronização                |
+| `engine/sync/sync-readiness.ts`         | Gate de envio e snapshot de prontidão, publicado só quando muda       |
+| `engine/sync/command-settler.ts`        | Aplica o resultado: remove, agenda reenvio ou guarda a falha          |
+| `engine/sync/eligibility-evaluator.ts`  | Elegibilidade de cada comando, para envio e para inspeção             |
+| `engine/sync/sync-scheduler.ts`         | Gatilhos: fila, conexão, pausa, intervalo e fim do backoff            |
+| `engine/sync/transport-dispatcher.ts`   | Chama o transporte e exige um resultado por ID                        |
+| `engine/sync/retry-policy.ts`           | Classifica erros e decide entre backoff e falha terminal              |
+| `integrations/tanstack-query/`          | Ponte com o `onlineManager` e adaptador de mutations por comando      |
+| `integrations/react/`                   | Hook `useCommands`                                                    |
+| `core/offline-query-client.ts`          | Fachada: `QueryClient`, políticas, sync, descarte e `onSuccess`       |
+| `core/offline-mutation-registry.ts`     | Liga `mutationKey` à `mutationFn` antes da restauração                |
+| `ports/offline-persister.ts`            | Porta de persistência (estende o `Persister` do TanStack + `flush`)   |
+| `adapters/indexed-db-persister.ts`      | Adaptador IndexedDB: snapshot único, throttle, fila de transações     |
+| `react/use-offline-status.ts`           | Hook headless de conectividade, restauração e contagem da fila        |
+| `react/use-queued-mutations.ts`         | Seletores reativos de mutations na fila                               |
+| `types.ts`                              | Tipos públicos, incluindo `OfflineQueryMeta` e `OfflineMutationMeta`  |
+| `tests/`                                | Testes unitários, espelhando `adapters`, `core` e `react`             |
 
 ## Invariantes
 

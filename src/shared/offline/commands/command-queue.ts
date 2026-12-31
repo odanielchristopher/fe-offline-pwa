@@ -12,6 +12,7 @@ import type {
   CommandPatch,
   QueueSnapshot,
 } from './command';
+import type { DependencySelector } from './command-dependencies';
 import {
   applyPatch,
   createCommand,
@@ -40,10 +41,12 @@ export type StoredCommands = Readonly<{
   commands: readonly Command[];
 }>;
 
-/** Format, subject and lane of a new command. */
+/** Format, subject, lane and dependencies of a new command. */
 export type EnqueueOptions<P> = AddressSelectors<P> & {
   /** Payload format version. Defaults to 1. */
   version?: number;
+  /** The records the command depends on. */
+  dependsOn?: DependencySelector<P>;
 };
 
 /**
@@ -129,6 +132,7 @@ export class CommandQueue {
         version: options.version,
         subject: options.subject,
         lane: options.lane,
+        dependsOn: options.dependsOn,
       });
       await this.store.set(command);
       this.nextSequence += 1;
@@ -191,13 +195,17 @@ export class CommandQueue {
   }
 
   /**
-   * Persists the subject and lane a stored command still lacks, because it was
-   * created before its type declared them. Existing ones are kept. @internal
+   * Persists the subject, lane and dependencies a stored command still lacks,
+   * because it was created before its type declared them. Existing ones are
+   * kept. @internal
    */
-  assignAddress(id: string, address: CommandAddress): Promise<void> {
+  assignMissing(
+    id: string,
+    fields: CommandAddress & Pick<Command, 'dependsOn'>,
+  ): Promise<void> {
     return this.run(async () => {
       const current = this.get(id);
-      if (current) await this.save({ ...address, ...current });
+      if (current) await this.save({ ...fields, ...current });
     });
   }
 

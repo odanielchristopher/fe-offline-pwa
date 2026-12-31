@@ -1,4 +1,9 @@
 import type { Command, QueueSnapshot } from '../../commands/command';
+import {
+  findBlocker,
+  firstBySubject,
+  type FirstBySubject,
+} from '../../commands/command-dependencies';
 import { declaresLane, type CommandRegistry } from '../command-registry';
 import type {
   CommandEligibility,
@@ -39,7 +44,8 @@ export type EligibilityInput = Readonly<{
  * @remarks
  * Pure: it reads the queue snapshot, the registry and the gate it is given and
  * never schedules or changes anything. Each lane sends only its head; global
- * FIFO is a single lane.
+ * FIFO is a single lane, whose order already sends a command after the ones it
+ * depends on.
  */
 export class EligibilityEvaluator {
   private readonly registry: CommandRegistry;
@@ -69,6 +75,12 @@ export class EligibilityEvaluator {
     const lanes = new Map<string | null, { headId: string; ids: string[] }>();
     const useLanes = this.order === 'lanes';
     let nextAttemptAt: number | null = null;
+    // Built only when some head has dependencies.
+    let first: FirstBySubject | undefined;
+    const blockerOf = (command: Command) =>
+      useLanes && command.dependsOn?.subjects.length
+        ? findBlocker(command, (first ??= firstBySubject(queue.commands)))
+        : undefined;
 
     for (const command of queue.commands) {
       const lane = useLanes ? (command.lane ?? null) : null;
@@ -82,6 +94,7 @@ export class EligibilityEvaluator {
 
       const definition = this.registry.resolve(command.type);
       let eligibility: CommandEligibility;
+      let blocker: Command | undefined;
       if (queue.sendingIds.includes(command.id)) {
         eligibility = { state: 'sending' };
       } else if (command.status === 'failed') {
@@ -99,10 +112,15 @@ export class EligibilityEvaluator {
         eligibility = { state: 'waiting-for-migration' };
       } else if (
         useLanes &&
-        declaresLane(definition) &&
-        command.lane === undefined
+        ((declaresLane(definition) && command.lane === undefined) ||
+          (definition.dependsOn && !command.dependsOn))
       ) {
         eligibility = { state: 'waiting-for-lane' };
+      } else if ((blocker = blockerOf(command))) {
+        eligibility = {
+          state: 'waiting-for-dependency',
+          blockerId: blocker.id,
+        };
       } else if (gate) {
         eligibility = gate;
       } else if (

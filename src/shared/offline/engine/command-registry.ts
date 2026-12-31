@@ -1,4 +1,5 @@
 import type { CommandSubject } from '../commands/command';
+import type { DependencySelector } from '../commands/command-dependencies';
 import type { AddressSelectors } from '../commands/command-subject';
 import { positiveInteger } from '../shared/positive-integer';
 
@@ -49,6 +50,14 @@ export type CommandDefinition<P = unknown, R = unknown> = {
   /** The lane of a command, when its order does not follow the subject. */
   lane?: (payload: P, context: CommandContext) => string;
   /**
+   * The records a command refers to. With `sync.order: 'lanes'`, it waits for
+   * the writes about them that were queued when its content was written.
+   */
+  dependsOn?: (
+    payload: P,
+    context: CommandContext,
+  ) => readonly CommandSubject[];
+  /**
    * Joins repeated writes about a subject while they wait. Needs `subject`.
    * Without it, every command is kept.
    */
@@ -66,6 +75,15 @@ export function addressSelectors({
       subject && ((payload, commandId) => subject(payload, { commandId })),
     lane: lane && ((payload, commandId) => lane(payload, { commandId })),
   };
+}
+
+/** The definition's dependency selector, by command ID. */
+export function dependencySelector({
+  dependsOn,
+}: Pick<CommandDefinition, 'dependsOn'>): DependencySelector | undefined {
+  return (
+    dependsOn && ((payload, commandId) => dependsOn(payload, { commandId }))
+  );
 }
 
 /** Whether commands of this type leave the default lane. */

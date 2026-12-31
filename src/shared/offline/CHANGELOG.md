@@ -13,6 +13,11 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   [ADR-0016](./docs/adr/0016-dependencias-e-ids-temporarios.md)):
   `engine.on(type, listener)`, com os campos do evento inferidos. O tipo
   `EngineEventOf` é exportado.
+- Dependências entre registros (Fase 7): `dependsOn` em `engine.define` e em
+  `offline` do adaptador TanStack. Por faixas, o comando espera as escritas
+  anteriores dos registros que cita, e a inspeção mostra `waiting-for-dependency`
+  com o comando que o segura. Um comando vencido ou aposentado de que outro
+  depende vira falha em vez de ser descartado.
 - `engine.edit` recupera um comando vencido ou uma falha que passou da validade
   (Fase 7). `retry` continua recusando os dois.
 - Assunto do comando (Fase 6,

@@ -17,6 +17,8 @@ export function reason(entry: Entry, now: number): string {
       return `${label} · ${command.lastError?.kind ?? 'erro'} · requer ação`;
     case 'queued':
       return `${label} · atrás de #${entry.blockerSequence}`;
+    case 'waiting-for-dependency':
+      return `${label} · depende de #${entry.blockerSequence}`;
     case 'backoff':
       return `${label} · nova tentativa ${until(eligibility.nextAttemptAt, now)}`;
     case 'sending':
@@ -60,6 +62,8 @@ export function laneSummary(
       return `#${sequence} aguarda a faixa${tail}`;
     case 'waiting-for-migration':
       return `#${sequence} aguarda a migração${tail}`;
+    case 'waiting-for-dependency':
+      return `#${sequence} depende de #${head.blockerSequence}${tail}`;
     case 'backoff':
       return `Nova tentativa de #${sequence} ${until(head.eligibility.nextAttemptAt, now)}${tail}`;
     case 'sending':

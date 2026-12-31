@@ -29,6 +29,11 @@ export function explain(
         'Aguardando o comando à frente',
         `${where} envia em ordem FIFO. Este comando só sai depois que #${entry.blockerSequence} terminar com sucesso ou for descartado.`,
       ];
+    case 'waiting-for-dependency':
+      return [
+        'Aguardando outro registro',
+        `Este comando depende de um registro com escritas na fila. Ele sai depois que #${entry.blockerSequence} e as outras escritas anteriores desse registro forem enviadas ou descartadas.`,
+      ];
     case 'backoff':
       return [
         'Esperando a próxima tentativa',
@@ -52,7 +57,7 @@ export function explain(
     case 'waiting-for-lane':
       return [
         'Aguardando a faixa',
-        'A definição declara uma faixa, mas ela ainda não foi atribuída a este comando gravado antes do registro.',
+        'A definição declara uma faixa ou dependências, que ainda não foram atribuídas a este comando gravado antes do registro.',
       ];
     case 'waiting-for-migration':
       return [

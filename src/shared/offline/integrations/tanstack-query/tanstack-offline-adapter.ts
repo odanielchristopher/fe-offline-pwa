@@ -65,6 +65,8 @@ export type OfflineMutationOptions<
     /** The entity a command changes. Its lane, unless `lane` is declared. */
     subject?: CommandDefinition<TVariables>['subject'];
     lane?: CommandDefinition<TVariables>['lane'];
+    /** The records a command refers to, whose queued writes go first. */
+    dependsOn?: CommandDefinition<TVariables>['dependsOn'];
     /** Joins repeated writes about a subject while they wait. */
     compact?: CommandDefinition<TVariables>['compact'];
     /** Current payload format. Defaults to 1. */
@@ -197,6 +199,7 @@ export class TanStackOfflineAdapter<C extends OfflineConfirmation = 'server'> {
         meta: native.meta,
         subject: offline?.subject,
         lane: offline?.lane,
+        dependsOn: offline?.dependsOn,
         compact: offline?.compact,
         version: offline?.version,
         migrate: offline?.migrate,

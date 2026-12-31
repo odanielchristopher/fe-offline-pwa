@@ -395,6 +395,21 @@ describe('TanStackOfflineAdapter', () => {
     });
   });
 
+  it('passes the dependencies to the command', async () => {
+    const { adapter, engine } = setup();
+    adapter.mutationOptions({
+      mutationKey: ['visits', 'create'],
+      mutationFn: async (payload: { siteId: string }) => payload,
+      offline: {
+        dependsOn: ({ siteId }) => [{ entity: 'site', id: siteId }],
+      },
+    });
+    const { dependsOn } = await engine.enqueue('visits.create', {
+      siteId: '7',
+    });
+    expect(dependsOn?.subjects).toEqual([{ entity: 'site', id: '7' }]);
+  });
+
   it('compacts the writes of a mutation that declares it', async () => {
     const { adapter, engine } = setup();
     adapter.mutationOptions({

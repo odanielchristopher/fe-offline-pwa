@@ -25,7 +25,7 @@ const entry = (
   lane: 'a',
   hasHandler: state !== 'waiting-for-handler',
   eligibility:
-    state === 'queued'
+    state === 'queued' || state === 'waiting-for-dependency'
       ? { state, blockerId: 'head' }
       : state === 'backoff'
         ? { state, nextAttemptAt: 1 }

@@ -3,7 +3,11 @@ import type { CommandQueue } from '../commands/command-queue';
 import { decodePayload, encodePayload } from '../commands/command-records';
 
 import type { CommandCompactor } from './command-compactor';
-import { addressSelectors, type CommandRegistry } from './command-registry';
+import {
+  addressSelectors,
+  dependencySelector,
+  type CommandRegistry,
+} from './command-registry';
 import type { EngineEvent } from './engine-events';
 import { definitionVersion } from './lifecycle/command-migrator';
 import type { OwnerTransitions } from './owner/owner-transitions';
@@ -98,7 +102,12 @@ export class CommandWriter {
         compacted ??
         (await this.queue.enqueue(type, content, {
           version: definition ? definitionVersion(definition) : 1,
-          ...(definition ? addressSelectors(definition) : {}),
+          ...(definition
+            ? {
+                ...addressSelectors(definition),
+                dependsOn: dependencySelector(definition),
+              }
+            : {}),
         }));
       // Dispatch and discard wait for this operation, including waiter registration.
       onPersisted?.(command);

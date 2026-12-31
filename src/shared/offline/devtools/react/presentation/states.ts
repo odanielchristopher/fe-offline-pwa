@@ -46,6 +46,12 @@ export const STATES: Record<
     icon: 'sending',
     tone: TONES.sending,
   },
+  'waiting-for-dependency': {
+    label: 'Aguardando dependência',
+    short: 'Dependência',
+    icon: 'queued',
+    tone: TONES.queued,
+  },
   offline: {
     label: 'Sem conexão',
     short: 'Sem conexão',
@@ -86,6 +92,7 @@ export const SEVERITY: readonly State[] = [
   'waiting-for-migration',
   'backoff',
   'sending',
+  'waiting-for-dependency',
   'offline',
   'paused',
   'inactive',

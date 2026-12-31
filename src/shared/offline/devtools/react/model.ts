@@ -34,7 +34,7 @@ export function buildModel(inspection: EngineInspection): PanelModel {
     label: laneLabel(inspected.lane, inspection.order),
     isHead: heads.has(inspected.command.id),
     blockerSequence:
-      inspected.eligibility.state === 'queued'
+      'blockerId' in inspected.eligibility
         ? sequences.get(inspected.eligibility.blockerId)
         : undefined,
   }));

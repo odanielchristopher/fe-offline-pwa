@@ -52,7 +52,10 @@ exclusão falhe, o conteúdo antigo não volta à fila.
 
 Cada peça do `SyncEngine` tem uma responsabilidade. `EligibilityEvaluator` é
 puro e decide a elegibilidade de cada comando, tanto para enviar quanto para
-a inspeção, então as duas nunca divergem. `SyncScheduler` assina fila,
+a inspeção, então as duas nunca divergem. Por faixas, uma cabeça com `dependsOn`
+só sai quando `findBlocker`, em `command-dependencies.ts`, não acha escritas
+anteriores dos registros que ela cita. O índice por assunto é montado no máximo
+uma vez por avaliação, então o custo segue linear no tamanho da fila. `SyncScheduler` assina fila,
 conectividade e pausa e acorda o motor no fim do backoff. `TransportDispatcher`
 chama o transporte e exige um resultado por ID. `RetryPolicy` classifica o
 erro e decide entre nova tentativa e falha terminal. `CommandSettler` aplica

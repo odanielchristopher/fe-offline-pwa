@@ -55,11 +55,12 @@ de ID usa `crypto.randomUUID()` e, sem ele, um UUID v4 de
 pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
 [idempotência no servidor](./IDEMPOTENCY.md).
 
-- `define({ type, execute, subject?, lane?, compact?, version?, migrate?, replaces?, expiry? })`
+- `define({ type, execute, subject?, lane?, dependsOn?, compact?, version?, migrate?, replaces?, expiry? })`
   registra uma definição por tipo. `execute(payload, { commandId })` recebe a identidade
   persistida. `subject(payload, { commandId })` diz qual entidade
   o comando altera (ver [Assunto](#assunto)). `lane(payload, { commandId })`
-  seleciona a faixa como texto. `compact` está em [Compactação](#compactação).
+  seleciona a faixa como texto. `dependsOn` está em
+  [Dependências](#dependências) e `compact`, em [Compactação](#compactação).
   `version`, `migrate` e `replaces` estão em
   [Versão do payload](#versão-do-payload-e-migração) e
   [Tipos renomeados e aposentados](#tipos-renomeados-e-aposentados).
@@ -165,6 +166,40 @@ const { discarded, sending } = await engine.discardSubject({
   fila.
 - O descarte vai do último para o primeiro e emite um `discarded` por comando.
   Quem aguardava recebe `CommandDiscardedError`.
+
+#### Dependências
+
+Um comando pode citar outro registro que ainda tem escritas na fila, como uma
+vistoria aberta num local cadastrado sem conexão. O tipo declara esses registros:
+
+```ts
+engine.define({
+  type: 'inspections.create',
+  subject: ({ uid }) => ({ entity: 'inspection', id: uid }),
+  dependsOn: ({ siteId }) => [{ entity: 'site', id: siteId }],
+  execute: createInspection,
+});
+```
+
+- No modo por faixas, o comando espera as escritas daqueles registros que já
+  estavam na fila quando o seu conteúdo foi gravado. As feitas depois não o
+  seguram.
+- Uma escrita com falha continua na fila, e o comando continua esperando até ela
+  ser reenviada, editada ou descartada.
+- No FIFO global, a ordem da fila já garante a dependência, e nada muda.
+- A função devolve uma lista de assuntos, vazia quando não há dependência. Com
+  outro valor, `enqueue` rejeita e nada é gravado.
+- O próprio assunto é ignorado, porque a sua ordem é a da faixa.
+- Só contam as escritas de tipos que declaram `subject`.
+- O comando grava os registros em `dependsOn.subjects` e a última sequência que o
+  segura em `dependsOn.upTo`. Comandos gravados antes da declaração os recebem
+  quando o tipo é declarado.
+- `engine.inspect()` mostra `waiting-for-dependency`, com o comando mais antigo
+  que o segura em `blockerId`.
+- Um comando vencido ou de tipo aposentado de que outro depende vira falha, mesmo
+  com a ação `discard`.
+
+As decisões estão na [ADR-0016](./adr/0016-dependencias-e-ids-temporarios.md).
 
 #### Edição
 
@@ -347,7 +382,7 @@ engine.define({
   do próximo vencimento. Um comando em envio não vence durante o envio, e um
   comando que já falhou por outro motivo não vence.
 - `discard` remove o comando vencido só quando ele é o último da sua faixa (no
-  FIFO global, da fila). Com comandos depois dele, ele vira falha terminal com
+  FIFO global, da fila) e nenhum outro depende dele. Senão, ele vira falha terminal com
   `lastError.kind` igual a `expired`, qualquer que seja a ação, e a faixa
   espera uma edição ou o descarte.
 - O evento é `expired`, com a ação aplicada. Quem aguarda o resultado recebe
@@ -480,7 +515,7 @@ O tipo do comando usa os segmentos da chave unidos por pontos. Use
 `offline.type` para chaves com objetos, arrays ou colisões de nome. O registro
 usa a função declarada, com o `queryClient`, o `meta`, a chave e
 `commandId` no contexto. `offline.subject` registra o assunto e `offline.lane`,
-o seletor de faixa.
+o seletor de faixa. `offline.dependsOn` declara as [dependências](#dependências).
 `offline.version`, `offline.migrate`, `offline.replaces` e `offline.expiry`
 declaram a versão do payload, as migrações, os nomes anteriores e a validade,
 como em `engine.define`.
@@ -514,8 +549,10 @@ snapshot. Com seletor, devolve o valor calculado a partir dele.
   faixa efetiva, a presença do handler e a decisão de elegibilidade.
   Com a opção `owner`, `owner` traz o dono atual ou `null`.
   `waiting-for-handler` traz `reason` (`missing-type` ou `newer-version`).
+  `waiting-for-dependency` traz em `blockerId` o comando que o segura.
   `waiting-for-lane` e `waiting-for-migration` são breves: o tipo acabou de
-  ser declarado e o motor ainda atribui a faixa ou regrava o payload.
+  ser declarado e o motor ainda atribui a faixa e as dependências ou regrava o
+  payload.
   `lane: null` significa fila global em FIFO ou a faixa padrão em modo por
   faixas. `queued` fornece o ID da cabeça e `backoff` fornece o prazo.
   `lanes` resume cada faixa como `{ lane, headId, commandIds, state }`, em

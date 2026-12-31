@@ -31,7 +31,7 @@ export function selectAddress<P>(
   const subject =
     selectors.subject && checkSubject(selectors.subject(payload, id));
   const lane =
-    selectors.lane?.(payload, id) ?? (subject && subjectLane(subject));
+    selectors.lane?.(payload, id) ?? (subject && subjectKey(subject));
   return {
     ...(subject === undefined ? {} : { subject }),
     ...(lane === undefined ? {} : { lane }),
@@ -64,8 +64,11 @@ export function sameAddress(
   );
 }
 
-/** The lane of a subject. Encoded, so different subjects never share one. */
-function subjectLane({ entity, id }: CommandSubject): string {
+/**
+ * Text that identifies a subject, also used as its lane. Encoded, so different
+ * subjects never share one.
+ */
+export function subjectKey({ entity, id }: CommandSubject): string {
   return `${encodeURIComponent(entity)}:${encodeURIComponent(id)}`;
 }
 

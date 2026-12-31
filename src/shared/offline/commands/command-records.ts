@@ -2,6 +2,10 @@ import { serializeRecord } from '../storage/offline-storage';
 
 import type { Command, CommandPatch } from './command';
 import {
+  selectDependencies,
+  type DependencySelector,
+} from './command-dependencies';
+import {
   selectAddress,
   type AddressSelectors,
   type CommandAddress,
@@ -15,6 +19,8 @@ export type NewCommandFields<P> = AddressSelectors<P> &
     createdAt: number;
     /** Payload format version. Defaults to 1. */
     version?: number;
+    /** The records the command depends on. */
+    dependsOn?: DependencySelector<P>;
   }>;
 
 /** Format and payload that replace a stored command's own. */
@@ -47,11 +53,20 @@ export function createCommand<P>(
   fields: NewCommandFields<P>,
 ): Command<P> {
   const payload = decodePayload<P>(encodedPayload);
+  const address = selectAddress(payload, fields.id, fields);
+  const dependsOn =
+    fields.dependsOn &&
+    selectDependencies(
+      payload,
+      { id: fields.id, subject: address.subject, upTo: fields.sequence - 1 },
+      fields.dependsOn,
+    );
   return {
     id: fields.id,
     type,
     payload,
-    ...selectAddress(payload, fields.id, fields),
+    ...address,
+    ...(dependsOn ? { dependsOn } : {}),
     status: 'pending',
     attempts: 0,
     createdAt: fields.createdAt,

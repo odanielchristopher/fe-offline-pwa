@@ -8,6 +8,7 @@ type State = CommandEligibility['state'];
 function eligibility(state: State): CommandEligibility {
   switch (state) {
     case 'queued':
+    case 'waiting-for-dependency':
       return { state, blockerId: 'head' };
     case 'backoff':
       return { state, nextAttemptAt: 30_000 };
@@ -41,7 +42,8 @@ export function entry(
     eligibility: eligibility(state),
     label: lane ?? 'Faixa padrão',
     isHead: state !== 'queued',
-    blockerSequence: state === 'queued' ? 1 : undefined,
+    blockerSequence:
+      state === 'queued' || state === 'waiting-for-dependency' ? 1 : undefined,
   };
 }
 
