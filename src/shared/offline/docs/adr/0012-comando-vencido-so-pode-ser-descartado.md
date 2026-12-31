@@ -7,6 +7,8 @@
   restante da ADR-0010 continua valendo.
 - **Complementada por:** [ADR-0013](./0013-falha-fora-da-validade-nao-reenvia.md),
   que impede o reenvio de uma falha cuja idade já passou da validade.
+- **Alterada por:** [ADR-0016](./0016-dependencias-e-ids-temporarios.md),
+  que permite editar um comando vencido.
 
 ## Contexto
 

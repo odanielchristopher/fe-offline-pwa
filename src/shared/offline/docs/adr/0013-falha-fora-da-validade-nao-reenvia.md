@@ -4,6 +4,8 @@
 - **Data:** 2026-12-23
 - **Complementa:** a [ADR-0012](./0012-comando-vencido-so-pode-ser-descartado.md),
   que continua valendo.
+- **Alterada por:** [ADR-0016](./0016-dependencias-e-ids-temporarios.md),
+  que permite editar uma falha fora da validade.
 
 ## Contexto
 

@@ -193,11 +193,24 @@ Decisões na [ADR-0015](./adr/0015-assunto-edicao-e-compactacao.md).
 - Vistorias junta as respostas do mesmo item e permite corrigir o local antes do
   primeiro envio. O DevTools mostra o assunto e registra edições e compactações.
 
-### Fase 7 — Dependências e IDs temporários ⏳
+### Fase 7 — Dependências e IDs temporários 🔄
 
-- Comandos declaram de quais outros dependem, apoiados no assunto;
-- `IdMapper` troca IDs temporários pelos do servidor nos comandos seguintes;
-- dispensável, em boa parte, se a API aceitar IDs gerados no cliente.
+**Problema:** por faixas, um comando pode sair antes do registro que ele cita, e
+um registro criado sem conexão ainda não tem o ID do servidor.
+
+Decisões na [ADR-0016](./adr/0016-dependencias-e-ids-temporarios.md).
+
+- O tipo declara de quais registros o comando depende, e ele espera as escritas
+  pendentes deles;
+- o tipo declara onde a resposta traz o ID do servidor. O motor guarda a
+  correspondência, e o handler converte os IDs no envio, sem reescrever a fila;
+- o ID temporário e o do servidor contam como o mesmo registro na ordem, na
+  consulta e no descarte;
+- descartar a criação deixa os dependentes como falha, à espera de uma decisão;
+- editar recupera um comando vencido;
+- a aplicação acompanha um tipo de evento com `engine.on`;
+- Vistorias cadastra um local sem conexão e abre uma vistoria nele;
+- a troca de IDs é dispensável se a API aceitar IDs gerados no cliente.
 
 ### Fase 8 — Leitura e projeções otimistas ⏳
 
