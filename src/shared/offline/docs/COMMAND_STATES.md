@@ -37,9 +37,9 @@ posição.
 
 Com validade configurada, um comando pendente que passa da idade máxima é
 removido, se for o último da sua faixa, ou vai para `failed` com o tipo de
-falha `expired`. Um comando vencido só sai por descarte. Uma falha de outro
-tipo não vence, mas, depois que a idade passa da validade, também só sai por
-descarte: `retry(id)` rejeita.
+falha `expired`. Uma falha de outro tipo não vence, mas a idade dela também pode
+passar da validade. Nos dois casos `retry(id)` rejeita: o comando sai por
+descarte ou volta a `pending` com `edit(id, payload)`, que renova a validade.
 
 Com a opção `owner`, a fila só carrega a coleção do dono atual. Os comandos de
 outro dono ficam gravados e não aparecem em nenhum estado até ele voltar. Sem

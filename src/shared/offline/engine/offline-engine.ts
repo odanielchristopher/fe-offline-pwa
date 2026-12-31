@@ -263,7 +263,8 @@ export class OfflineEngine {
   /**
    * Whether `retry(id)` accepts the command: it failed, its type is not
    * retired, and it neither expired nor outlived its validity while failed
-   * (ADR-0012, ADR-0013). Those can only be discarded.
+   * (ADR-0012, ADR-0013). Those can only be edited or discarded, and a
+   * retired one only discarded.
    */
   canRetry(id: string): boolean {
     const command = this.queue.get(id);
@@ -284,9 +285,7 @@ export class OfflineEngine {
       if (failed?.status !== 'failed') return;
       const refusal = this.lifecycle.retryRefusal(failed);
       if (refusal) {
-        throw new Error(
-          `Offline command "${id}" ${refusal} and can only be discarded.`,
-        );
+        throw new Error(`Offline command "${id}" ${refusal}.`);
       }
       await this.queue.update(id, {
         status: 'pending',
@@ -308,9 +307,9 @@ export class OfflineEngine {
    * from now. One that was already sent gets a new ID, so the server does not
    * take the new content for a repetition: use the returned command, or the
    * `edited` event, from then on. Whoever waits for `send()` keeps waiting.
-   * Rejects, changing nothing, when the command no longer exists, is
-   * being sent, cannot be sent again (see {@link canRetry}), is not in the
-   * format its type declares, or would move to another subject or lane.
+   * An expired command becomes sendable again. Rejects, changing nothing, when
+   * the command no longer exists, is being sent, has a retired type, is not in
+   * the format its type declares, or would move to another subject or lane.
    */
   edit<P>(id: string, payload: P): Promise<Command<P>> {
     return this.editor.edit(id, payload);

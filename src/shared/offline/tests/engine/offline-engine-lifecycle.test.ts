@@ -447,7 +447,7 @@ describe('OfflineEngine expiry', () => {
     });
   });
 
-  it('expires at the deadline, fails a head with followers and only allows discarding it', async () => {
+  it('expires at the deadline, fails a head with followers and refuses to retry it', async () => {
     vi.useFakeTimers({ now: 0 });
     const { engine, connectivity, events } = setup({
       expiry: { maxAgeMs: 1_000, action: 'discard' },
@@ -474,7 +474,7 @@ describe('OfflineEngine expiry', () => {
     });
     expect(engine.canRetry(head.id)).toBe(false);
     await expect(engine.retry(head.id)).rejects.toThrow(
-      'can only be discarded',
+      'can only be edited or discarded',
     );
 
     // The follower expires at its own deadline; alone in the lane, it goes.

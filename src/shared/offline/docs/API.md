@@ -84,7 +84,7 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   [Dono da fila](#dono-da-fila).
 - `canRetry(id)` informa se `retry(id)` aceita o comando: ele falhou, e não
   venceu nem tem tipo aposentado. Use-o para decidir se a interface mostra a
-  ação de reenviar.
+  ação de reenviar. Um comando vencido ainda aceita [edição](#edição).
 - `discard(id)` remove um comando fora de envio e, após o commit, rejeita
   quem aguarda com `CommandDiscardedError`.
 - `edit(id, payload)` está em [Edição](#edição).
@@ -189,10 +189,12 @@ await engine.edit(create.id, { ...payload, siteId: '9' });
   evento `edited`, ou procure pelo assunto. O ID antigo deixa de existir na fila.
 - Um assunto ou uma faixa tirados do `commandId` continuam com o primeiro ID. O
   handler recebe o ID atual.
-- A validade passa a contar da edição, porque `createdAt` é renovado.
+- A validade passa a contar da edição, porque `createdAt` é renovado. Por isso
+  `edit` recupera um comando vencido, ou uma falha que passou da validade, e
+  libera a faixa dele. Para confirmar o mesmo conteúdo, passe o payload atual.
 - A edição rejeita, sem mudar a fila, quando:
   - o comando já saiu da fila, ou está em envio;
-  - ele venceu, passou da validade ou é de um tipo aposentado;
+  - ele é de um tipo aposentado;
   - o tipo não está declarado, ou o comando está em outra versão do payload;
   - o payload novo mudaria o assunto ou a faixa. Nesse caso, descarte o comando
     e crie outro.
@@ -347,11 +349,13 @@ engine.define({
 - `discard` remove o comando vencido só quando ele é o último da sua faixa (no
   FIFO global, da fila). Com comandos depois dele, ele vira falha terminal com
   `lastError.kind` igual a `expired`, qualquer que seja a ação, e a faixa
-  espera o descarte.
+  espera uma edição ou o descarte.
 - O evento é `expired`, com a ação aplicada. Quem aguarda o resultado recebe
   `CommandExpiredError`.
-- Um comando vencido só pode ser descartado: `retry(id)` rejeita
-  ([ADR-0012](./adr/0012-comando-vencido-so-pode-ser-descartado.md)).
+- Um comando vencido só pode ser editado ou descartado: `retry(id)` rejeita, e
+  `edit(id, payload)` renova a validade
+  ([ADR-0012](./adr/0012-comando-vencido-so-pode-ser-descartado.md) e
+  [ADR-0016](./adr/0016-dependencias-e-ids-temporarios.md#edição)).
 - Uma falha de outro tipo não vence, mas também não é reenviada depois que a
   idade passa da validade: `canRetry(id)` fica falso e `retry(id)` rejeita.
   Reenviar nunca leva a um descarte silencioso

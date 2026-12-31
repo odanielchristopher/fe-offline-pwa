@@ -20,7 +20,7 @@ export type CommandCompactorOptions = Readonly<{
   queue: CommandQueue;
   registry: CommandRegistry;
   editor: Pick<CommandEditor, 'refusal' | 'replace'>;
-  lifecycle: Pick<RecordLifecycle, 'canHandle'>;
+  lifecycle: Pick<RecordLifecycle, 'canHandle' | 'retryRefusal'>;
   order: 'fifo' | 'lanes';
   generateId: () => string;
 }>;
@@ -94,7 +94,9 @@ export class CommandCompactor {
         !sameAddress(command, address) ||
         command.status !== 'pending' ||
         command.attempts > 0 ||
-        this.editor.refusal(command)
+        this.editor.refusal(command) ||
+        // Only an explicit edit renews a command past its validity.
+        this.lifecycle.retryRefusal(command)
       ) {
         return;
       }

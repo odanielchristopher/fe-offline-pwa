@@ -127,8 +127,10 @@ restauração ou troca de dono
 - **Validade.** `ExpiryEvaluator` decide quais comandos pendentes, fora de
   envio, passaram da idade máxima. O motor avalia na restauração, no início de
   cada passagem e no prazo do próximo vencimento, agendado pelo
-  `SyncScheduler`. Um comando vencido só sai por descarte
-  ([ADR-0012](./adr/0012-comando-vencido-so-pode-ser-descartado.md)).
+  `SyncScheduler`. Um comando vencido não é reenviado
+  ([ADR-0012](./adr/0012-comando-vencido-so-pode-ser-descartado.md)), mas uma
+  edição o recupera, porque renova a idade
+  ([ADR-0016](./adr/0016-dependencias-e-ids-temporarios.md#edição)).
 - **Dono da fila.** `OwnerScope` guarda o dono atual e o último gravado no
   aparelho e dá a coleção de cada dono. `setOwner` segura novos envios, espera
   o envio em curso, pergunta a `onChange` o que fazer com os dados do dono

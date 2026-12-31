@@ -108,9 +108,31 @@ describe('OfflineEngine.edit', () => {
     expect(engine.queue.get(id)?.status).toBe('pending');
     await vi.advanceTimersByTimeAsync(100);
     expect(engine.queue.get(id)?.lastError?.kind).toBe('expired');
-    await expect(engine.edit(id, visit('10'))).rejects.toThrow(
-      'can only be discarded',
+  });
+
+  it('recovers an expired command and the lane it was holding', async () => {
+    vi.useFakeTimers({ now: 0 });
+    const { engine, connectivity, execute } = setup({
+      expiry: { maxAgeMs: 1_000, action: 'fail' },
+    });
+    const { id } = await engine.enqueue('visits.create', visit('1'));
+    await vi.advanceTimersByTimeAsync(500);
+    await engine.enqueue('visits.create', visit('2'));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(engine.queue.get(id)?.lastError?.kind).toBe('expired');
+    await expect(engine.retry(id)).rejects.toThrow(
+      'has expired and can only be edited or discarded',
     );
+
+    const edited = await engine.edit(id, visit('9'));
+    expect(edited).toMatchObject({ id, status: 'pending', createdAt: 1_000 });
+    expect(edited).not.toHaveProperty('lastError');
+    connectivity.set('online');
+    await engine.sync();
+    expect(execute.mock.calls.map(([payload]) => payload.site)).toEqual([
+      '9',
+      '2',
+    ]);
   });
 
   it('fixes a stored command whose subject could not be derived', async () => {
@@ -208,6 +230,25 @@ describe('OfflineEngine.edit after an attempt', () => {
     ]);
     expect(execute).toHaveBeenCalledTimes(2);
     expect(await storage.list('commands')).toEqual([]);
+  });
+
+  it('recovers a failure that outlived its validity', async () => {
+    vi.useFakeTimers({ now: 0 });
+    const mounted = setup({ expiry: { maxAgeMs: 1_000, action: 'fail' } });
+    const { engine } = mounted;
+    const sent = await sendOnce(mounted, refused());
+    vi.setSystemTime(2_000);
+    expect(engine.canRetry(sent.id)).toBe(false);
+
+    const edited = await engine.edit(sent.id, visit('9'));
+    expect(edited).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      createdAt: 2_000,
+      supersedes: sent.id,
+    });
+    await engine.sync();
+    expect(engine.queue.list()).toEqual([]);
   });
 
   it('sends without waiting for the backoff of the previous content', async () => {

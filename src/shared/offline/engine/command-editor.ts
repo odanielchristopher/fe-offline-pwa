@@ -22,7 +22,7 @@ export type CommandEditorOptions = Readonly<{
   queue: CommandQueue;
   registry: CommandRegistry;
   callers: PendingCallers;
-  lifecycle: Pick<RecordLifecycle, 'retryRefusal'>;
+  lifecycle: Pick<RecordLifecycle, 'editRefusal'>;
   synchronization: Pick<SyncEngine, 'checkExpiry' | 'triggerAutomatic'>;
   /** Runs an operation in the engine's operation queue. */
   run: <T>(operation: () => Promise<T>) => Promise<T>;
@@ -98,8 +98,8 @@ export class CommandEditor {
     if (this.queue.getSnapshot().sendingIds.includes(command.id)) {
       return 'is already sending';
     }
-    const refusal = this.lifecycle.retryRefusal(command);
-    if (refusal) return `${refusal} and can only be discarded`;
+    const refusal = this.lifecycle.editRefusal(command);
+    if (refusal) return refusal;
     const definition = this.registry.get(command.type);
     if (
       !definition ||

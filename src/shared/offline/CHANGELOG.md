@@ -13,6 +13,8 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
   [ADR-0016](./docs/adr/0016-dependencias-e-ids-temporarios.md)):
   `engine.on(type, listener)`, com os campos do evento inferidos. O tipo
   `EngineEventOf` é exportado.
+- `engine.edit` recupera um comando vencido ou uma falha que passou da validade
+  (Fase 7). `retry` continua recusando os dois.
 - Assunto do comando (Fase 6,
   [ADR-0015](./docs/adr/0015-assunto-edicao-e-compactacao.md)): `subject` em
   `engine.define` e em `offline` do adaptador TanStack declara a entidade que o

@@ -163,16 +163,25 @@ export class RecordLifecycle {
 
   /** Why a failed command cannot be retried, or `undefined` when it can. */
   retryRefusal(command: Command): string | undefined {
-    if (this.registry.isRetired(command.type)) {
-      return `has the retired type "${command.type}"`;
-    }
+    const refusal = this.editRefusal(command);
+    if (refusal) return refusal;
     if (command.lastError?.kind === 'expired') {
-      return 'has expired';
+      return 'has expired and can only be edited or discarded';
     }
     if (this.expiry.isPastDeadline(command, Date.now())) {
-      return 'is older than its validity';
+      return 'is older than its validity and can only be edited or discarded';
     }
     return undefined;
+  }
+
+  /**
+   * Why no new content makes the command sendable, or `undefined` when an edit
+   * can. Editing renews the validity, so an expired command accepts it.
+   */
+  editRefusal(command: Command): string | undefined {
+    return this.registry.isRetired(command.type)
+      ? `has the retired type "${command.type}" and can only be discarded`
+      : undefined;
   }
 
   private waitingReason(command: Command): WaitingReason {
