@@ -38,3 +38,13 @@ export type EngineEvent =
   | { type: 'ownerCleared'; owner: string; commands: readonly Command[] }
   | { type: 'syncCompleted'; report: SyncReport }
   | { type: 'syncError'; error: unknown };
+
+/** The event of one type, also when the union declares several types together. */
+export type EngineEventOf<
+  T extends EngineEvent['type'],
+  E = EngineEvent,
+> = E extends { type: unknown }
+  ? T extends E['type']
+    ? E & { type: T }
+    : never
+  : never;

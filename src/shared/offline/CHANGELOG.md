@@ -9,6 +9,10 @@ seguirão [SemVer](https://semver.org/lang/pt-BR/) quando o pacote for publicado
 
 ### Adicionado
 
+- Ouvinte por tipo de evento (Fase 7,
+  [ADR-0016](./docs/adr/0016-dependencias-e-ids-temporarios.md)):
+  `engine.on(type, listener)`, com os campos do evento inferidos. O tipo
+  `EngineEventOf` é exportado.
 - Assunto do comando (Fase 6,
   [ADR-0015](./docs/adr/0015-assunto-edicao-e-compactacao.md)): `subject` em
   `engine.define` e em `offline` do adaptador TanStack declara a entidade que o

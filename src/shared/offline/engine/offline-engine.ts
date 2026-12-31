@@ -13,7 +13,7 @@ import { CommandCompactor } from './command-compactor';
 import { CommandEditor } from './command-editor';
 import { CommandRegistry, type CommandDefinition } from './command-registry';
 import { CommandWriter } from './command-writer';
-import type { EngineEvent } from './engine-events';
+import type { EngineEvent, EngineEventOf } from './engine-events';
 import type { OfflineEngineOptions } from './engine-options';
 import { CommandDiscardedError } from './errors';
 import type { EngineInspection } from './inspection';
@@ -374,6 +374,16 @@ export class OfflineEngine {
   /** Subscribes to engine outcomes. Returns a function that unsubscribes. */
   subscribe(listener: (event: EngineEvent) => void): () => void {
     return this.listeners.add(listener);
+  }
+
+  /** Subscribes to one type of event. Returns a function that unsubscribes. */
+  on<T extends EngineEvent['type']>(
+    type: T,
+    listener: (event: EngineEventOf<T>) => void,
+  ): () => void {
+    return this.listeners.add((event) => {
+      if (event.type === type) listener(event as EngineEventOf<T>);
+    });
   }
 
   /** Releases this engine's connectivity subscription. */

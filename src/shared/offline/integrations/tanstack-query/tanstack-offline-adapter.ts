@@ -130,8 +130,8 @@ export class TanStackOfflineAdapter<C extends OfflineConfirmation = 'server'> {
     this.queryClient = options.queryClient;
     this.confirmation = options.confirmation ?? 'server';
     this.unsubscribe = options.onBackgroundSuccess
-      ? engine.subscribe((event) => {
-          if (event.type === 'completed' && !event.awaited) {
+      ? engine.on('completed', (event) => {
+          if (!event.awaited) {
             const definition = this.definitions.get(
               event.command.type,
             )?.definition;

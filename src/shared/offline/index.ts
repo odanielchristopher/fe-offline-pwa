@@ -90,7 +90,7 @@ export type {
   OfflineEngineOptions,
   RetiredAction,
 } from './engine/engine-options';
-export type { EngineEvent } from './engine/engine-events';
+export type { EngineEvent, EngineEventOf } from './engine/engine-events';
 export {
   CommandDiscardedError,
   CommandExpiredError,

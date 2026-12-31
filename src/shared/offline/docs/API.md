@@ -106,6 +106,15 @@ pedindo `generateId`. Os IDs precisam ser únicos entre aparelhos, por causa da
   traz o comando e a ação aplicada. `expired` também. `ownerChanged` traz
   `owner` e `previous`; `ownerCleared`, o dono e os comandos apagados.
   `syncCompleted` traz o `report` de cada passagem.
+- `on(type, listener)` observa um só tipo de evento, com os campos dele já
+  inferidos, e devolve a função de cancelamento:
+
+  ```ts
+  const stop = engine.on('failed', ({ command, error }) =>
+    report(command, error),
+  );
+  ```
+
 - `dispose()` cancela os timers e inscrições. Um envio que já iniciou ainda
   pode registrar seu resultado.
 
