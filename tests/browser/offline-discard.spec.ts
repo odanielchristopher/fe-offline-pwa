@@ -67,20 +67,6 @@ test('queues, restores and discards an offline deletion without replaying it', a
   await signInBeforeLoad(page);
 
   await page.goto('/empresas');
-  await page.evaluate(async () => {
-    await Promise.all(
-      (await navigator.serviceWorker.getRegistrations()).map((registration) =>
-        registration.unregister(),
-      ),
-    );
-    await Promise.all((await caches.keys()).map((key) => caches.delete(key)));
-    await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.deleteDatabase('sistema-fidelizacao');
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-      request.onblocked = () => reject(new Error('IndexedDB delete blocked'));
-    });
-  });
   await page.reload();
 
   await expect(
